@@ -29,7 +29,7 @@ One dated entry per experiment or decision, newest first. Numbers always carry t
 - E001-stock-e4b submitted 15:09 UTC (Kaggle ref 57705122, CLI from notebook v1 output). Score pending.
 - Calibration v1 (ozdogant/gemma4-gold-empty-calibration v1, eval/calibration/kaggle-v1): gold 75/129, empty 3/129,
   valid 72. Gold failures: fastapi 34 only on missing test modules `inline_snapshot` / `dirty_equals` (marked
-  pending), 2 other fastapi; requests 12 (8 network/httpbin, 4 host `requests` shadowing the src layout); httpx 1
+  pending), 2 other fastapi; requests 12 (8 missing pytest-httpbin, 4 host `requests` shadowing the src layout); httpx 1
   (host httpx); rich 5 (Pygments 2.20 colour output, 1 required node). Verification time: median 12 s, max 79 s.
   The subprocess sandbox never installs the workspace (skipped by design, container_setup.py:512); flat-layout
   repos (fastapi, rich) still import from cwd, src-layout ones don't.
@@ -42,5 +42,9 @@ One dated entry per experiment or decision, newest first. Numbers always carry t
   fastapi_15745 (3 router tests) still fail gold. rich_3782 passed gold in v1 and fails in v2 (rich detects IPython;
   environment-sensitive). All 4 moved to invalid.txt, no re-draw. Final: holdout 36 (fastapi 21, rich 15),
   train 66, invalid 27. Eval notebooks use the v2 environment (TEST_DEPS installed).
+- Gold-failure analysis (eval/calibration/ANALYSIS.md): of 24 v2 gold failures, 5 are judge/test design
+  (async tests under -p no:anyio, version-skipped required tests), 4 Pygments too new (rich_3064 passes on 2.15.1,
+  fails on 2.21.0, Mac check), 7 Kaggle-sandbox only (src layout not installed, host extras), 8 missing
+  pytest-httpbin. invalid.txt now carries a class column.
 - User confirmed: the 0.03 probe (57672077) used the 31B; rules 2.6 (read by the user) allow open-source models
   for distillation.

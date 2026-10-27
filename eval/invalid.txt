@@ -1,28 +1,29 @@
 # frozen 2026-10-27 from eval/calibration/kaggle-v1/cal (seed 2026-10-27); see eval/README.md
-fastapi_14077	fastapi/fastapi	empty patch resolves
-fastapi_14851	fastapi/fastapi	empty patch resolves
-fastapi_15763	fastapi/fastapi	gold fails: tests failed
-fastapi_15785	fastapi/fastapi	gold fails: tests failed
-httpx_3672	encode/httpx	gold fails: AttributeError: module 'httpx' has no attribute 'Stream'. Did you mean: 'stream'?
-requests_6589	psf/requests	gold fails: network (ConnectionError)
-requests_6592	psf/requests	gold fails: network (ConnectionError)
-requests_6629	psf/requests	gold fails: network (ConnectionError)
-requests_6644	psf/requests	empty patch resolves
-requests_6757	psf/requests	gold fails: network (ConnectionError)
-requests_7205	psf/requests	gold fails: AssertionError: assert ('', '') is None
-requests_7309	psf/requests	gold fails: AssertionError: assert ('', '') is None
-requests_7315	psf/requests	gold fails: AssertionError: assert '//v:h' == '/v:h'
-requests_7328	psf/requests	gold fails: network (ConnectionError)
-requests_7427	psf/requests	gold fails: AssertionError: assert ('', '') is None
-requests_7433	psf/requests	gold fails: network (ConnectionError)
-requests_7502	psf/requests	gold fails: network (ConnectionError)
-requests_7505	psf/requests	gold fails: network (ConnectionError)
-rich_3064	Textualize/rich	gold fails: AssertionError: assert '┏━━━━━━━━━━━...    \x1b[0m\n' == '┏━━━━━━━━━━━...    \x1b[0m\n'
-rich_3130	Textualize/rich	gold fails: AssertionError: assert '┏━━━━━━━━━━━...    \x1b[0m\n' == '┏━━━━━━━━━━━...    \x1b[0m\n'
-rich_3296	Textualize/rich	gold fails: AssertionError: assert '\x1b[1;38;2;...    \x1b[0m\n' == '\x1b[1;38;2;...    \x1b[0m\n'
-rich_3469	Textualize/rich	gold fails: AssertionError: assert 'inline \x1b[...           \n' == 'inline \x1b[...           \n'
-rich_3486	Textualize/rich	gold fails: Required test node did not pass: test_traceback_finely_grained_missing
-fastapi_14186	fastapi/fastapi	gold fails in v2: required node test_model_description_escaped_with_formfeed
-fastapi_14356	fastapi/fastapi	gold fails in v2: AssertionError on validation error shape (dirty_equals IsDict)
-fastapi_15745	fastapi/fastapi	gold fails in v2: 3 tests in tests/test_router_include_context.py
-rich_3782	Textualize/rich	gold passed v1, fails v2: environment detected as IPython (env-sensitive)
+# columns: instance_id, repo, class, reason. Classes (eval/calibration/ANALYSIS.md): A judge/test design, B dep version newer than the task, C Kaggle sandbox only, D missing test plugin, E empty patch resolves
+fastapi_14186	fastapi/fastapi	A	required test needs Pydantic v1 (skipped under v2; scorer dedups to pydantic 2.13.4) [inferred from test_patch + 3 skipped]
+fastapi_15745	fastapi/fastapi	A	new async tests; official pytest command disables anyio (-p no:anyio): 'async def functions are not natively supported'
+fastapi_15763	fastapi/fastapi	A	new async tests; official pytest command disables anyio (-p no:anyio)
+fastapi_15785	fastapi/fastapi	A	new async tests; official pytest command disables anyio (-p no:anyio)
+rich_3486	Textualize/rich	A	required test is skipif Python >= 3.11 (scorer 3.13, Kaggle 3.12): skipped counts as not passed
+rich_3064	Textualize/rich	B	Pygments too new for the 2023 expected colours; gold passes with 2.15.1, fails with 2.20/2.21 (Mac check)
+rich_3130	Textualize/rich	B	Pygments colour output (same symptom and file as rich_3064) [inferred]
+rich_3296	Textualize/rich	B	Pygments colour output in syntax tests [inferred]
+rich_3469	Textualize/rich	B	Pygments colour output in markdown tests [inferred]
+fastapi_14356	fastapi/fastapi	C	expected error input headers differ: Kaggle httpx sends 'accept-encoding: gzip, deflate, br, zstd' (brotli/zstd installed on host)
+httpx_3672	encode/httpx	C	src layout: tests import Kaggle's httpx 0.28.1 (no httpx.Stream), not the patch
+requests_7205	psf/requests	C	src layout, workspace not installed in subprocess sandbox: tests import Kaggle's requests 2.32.4, not the patch
+requests_7309	psf/requests	C	src layout: tests import the host's requests, not the patch
+requests_7315	psf/requests	C	src layout: tests import the host's requests, not the patch
+requests_7427	psf/requests	C	src layout: tests import the host's requests, not the patch
+rich_3782	Textualize/rich	C	host IPython registers an IPython Pygments lexer; guess_lexer returns 'IPython' (passed v1, failed v2) [hypothesis, not checked]
+requests_6589	psf/requests	D	pytest-httpbin not installed ('recursive dependency involving fixture httpbin'); not in scorer image or dev wheels
+requests_6592	psf/requests	D	pytest-httpbin not installed
+requests_6629	psf/requests	D	pytest-httpbin not installed
+requests_6757	psf/requests	D	pytest-httpbin not installed
+requests_7328	psf/requests	D	pytest-httpbin not installed
+requests_7433	psf/requests	D	pytest-httpbin not installed
+requests_7502	psf/requests	D	pytest-httpbin not installed
+requests_7505	psf/requests	D	pytest-httpbin not installed
+fastapi_14077	fastapi/fastapi	E	empty patch resolves (test passes without the fix)
+fastapi_14851	fastapi/fastapi	E	empty patch resolves (test passes without the fix)
+requests_6644	psf/requests	E	empty patch resolves (test passes without the fix)
