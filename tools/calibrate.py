@@ -23,9 +23,15 @@ def main() -> int:
     ap.add_argument("--task-ids", nargs="+", default=None)
     ap.add_argument("--concurrency", type=int, default=1)
     ap.add_argument("--sandbox", choices=["subprocess", "docker"], default="subprocess")
+    ap.add_argument("--fixes", action="store_true", help="apply tools/sandbox_fixes.py (src-layout .pth)")
     ap.add_argument("--verification-timeout", type=int, default=300, help="scorer value: 300")
     args = ap.parse_args()
 
+    if args.fixes:
+        sys.path.insert(0, str(Path(__file__).parent))
+        import sandbox_fixes
+
+        sandbox_fixes.apply()
     from adk_eval_core.tracing import SessionTrace
     from adk_submission import ModelRegistry
     from swegemma.config import EvalConfig
