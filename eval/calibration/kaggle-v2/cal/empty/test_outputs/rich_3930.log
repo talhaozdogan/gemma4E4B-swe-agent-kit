@@ -1,0 +1,31 @@
+STDOUT:
+
+==================================== ERRORS ====================================
+________________________ ERROR collecting test_cells.py ________________________
+ImportError while importing test module '/tmp/swegemma_sandbox_e230c76a-f35_i936wbv8/workspace/tests/test_cells.py'.
+Hint: make sure your test modules/packages have valid Python names.
+Traceback:
+/usr/lib/python3.12/importlib/__init__.py:90: in import_module
+    return _bootstrap._gcd_import(name[level:], package, level)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/test_cells.py:8: in <module>
+    from rich.cells import (
+E   ImportError: cannot import name 'CellSpan' from 'rich.cells' (/tmp/swegemma_sandbox_e230c76a-f35_i936wbv8/workspace/rich/cells.py)
+____________________ ERROR collecting test_unicode_data.py _____________________
+ImportError while importing test module '/tmp/swegemma_sandbox_e230c76a-f35_i936wbv8/workspace/tests/test_unicode_data.py'.
+Hint: make sure your test modules/packages have valid Python names.
+Traceback:
+/usr/lib/python3.12/importlib/__init__.py:90: in import_module
+    return _bootstrap._gcd_import(name[level:], package, level)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/test_unicode_data.py:5: in <module>
+    from rich._unicode_data import VERSIONS, _parse_version, load
+E   ModuleNotFoundError: No module named 'rich._unicode_data'
+- generated xml file: /tmp/swegemma_sandbox_e230c76a-f35_i936wbv8/tmp/_swegemma_junit_a34c1b511526.xml -
+=========================== short test summary info ============================
+ERROR tests/test_cells.py
+ERROR tests/test_unicode_data.py
+!!!!!!!!!!!!!!!!!!! Interrupted: 2 errors during collection !!!!!!!!!!!!!!!!!!!!
+2 errors in 0.62s
+
+STDERR:

@@ -31,11 +31,16 @@ One dated entry per experiment or decision, newest first. Numbers always carry t
   valid 72. Gold failures: fastapi 34 only on missing test modules `inline_snapshot` / `dirty_equals` (marked
   pending), 2 other fastapi; requests 12 (8 network/httpbin, 4 host `requests` shadowing the src layout); httpx 1
   (host httpx); rich 5 (Pygments 2.20 colour output, 1 required node). Verification time: median 12 s, max 79 s.
-  Kaggle venvs have no pip (no ensurepip), so the workspace is never installed; flat-layout repos (fastapi, rich)
-  still import from cwd, src-layout ones don't.
+  The subprocess sandbox never installs the workspace (skipped by design, container_setup.py:512); flat-layout
+  repos (fastapi, rich) still import from cwd, src-layout ones don't.
 - Splits frozen (tools/freeze_splits.py, seed 2026-10-27, stratified repo × single/multi-file): holdout 38
   (rich 15, fastapi 23 of which 14 pending), train 68, invalid 23. Holdout has no requests/httpx tasks.
 - Calibration v2 pushed: same notebook plus pinned inline-snapshot 0.36.1, dirty-equals 0.11, executing 2.3.0
   (--no-deps, internet on). Pending tasks that still fail gold in v2 move to invalid.txt.
+- Calibration v2 (kernel v2, eval/calibration/kaggle-v2): gold 105/129, empty 3/129. Of the 34 pending fastapi
+  tasks, 31 now valid; fastapi_14186 (required node fails), fastapi_14356 (validation-error shape) and
+  fastapi_15745 (3 router tests) still fail gold. rich_3782 passed gold in v1 and fails in v2 (rich detects IPython;
+  environment-sensitive). All 4 moved to invalid.txt, no re-draw. Final: holdout 36 (fastapi 21, rich 15),
+  train 66, invalid 27. Eval notebooks use the v2 environment (TEST_DEPS installed).
 - User confirmed: the 0.03 probe (57672077) used the 31B; rules 2.6 (read by the user) allow open-source models
   for distillation.

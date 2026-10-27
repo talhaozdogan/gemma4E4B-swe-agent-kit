@@ -1,0 +1,21 @@
+STDOUT:
+
+==================================== ERRORS ====================================
+____________ ERROR collecting tests/test_dependency_yield_scope.py _____________
+tests/test_dependency_yield_scope.py:23: in <module>
+    SessionFuncDep = Annotated[Session, Depends(dep_session, scope="function")]
+                                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   TypeError: Depends() got an unexpected keyword argument 'scope'
+_______ ERROR collecting tests/test_dependency_yield_scope_websockets.py _______
+tests/test_dependency_yield_scope_websockets.py:26: in <module>
+    SessionFuncDep = Annotated[Session, Depends(dep_session, scope="function")]
+                                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   TypeError: Depends() got an unexpected keyword argument 'scope'
+- generated xml file: /tmp/swegemma_sandbox_07903c23-71f_lk94y8rf/tmp/_swegemma_junit_58e55fe09f04.xml -
+=========================== short test summary info ============================
+ERROR tests/test_dependency_yield_scope.py - TypeError: Depends() got an unex...
+ERROR tests/test_dependency_yield_scope_websockets.py - TypeError: Depends() ...
+!!!!!!!!!!!!!!!!!!! Interrupted: 2 errors during collection !!!!!!!!!!!!!!!!!!!!
+2 errors in 1.43s
+
+STDERR:

@@ -1,0 +1,39 @@
+STDOUT:
+................F...F....                                                [100%]
+=================================== FAILURES ===================================
+________________________________ test_from_path ________________________________
+
+    @skip_windows_permission_error
+    def test_from_path() -> None:
+        fh, path = tempfile.mkstemp("example.py")
+        try:
+            os.write(fh, b"import this\n")
+            syntax = Syntax.from_path(path)
+            assert syntax.lexer
+>           assert syntax.lexer.name == "Python"
+E           AssertionError: assert 'IPython' == 'Python'
+E             
+E             - Python
+E             + IPython
+E             ? +
+
+tests/test_syntax.py:324: AssertionError
+___________________________ test_syntax_guess_lexer ____________________________
+
+    def test_syntax_guess_lexer() -> None:
+        assert Syntax.guess_lexer("banana.py") == "python"
+>       assert Syntax.guess_lexer("banana.py", "import this") == "python"
+E       AssertionError: assert 'ipython' == 'python'
+E         
+E         - python
+E         + ipython
+E         ? +
+
+tests/test_syntax.py:368: AssertionError
+- generated xml file: /tmp/swegemma_sandbox_aa015e1a-dad_mn025qnt/tmp/_swegemma_junit_6314714631fc.xml -
+=========================== short test summary info ============================
+FAILED tests/test_syntax.py::test_from_path - AssertionError: assert 'IPython...
+FAILED tests/test_syntax.py::test_syntax_guess_lexer - AssertionError: assert...
+2 failed, 23 passed in 1.67s
+
+STDERR:

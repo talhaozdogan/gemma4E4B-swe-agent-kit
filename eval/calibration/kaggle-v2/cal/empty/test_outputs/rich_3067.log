@@ -1,0 +1,30 @@
+STDOUT:
+........................................F............................... [ 87%]
+..........                                                               [100%]
+=================================== FAILURES ===================================
+__________ test_highlight_regex[ http://example.org/~folder -spans39] __________
+
+test = ' http://example.org/~folder ', spans = [Span(1, 27, 'repr.url')]
+
+    @pytest.mark.parametrize("test, spans", highlight_tests)
+    def test_highlight_regex(test: str, spans: List[Span]):
+        """Tests for the regular expressions used in ReprHighlighter."""
+        text = Text(test)
+        highlighter = ReprHighlighter()
+        highlighter.highlight(text)
+        print(text.spans)
+>       assert text.spans == spans
+E       AssertionError: assert [Span(1, 20, 'repr.url')] == [Span(1, 27, 'repr.url')]
+E         
+E         At index 0 diff: Span(1, 20, 'repr.url') != Span(1, 27, 'repr.url')
+E         Use -v to get more diff
+
+tests/test_highlighter.py:166: AssertionError
+----------------------------- Captured stdout call -----------------------------
+[Span(1, 20, 'repr.url')]
+- generated xml file: /tmp/swegemma_sandbox_a9f0e18b-2bc_wijp96pb/tmp/_swegemma_junit_b274829b83fb.xml -
+=========================== short test summary info ============================
+FAILED tests/test_highlighter.py::test_highlight_regex[ http://example.org/~folder -spans39]
+1 failed, 81 passed in 0.23s
+
+STDERR:

@@ -1,0 +1,76 @@
+[{"stream_name":"stderr","time":7.845471085,"data":"/usr/local/lib/python3.12/dist-packages/nbformat/__init__.py:96: MissingIDFieldWarning: Cell is missing an id field, this will become a hard error in future nbformat versions. You may want to use `normalize()` on your notebooks before validations (available since nbformat 5.1.4). Previous versions of nbformat are fixing this issue transparently, and will stop doing so in the future.\n"}
+,{"stream_name":"stderr","time":7.845525225,"data":"  validate(nb)\n"}
+,{"stream_name":"stderr","time":8.948997733,"data":"0.00s - Debugger warning: It seems that frozen modules are being used, which may\n"}
+,{"stream_name":"stderr","time":8.949034239,"data":"0.00s - make the debugger miss breakpoints. Please pass -Xfrozen_modules=off\n"}
+,{"stream_name":"stderr","time":8.949040013,"data":"0.00s - to python to disable frozen modules.\n"}
+,{"stream_name":"stderr","time":8.949044116,"data":"0.00s - Note: Debugging will proceed. Set PYDEVD_DISABLE_FILE_VALIDATION=1 to disable this validation.\n"}
+,{"stream_name":"stderr","time":9.753235659,"data":"0.00s - Debugger warning: It seems that frozen modules are being used, which may\n"}
+,{"stream_name":"stderr","time":9.753277093,"data":"0.00s - make the debugger miss breakpoints. Please pass -Xfrozen_modules=off\n"}
+,{"stream_name":"stderr","time":9.753282954,"data":"0.00s - to python to disable frozen modules.\n"}
+,{"stream_name":"stderr","time":9.753287591,"data":"0.00s - Note: Debugging will proceed. Set PYDEVD_DISABLE_FILE_VALIDATION=1 to disable this validation.\n"}
+,{"stream_name":"stdout","time":11.773307876,"data":"Installing 41 wheels from /kaggle/input/datasets/metric/gemma-4-developer-agent-wheelhouse\n"}
+,{"stream_name":"stdout","time":86.697340741,"data":"data: /kaggle/input/competitions/gemma-4-developer-agent cpus: 4\n"}
+,{"stream_name":"stdout","time":90.910786316,"data":"   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 98.5/98.5 kB 2.2 MB/s eta 0:00:00\n"}
+,{"stream_name":"stdout","time":91.114716822,"data":"   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 98.5/98.5 kB 2.2 MB/s eta 0:00:00\n"}
+,{"stream_name":"stdout","time":94.696785476,"data":"python 3.12.13\n"}
+,{"stream_name":"stdout","time":94.711163489,"data":"calibrate.py written\n"}
+,{"stream_name":"stdout","time":394.747475181,"data":"5 min {'gold': 46, 'empty': 39}\n"}
+,{"stream_name":"stdout","time":694.741428207,"data":"10 min {'gold': 102, 'empty': 93}\n"}
+,{"stream_name":"stdout","time":994.78034257,"data":"15 min {'gold': 129, 'empty': 110}\n"}
+,{"stream_name":"stdout","time":1294.779388405,"data":"20 min {'gold': 129, 'empty': 129}\n"}
+,{"stream_name":"stdout","time":1294.788563979,"data":"{'gold': 0, 'empty': 0}\n"}
+,{"stream_name":"stdout","time":1294.788617619,"data":"gold ae_m90ehoew/venv/bin/python3', '-m', 'ensurepip', '--upgrade', '--default-pip']' returned non-zero exit status 1.\n"}
+,{"stream_name":"stdout","time":1294.788626574,"data":"WARNING:swegemma.sandbox.subprocess:ensurepip unavailable in sandbox 76a62c91-a3a, creating venv without pip: Command '['/tmp/swegemma_sandbox_76a62c91-a3a_snplkjw9/venv/bin/python3', '-m', 'ensurepip', '--upgrade', '--default-pip']' returned non-zero exit status 1.\n"}
+,{"stream_name":"stdout","time":1294.788633926,"data":"WARNING:swegemma.sandbox.subprocess:ensurepip unavailable in sandbox f5d38e5d-f00, creating venv without pip: Command '['/tmp/swegemma_sandbox_f5d38e5d-f00_bk81v9zo/venv/bin/python3', '-m', 'ensurepip', '--upgrade', '--default-pip']' returned non-zero exit status 1.\n"}
+,{"stream_name":"stdout","time":1294.788640128,"data":"WARNING:swegemma.sandbox.subprocess:ensurepip unavailable in sandbox ef38bd83-233, creating venv without pip: Command '['/tmp/swegemma_sandbox_ef38bd83-233_a0x91zyp/venv/bin/python3', '-m', 'ensurepip', '--upgrade', '--default-pip']' returned non-zero exit status 1.\n"}
+,{"stream_name":"stdout","time":1294.788670012,"data":"WARNING:swegemma.sandbox.subprocess:ensurepip unavailable in sandbox 9e95bfc5-170, creating venv without pip: Command '['/tmp/swegemma_sandbox_9e95bfc5-170_0c5rwqkc/venv/bin/python3', '-m', 'ensurepip', '--upgrade', '--default-pip']' returned non-zero exit status 1.\n"}
+,{"stream_name":"stdout","time":1294.788673654,"data":"WARNING:swegemma.sandbox.subprocess:ensurepip unavailable in sandbox a020fef1-327, creating venv without pip: Command '['/tmp/swegemma_sandbox_a020fef1-327_liqbu0ve/venv/bin/python3', '-m', 'ensurepip', '--upgrade', '--default-pip']' returned non-zero exit status 1.\n"}
+,{"stream_name":"stdout","time":1294.788676696,"data":"gold: 105/129 resolved -\u003e /kaggle/working/cal/gold\n"}
+,{"stream_name":"stdout","time":1294.788680739,"data":"\n"}
+,{"stream_name":"stdout","time":1294.788684618,"data":"empty b6_c5uh6euj/venv/bin/python3', '-m', 'ensurepip', '--upgrade', '--default-pip']' returned non-zero exit status 1.\n"}
+,{"stream_name":"stdout","time":1294.788688724,"data":"WARNING:swegemma.sandbox.subprocess:ensurepip unavailable in sandbox a9f0e18b-2bc, creating venv without pip: Command '['/tmp/swegemma_sandbox_a9f0e18b-2bc_wijp96pb/venv/bin/python3', '-m', 'ensurepip', '--upgrade', '--default-pip']' returned non-zero exit status 1.\n"}
+,{"stream_name":"stdout","time":1294.788695275,"data":"WARNING:swegemma.sandbox.subprocess:ensurepip unavailable in sandbox 304009ce-b3e, creating venv without pip: Command '['/tmp/swegemma_sandbox_304009ce-b3e_bka4l4rm/venv/bin/python3', '-m', 'ensurepip', '--upgrade', '--default-pip']' returned non-zero exit status 1.\n"}
+,{"stream_name":"stdout","time":1294.788699388,"data":"WARNING:swegemma.sandbox.subprocess:ensurepip unavailable in sandbox eb55c362-f1d, creating venv without pip: Command '['/tmp/swegemma_sandbox_eb55c362-f1d_en2r_d1_/venv/bin/python3', '-m', 'ensurepip', '--upgrade', '--default-pip']' returned non-zero exit status 1.\n"}
+,{"stream_name":"stdout","time":1294.788703687,"data":"WARNING:swegemma.sandbox.subprocess:ensurepip unavailable in sandbox 318f0e2c-669, creating venv without pip: Command '['/tmp/swegemma_sandbox_318f0e2c-669_m5p2xpch/venv/bin/python3', '-m', 'ensurepip', '--upgrade', '--default-pip']' returned non-zero exit status 1.\n"}
+,{"stream_name":"stdout","time":1294.788708334,"data":"WARNING:swegemma.sandbox.subprocess:ensurepip unavailable in sandbox c1a67fa4-bf6, creating venv without pip: Command '['/tmp/swegemma_sandbox_c1a67fa4-bf6__3mq65ql/venv/bin/python3', '-m', 'ensurepip', '--upgrade', '--default-pip']' returned non-zero exit status 1.\n"}
+,{"stream_name":"stdout","time":1294.788713253,"data":"empty: 3/129 resolved -\u003e /kaggle/working/cal/empty\n"}
+,{"stream_name":"stdout","time":1294.788716981,"data":"\n"}
+,{"stream_name":"stdout","time":1294.873875572,"data":"valid 102 / 129\n"}
+,{"stream_name":"stdout","time":1294.873930794,"data":"gold resolved 105 | empty resolved 3\n"}
+,{"stream_name":"stdout","time":1294.873937245,"data":"valid by repo Counter({'fastapi/fastapi': 60, 'Textualize/rich': 42}) of Counter({'fastapi/fastapi': 67, 'Textualize/rich': 48, 'psf/requests': 13, 'encode/httpx': 1})\n"}
+,{"stream_name":"stdout","time":1294.87394221,"data":"INVALID requests_7505 False False \n"}
+,{"stream_name":"stdout","time":1294.873946046,"data":"INVALID requests_7502 False False \n"}
+,{"stream_name":"stdout","time":1294.873949716,"data":"INVALID requests_7433 False False \n"}
+,{"stream_name":"stdout","time":1294.873953234,"data":"INVALID requests_7427 False False \n"}
+,{"stream_name":"stdout","time":1294.873956635,"data":"INVALID requests_7315 False False \n"}
+,{"stream_name":"stdout","time":1294.873983841,"data":"INVALID requests_7328 False False \n"}
+,{"stream_name":"stdout","time":1294.873987952,"data":"INVALID requests_7309 False False \n"}
+,{"stream_name":"stdout","time":1294.873991653,"data":"INVALID requests_7205 False False \n"}
+,{"stream_name":"stdout","time":1294.873995365,"data":"INVALID fastapi_14851 True True \n"}
+,{"stream_name":"stdout","time":1294.873999337,"data":"INVALID fastapi_14356 False False \n"}
+,{"stream_name":"stdout","time":1294.874003819,"data":"INVALID fastapi_14186 False False Required test node did not pass: test_model_description_escaped_with_formfeed\n"}
+,{"stream_name":"stdout","time":1294.874007865,"data":"INVALID fastapi_14077 True True \n"}
+,{"stream_name":"stdout","time":1294.87401158,"data":"INVALID httpx_3672 False False \n"}
+,{"stream_name":"stdout","time":1294.874014911,"data":"INVALID fastapi_15785 False False \n"}
+,{"stream_name":"stdout","time":1294.874018327,"data":"INVALID fastapi_15763 False False \n"}
+,{"stream_name":"stdout","time":1294.874021875,"data":"INVALID fastapi_15745 False False \n"}
+,{"stream_name":"stdout","time":1294.874025368,"data":"INVALID requests_6757 False False \n"}
+,{"stream_name":"stdout","time":1294.874029064,"data":"INVALID requests_6629 False False \n"}
+,{"stream_name":"stdout","time":1294.874033235,"data":"INVALID requests_6644 True True \n"}
+,{"stream_name":"stdout","time":1294.874037322,"data":"INVALID requests_6589 False False \n"}
+,{"stream_name":"stdout","time":1294.874041218,"data":"INVALID requests_6592 False False \n"}
+,{"stream_name":"stdout","time":1294.874045324,"data":"INVALID rich_3486 False False Required test node did not pass: test_traceback_finely_grained_missing\n"}
+,{"stream_name":"stdout","time":1294.874049411,"data":"INVALID rich_3782 False False \n"}
+,{"stream_name":"stdout","time":1294.874053023,"data":"INVALID rich_3296 False False \n"}
+,{"stream_name":"stdout","time":1294.874056694,"data":"INVALID rich_3469 False False \n"}
+,{"stream_name":"stdout","time":1294.87406076,"data":"INVALID rich_3130 False False \n"}
+,{"stream_name":"stdout","time":1294.87406516,"data":"INVALID rich_3064 False False \n"}
+,{"stream_name":"stderr","time":1299.315245008,"data":"/usr/local/lib/python3.12/dist-packages/mistune.py:435: SyntaxWarning: invalid escape sequence '\\|'\n"}
+,{"stream_name":"stderr","time":1299.315301476,"data":"  cells[i][c] = re.sub('\\\\\\\\\\|', '|', cell)\n"}
+,{"stream_name":"stderr","time":1299.644669721,"data":"/usr/local/lib/python3.12/dist-packages/nbconvert/filters/filter_links.py:36: SyntaxWarning: invalid escape sequence '\\_'\n"}
+,{"stream_name":"stderr","time":1299.644706141,"data":"  text = re.sub(r'_', '\\_', text) # Escape underscores in display text\n"}
+,{"stream_name":"stderr","time":1300.655529719,"data":"[NbConvertApp] Converting notebook __notebook__.ipynb to notebook\n"}
+,{"stream_name":"stderr","time":1301.08682207,"data":"[NbConvertApp] Writing 17386 bytes to __notebook__.ipynb\n"}
+,{"stream_name":"stderr","time":1304.898066101,"data":"[NbConvertApp] Converting notebook __notebook__.ipynb to html\n"}
+,{"stream_name":"stderr","time":1305.944415222,"data":"[NbConvertApp] Writing 315503 bytes to __results__.html\n"}
+]

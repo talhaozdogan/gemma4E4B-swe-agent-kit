@@ -1,0 +1,131 @@
+STDOUT:
+..........................................F............................. [ 58%]
+....................................................                     [100%]
+=================================== FAILURES ===================================
+_____________________________ test_input_password ______________________________
+
+prompt = '', stream = None
+
+    def unix_getpass(prompt='Password: ', stream=None):
+        """Prompt for a password, with echo turned off.
+    
+        Args:
+          prompt: Written on stream to ask for the input.  Default: 'Password: '
+          stream: A writable file object to display the prompt.  Defaults to
+                  the tty.  If no tty is available defaults to sys.stderr.
+        Returns:
+          The seKr3t input.
+        Raises:
+          EOFError: If our input tty or stdin was closed.
+          GetPassWarning: When we were unable to turn echo off on the input.
+    
+        Always restores terminal settings before returning.
+        """
+        passwd = None
+        with contextlib.ExitStack() as stack:
+            try:
+                # Always try reading and writing directly on the tty first.
+>               fd = os.open('/dev/tty', os.O_RDWR|os.O_NOCTTY)
+                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E               OSError: [Errno 6] No such device or address: '/dev/tty'
+
+/usr/lib/python3.12/getpass.py:48: OSError
+
+During handling of the above exception, another exception occurred:
+
+prompt = '', stream = None
+
+    def unix_getpass(prompt='Password: ', stream=None):
+        """Prompt for a password, with echo turned off.
+    
+        Args:
+          prompt: Written on stream to ask for the input.  Default: 'Password: '
+          stream: A writable file object to display the prompt.  Defaults to
+                  the tty.  If no tty is available defaults to sys.stderr.
+        Returns:
+          The seKr3t input.
+        Raises:
+          EOFError: If our input tty or stdin was closed.
+          GetPassWarning: When we were unable to turn echo off on the input.
+    
+        Always restores terminal settings before returning.
+        """
+        passwd = None
+        with contextlib.ExitStack() as stack:
+            try:
+                # Always try reading and writing directly on the tty first.
+                fd = os.open('/dev/tty', os.O_RDWR|os.O_NOCTTY)
+                tty = io.FileIO(fd, 'w+')
+                stack.enter_context(tty)
+                input = io.TextIOWrapper(tty)
+                stack.enter_context(input)
+                if not stream:
+                    stream = input
+            except OSError:
+                # If that fails, see if stdin can be controlled.
+                stack.close()
+                try:
+>                   fd = sys.stdin.fileno()
+                         ^^^^^^^^^^^^^^^^^^
+E                   io.UnsupportedOperation: redirected stdin is pseudofile, has no fileno()
+
+/usr/lib/python3.12/getpass.py:59: UnsupportedOperation
+
+During handling of the above exception, another exception occurred:
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7d44fa2f0050>
+capsys = <_pytest.capture.CaptureFixture object at 0x7d44fa2f2630>
+
+    def test_input_password(monkeypatch, capsys) -> None:
+        def fake_input(prompt, stream=None):
+            console.file.write(prompt)
+            return "bar"
+    
+        import getpass
+    
+        monkeypatch.setattr(getpass, "getpass", fake_input)
+        console = Console()
+>       user_input = console.input(prompt="foo:", password=True)
+                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_console.py:407: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+rich/console.py:2169: in input
+    result = getpass("", stream=stream)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^
+/usr/lib/python3.12/getpass.py:62: in unix_getpass
+    passwd = fallback_getpass(prompt, stream)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/usr/lib/python3.12/getpass.py:126: in fallback_getpass
+    return _raw_input(prompt, stream)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^
+/usr/lib/python3.12/getpass.py:146: in _raw_input
+    line = input.readline()
+           ^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <_pytest.capture.DontReadFromInput object at 0x7d44fc8bbbc0>, size = -1
+
+    def read(self, size: int = -1) -> str:
+>       raise OSError(
+            "pytest: reading from stdin while output is captured!  Consider using `-s`."
+        )
+E       OSError: pytest: reading from stdin while output is captured!  Consider using `-s`.
+
+/usr/local/lib/python3.12/dist-packages/_pytest/capture.py:229: OSError
+----------------------------- Captured stdout call -----------------------------
+foo:
+----------------------------- Captured stderr call -----------------------------
+Warning: Password input may be echoed.
+=============================== warnings summary ===============================
+test_console.py::test_input_password
+  /usr/lib/python3.12/getpass.py:62: GetPassWarning: Can not control echo on the terminal.
+    passwd = fallback_getpass(prompt, stream)
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+- generated xml file: /tmp/swegemma_sandbox_d032e885-9e0_sib1vubs/tmp/_swegemma_junit_520354f27e72.xml -
+=========================== short test summary info ============================
+FAILED tests/test_console.py::test_input_password - OSError: pytest: reading ...
+1 failed, 123 passed, 1 warning in 3.96s
+
+STDERR:

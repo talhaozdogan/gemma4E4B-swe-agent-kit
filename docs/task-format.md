@@ -85,7 +85,7 @@ python 3.13.
   missing test modules (v2 adds them). See docs/facts.md.
 - Answered: the hermetic `conftest.py` is only a header comment and `pytest_httpbin` is not installed, so
   network-fixture tests error on the scorer too.
-- Kaggle venvs are created without pip (no ensurepip), so `/workspace` is never installed: src-layout repos are
-  tested against the host's copy. Fix before converting src-layout repos (e.g. add the workspace `src/` to a
-  `.pth` in the venv, or install ensurepip).
+- The subprocess sandbox never installs `/workspace` (`install_editable_package` returns early for it), so
+  src-layout repos are tested against the host's copy. Fix before converting src-layout repos (e.g. a `.pth`
+  pointing at the workspace `src/` in the per-task venv).
 - A Docker-based run on a rented Linux VM would remove the host-package gap for the teacher run.

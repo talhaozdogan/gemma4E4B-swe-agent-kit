@@ -22,3 +22,7 @@ rich_3130	Textualize/rich	gold fails: AssertionError: assert '┏━━━━━
 rich_3296	Textualize/rich	gold fails: AssertionError: assert '\x1b[1;38;2;...    \x1b[0m\n' == '\x1b[1;38;2;...    \x1b[0m\n'
 rich_3469	Textualize/rich	gold fails: AssertionError: assert 'inline \x1b[...           \n' == 'inline \x1b[...           \n'
 rich_3486	Textualize/rich	gold fails: Required test node did not pass: test_traceback_finely_grained_missing
+fastapi_14186	fastapi/fastapi	gold fails in v2: required node test_model_description_escaped_with_formfeed
+fastapi_14356	fastapi/fastapi	gold fails in v2: AssertionError on validation error shape (dirty_equals IsDict)
+fastapi_15745	fastapi/fastapi	gold fails in v2: 3 tests in tests/test_router_include_context.py
+rich_3782	Textualize/rich	gold passed v1, fails v2: environment detected as IPython (env-sensitive)
