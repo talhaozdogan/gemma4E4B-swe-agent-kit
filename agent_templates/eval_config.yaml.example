@@ -1,0 +1,9 @@
+# EXAMPLE ONLY — field names as reported by participants; confirm against the official sample.
+# The sample ships with 1 minute / 10 calls, which scores near zero. Never submit it.
+# E4B is much faster than the 31B on 4×L4, so it can afford more calls per task; the 32k context is
+# usually its binding limit. Tune with tools/budget_model.py from measured Kaggle L4x4 durations.
+evaluation:
+  max_time_minutes: 5        # 120 tasks share 12 hours including setup
+  max_tool_calls: 40         # start here for E4B; raise only if context allows and budget_model says SAFE
+  max_turns: 80
+  timeout_seconds: 300       # per command; one team found low values also capped the grading test run

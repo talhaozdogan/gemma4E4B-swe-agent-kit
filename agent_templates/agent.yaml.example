@@ -1,0 +1,23 @@
+# EXAMPLE ONLY — reconstructed from public participant notes, not the official schema.
+# Start from the official sample_submission/agent.yaml in the wheelhouse and merge these ideas.
+# Copy to agent/agent.yaml once it passes the official compiler and tools/validate_bundle.py.
+
+name: swe_coder
+model: gemma-4-e4b-it-qat-w4a16-ct         # small-model track; every agent and sub-agent must use it
+description: Fixes one Python issue in /workspace within the task budget.
+instruction: !include prompts/system.md    # only {problem_description} may appear as a placeholder;
+                                           # if the official sample uses it, keep it in our prompt too
+tools:
+  - run_command
+  - read_file
+  - edit_file
+  - write_file
+  - get_status
+  - submit_patch
+  # graph tools omitted: weak signal (hit@5 0.29) and each call costs E4B context
+skills:
+  - skills/localize
+  - skills/run-tests
+  - skills/check-patch
+generate_content_config: !include configs/sampling.yaml
+# adapter: e4b_lora                        # only after /serving-gate (gate 1) and the paired holdout (gate 2)

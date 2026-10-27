@@ -1,0 +1,7 @@
+# EXAMPLE ONLY — copy to agent/configs/sampling.yaml after checking key names against the sample.
+temperature: 0.2
+top_p: 0.95
+top_k: 40
+max_output_tokens: 4096      # input and output share 32,768 tokens; a big output reserve starves input
+thinking_config:
+  include_thoughts: false    # default off for E4B; A/B against a short thinking setting

@@ -1,0 +1,10 @@
+harness/
+data/
+training/data/
+eval/results/
+dist/
+.state/
+.venv*/
+__pycache__/
+*.pyc
+.env

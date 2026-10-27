@@ -1,0 +1,25 @@
+id: E000-template
+created: YYYY-MM-DD
+parent: none                 # experiment or bundle this changes
+variable: ""                 # the ONE thing that changes
+hypothesis: ""               # expected effect in tasks on holdout and shadow, and why
+stop_rule: ""                # result that kills the idea
+target: kaggle               # kaggle (counts) | local (debug only, never judged)
+splits: [holdout, shadow]
+seeds: [0, 1, 2]
+
+environment:                 # filled by experiment-runner
+  git_sha: ""
+  bundle_sha256: ""
+  model: gemma-4-e4b-it-qat-w4a16-ct
+  model_revision: ""
+  adapter_sha256: ""
+  wheelhouse_version: ""
+  vllm_version: ""
+  eval_config: {}
+  sampling: {}
+  hardware: ""               # kaggle-L4x4, mac-llama.cpp, mac-mlx, ...
+
+results: {}                  # per split and seed: resolved, n_tasks, mean_min, p90_min, timeouts
+verdict: ""                  # stats-referee: REAL / NOISE / WORSE
+decision: ""                 # keep / drop / rerun
