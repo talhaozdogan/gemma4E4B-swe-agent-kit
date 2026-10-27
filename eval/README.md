@@ -1,7 +1,9 @@
 # Evaluation
 
 Frozen splits of the 129 dev tasks, made by `tools/freeze_splits.py` from a gold/empty calibration in the
-scorer-like environment (`tools/scorer_env.py`). Valid = gold resolves, empty does not. Dev tasks are never used
+scorer-like environment (`tools/scorer_env.py`: Python 3.13, the scorer's install mechanics, each task's
+dependencies resolved from PyPI as of its month). Valid = gold resolves, empty does not. Genuinely invalid
+(excluded): needs Python < 3.11, async tests with the official anyio plugin disabled, empty patch resolves. Dev tasks are never used
 for training (training data comes from converted tasks and teacher runs).
 
 - `holdout.txt` — ~50% of valid tasks, stratified by repo and single- vs multi-file fixes. Decides experiments.

@@ -57,5 +57,16 @@ One dated entry per experiment or decision, newest first. Numbers always carry t
   7 Pygments 2.21.0, 2 async, 1 Python skip, 1 empty resolves. No emulation bugs found, so no re-run.
 - Splits re-frozen (no experiment had used the old ones): holdout 26, shadow 13, dev 15 (canaries in dev), 2:1:1 of
   the 52 non-canary valid tasks; mostly rich (38/54). Too small for small effects: converted tasks needed.
+- Package rule changed (user): the scorer never runs dev tasks, so "scorer would fail too" exclusions were wrong.
+  scorer_env now gives each task its repo's declared deps + test requirements from PyPI as of the task date
+  (RECIPES per repo, cached per repo-month), replacing the public wheels' keep-newest injection; own package removed.
+- v5 (cutoff = 1st of month): gold 117, empty 2, valid 115. Two rule bugs: month-start cutoff missed httpbin 0.10.2
+  (2024-02-20) for three 2024-02-22/23 requests tasks; cffi 1.16.0 compiled from source on 3.13 and failed to load.
+- v6 (cutoff = month's latest task date; source-built compiled packages exempted; scorer_env 7f9b2bd4): canaries
+  passed, gold 120/129, empty 2/129, valid 118 (v4: 54, v2: 102). Invalid 11: rich_3486 (Python < 3.11), 3 async
+  fastapi, 2 empty-resolves, fastapi_14186 (Pydantic v1 only), requests_6592 (httpbin vs Werkzeug 3 as of 2023-12),
+  requests_6757 (expired test certificate), rich_3130 (Pygments 2.16.1), rich_3472 (Python 3.13 repr).
+- Splits re-frozen from v6 (nothing had used v4's): holdout 58 (fastapi 31, rich 22, requests 5), shadow 29,
+  dev 31 incl. canaries. Nothing goes to training.
 - User confirmed: the 0.03 probe (57672077) used the 31B; rules 2.6 (read by the user) allow open-source models
   for distillation.

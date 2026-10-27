@@ -1,0 +1,18 @@
+{
+  "total_tasks": 2,
+  "resolved": 2,
+  "resolution_rate": 1.0,
+  "by_repo": {
+    "encode/httpx": {
+      "total": 1,
+      "resolved": 1,
+      "rate": 1.0
+    },
+    "Textualize/rich": {
+      "total": 1,
+      "resolved": 1,
+      "rate": 1.0
+    }
+  },
+  "errors": 0
+}

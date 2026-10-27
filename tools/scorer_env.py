@@ -17,19 +17,24 @@ host's), and maps /usr/local/lib/python3.13/site-packages onto the task venv, so
 code path installs the workspace and injects the competition wheels exactly as on the scorer. The agent's
 commands (run_command, pytest) and the judge run in that same venv.
 
-One deviation, for the dev set only: the public wheels/ contains the dev repos' own packages (fastapi, rich,
-requests, httpx). Injected into site-packages they shadow the workspace (site-packages precedes the .pth paths),
-so tests would run against the PyPI release instead of the patch. A hidden task's own (private) package cannot be
-in its wheels, so after injection the task repo's own distribution is removed (_drop_own_package), and the base layer is linked
-after the workspace paths (rich also comes into the image layer through typer).
+Package rule (one rule for every task). The scorer never runs the dev tasks, and the public wheels/ is
+incomplete, so dev tasks do not take their packages from wheels/. Instead each task gets the repo's own declared
+dependencies plus its test requirements, resolved from PyPI as of the task's date (`uv pip install
+--exclude-newer`, created_at from tasks.jsonl). RECIPES says, per repo, where the test requirements
+live; no per-task lists, no hand pins. Environments are built once per repo per month, as of the month's latest task
+(its requirements and its created_at as cutoff, so a rebuild is deterministic), into DEPS_CACHE and linked into each task venv. The harness's wheel injection
+(keep-newest from wheels/) is replaced by that link, so it cannot overwrite these versions. The repo's own
+package is removed from the environment so the workspace is what gets tested.
 
-EXTRA_WHEELS are the only additions: dependencies of packages in the public wheels/ that the wheels/ dir lacks
-(without them pydantic, httpx and Starlette's TestClient cannot import). They are merged into a wheels dir next
-to the base; nothing else is added, pinned or hidden per task.
+Layering in a task venv (sys.path order): the venv's site-packages (editable install of the workspace,
+setup.py's workspace_paths.pth), then the task's deps (zy_task_deps.pth), then the image layer
+(zz_scorer_base.pth: the Dockerfile's packages). Test requirements therefore win over the image's unpinned pytest.
 """
 from __future__ import annotations
 
+import datetime
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -44,12 +49,25 @@ SITE = "/usr/local/lib/python3.13/site-packages"  # hard-coded in swegemma's Doc
 # Exactly docker/Dockerfile.sandbox's pip line.
 DOCKERFILE_PIP = ["pytest", "pytest-timeout==2.1.0", "typer", "pdm-backend", "setuptools", "wheel", "poetry-core",
                   "hatchling", "flit-core", "editables"]
-# Requires-Dist of wheels in the public wheels/ dir that wheels/ lacks (checked 2026-10-27 with
-# packaging markers for cp313 linux): h11 (httpcore), typing-inspection (pydantic, fastapi), annotated-doc
-# (fastapi, typer), blinker (flask), greenlet (sqlalchemy). pathspec, trove-classifiers, shellingham come
-# from the Dockerfile's own pip install (hatchling, typer deps).
-EXTRA_WHEELS = ["h11==0.16.0", "typing-inspection==0.4.4", "annotated-doc==0.0.5", "blinker==1.9.0",
-                "greenlet==3.5.6"]
+# A package that cannot be installed on Python 3.13 as of the cutoff (no cp313 wheel and its sdist fails to build,
+# or uv had to compile it from source) is exempted from the date limit (newest version), and only that package;
+# recorded in meta.json.
+UNBUILDABLE = re.compile(r"(?:Failed to build|Failed to download and build) `([A-Za-z0-9_.\-]+)(?:==|@)"
+                         r"|`([A-Za-z0-9_.\-]+)@[^`]+` depends")
+MAX_EXEMPT = 6
+TODAY = datetime.date.today().isoformat()
+DEPS_CACHE = Path(os.environ.get("SCORER_DEPS_CACHE", str(BASE) + "-deps"))
+# Where each repo keeps its test requirements; the first source present in the task's snapshot wins.
+#   req:<file>    pip requirements file (its -e/-r lines are followed)
+#   group:<name>  PEP 735 [dependency-groups] in pyproject.toml
+#   poetry:<grp>  [tool.poetry.dev-dependencies] (dev) or [tool.poetry.group.<grp>.dependencies], names only
+# The repo itself is always installed too (its declared dependencies), with `extras` if the project defines them.
+RECIPES = {
+    "fastapi/fastapi": {"tests": ["req:requirements-tests.txt", "group:tests"], "extras": ["all"]},
+    "psf/requests": {"tests": ["req:requirements-dev.txt"]},
+    "Textualize/rich": {"tests": ["poetry:dev", "group:dev"]},
+    "encode/httpx": {"tests": ["req:requirements.txt"]},
+}
 # Gold must pass on these before any calibration/eval run counts (one src-layout task, one flat-layout task).
 CANARIES = ["httpx_3672", "rich_3061"]
 GITCONFIG = "[user]\n\temail = agent@eval\n\tname = Agent\n[init]\n\tdefaultBranch = main\n"
@@ -60,27 +78,29 @@ def _run(cmd: list[str], **kw) -> str:
 
 
 def _python313() -> str:
-    if not shutil.which("uv"):
-        _run([sys.executable, "-m", "pip", "install", "-q", "uv"])
-    uv = shutil.which("uv") or str(Path(sys.executable).parent / "uv")
+    uv = _uv()
     _run([uv, "python", "install", PY_VERSION])
     return _run([uv, "python", "find", PY_VERSION])
 
 
-def build_base(data: Path, base: Path = BASE) -> Path:
-    """Build the sandbox base once (needs internet) and the merged wheels dir. Returns the wheels dir."""
+def _uv() -> str:
+    if not shutil.which("uv"):
+        _run([sys.executable, "-m", "pip", "install", "-q", "uv"])
+    return shutil.which("uv") or str(Path(sys.executable).parent / "uv")
+
+
+def build_base(data: Path, base: Path = BASE) -> None:
+    """Build the sandbox base once (needs internet)."""
     import fcntl
 
-    wheels = base / "wheels"
     base.parent.mkdir(parents=True, exist_ok=True)
     with open(f"{base}.lock", "w") as lock:  # parallel gold/empty processes
         fcntl.flock(lock, fcntl.LOCK_EX)
         if not (base / ".ready").exists():
-            _build(data, base, wheels)
-    return wheels
+            _build(data, base)
 
 
-def _build(data: Path, base: Path, wheels: Path) -> None:
+def _build(data: Path, base: Path) -> None:
     py = _python313()
     _run([py, "-m", "venv", "--clear", str(base)])
     bpy = str(base / "bin" / "python3")
@@ -90,19 +110,13 @@ def _build(data: Path, base: Path, wheels: Path) -> None:
         shutil.copy(data / "docker" / shim, sp / shim)
     (base / "gitconfig").write_text(GITCONFIG)
 
-    extra = base / "extra-wheels"
-    _run([bpy, "-m", "pip", "download", "-q", "--no-deps", "--only-binary=:all:", "-d", str(extra), *EXTRA_WHEELS])
-    wheels.mkdir(exist_ok=True)
-    for w in [*(data / "wheels").glob("*.whl"), *extra.glob("*.whl")]:
-        if not (wheels / w.name).exists():
-            (wheels / w.name).symlink_to(w.resolve())
-
     (base / "pip-freeze.txt").write_text(_run([bpy, "-m", "pip", "freeze"]) + "\n")
     (base / ".ready").write_text(_run([bpy, "-c", "import sys; print(sys.version.split()[0])"]) + "\n")
 
 
 def run_env(base: Path = BASE) -> dict:
-    """What every manifest records: harness wheelhouse versions, Python versions, scorer_env git sha."""
+    """What every manifest records: harness wheelhouse versions, Python versions, the scorer_env git sha (this file
+    holds the package rule), and the deps environments built."""
     import hashlib
     import importlib.metadata as md
 
@@ -112,7 +126,8 @@ def run_env(base: Path = BASE) -> dict:
         "host_python": sys.version.split()[0],
         "sandbox_python": (base / ".ready").read_text().strip() if (base / ".ready").exists() else None,
         "scorer_env_sha": hashlib.sha1(b"blob %d\0" % len(src) + src).hexdigest(),  # == git hash-object
-        "extra_wheels": EXTRA_WHEELS,
+        "package_rule": "repo deps + test requirements from PyPI as of the task month (RECIPES)",
+        "deps_envs": sorted(p.name for p in DEPS_CACHE.glob("*") if (p / "meta.json").exists()),
         "canaries": CANARIES,
     }
 
@@ -163,7 +178,7 @@ def _make_sandbox_class():
             return super().exec(sandbox_id, command, timeout=timeout)
 
         def extract_archive_to_container(self, sandbox_id, tar_path, dest: str) -> bool:
-            # Docker API equivalent (snapshot extraction). Its presence also makes swegemma inject wheels.
+            # Docker API equivalent (snapshot extraction); its presence also selects the Docker setup path.
             with self._lock:
                 ws = self._sandboxes[sandbox_id]["workspace"]
             target = Path(str(dest).replace("/workspace", str(ws), 1))
@@ -171,32 +186,185 @@ def _make_sandbox_class():
                 tf.extractall(target, filter="fully_trusted")
             return True
 
-        def _stream_tar_via_exec_socket(self, sandbox_id, fileobj, sp_dir: str) -> bool:
-            dest = sp_dir.replace(SITE, self._site(sandbox_id))
-            with tarfile.open(fileobj=fileobj, mode="r|") as tf:
-                tf.extractall(dest, filter="fully_trusted")
-            return True
 
     return ContainerManager
 
 
-def _drop_own_package(docker, container_id: str, repo: str, config) -> None:
-    """Remove the injected wheel of the task repo's own distribution (see module docstring)."""
+CURRENT_TASK: "contextvars.ContextVar"  # set in apply(): (instance_id, repo, created_at) of the task being set up
+
+
+def _norm(name: str) -> str:
     import re
-    import shlex
-    import zipfile
 
-    from swegemma.harness.container_setup import _deduplicate_wheels, resolve_wheels_dir
+    return re.sub(r"[-_.]+", "-", name).lower()
 
-    wheels = resolve_wheels_dir(config)
-    own = re.sub(r"[-_.]+", "_", repo.rsplit("/", 1)[-1]).lower()
-    if not wheels or not own:
-        return
-    for w in _deduplicate_wheels([str(p) for p in wheels.glob("*.whl")]):
-        if re.sub(r"[-_.]+", "_", Path(w).name.split("-")[0]).lower() != own:
+
+def deps_key(repo: str, created_at: str) -> str:
+    return f"{repo.rsplit('/', 1)[-1].lower()}-{created_at[:7]}"
+
+
+def _requirements(ws: Path, repo: str) -> list[str]:
+    """The repo itself (with extras) plus its test requirements, per RECIPES. Paths made absolute."""
+    import re
+    import tomllib
+
+    recipe = RECIPES[repo]
+    pyproject = tomllib.loads((ws / "pyproject.toml").read_text()) if (ws / "pyproject.toml").exists() else {}
+    defined = set(pyproject.get("project", {}).get("optional-dependencies", {})) | set(
+        pyproject.get("tool", {}).get("poetry", {}).get("extras", {}))
+    extras = [e for e in recipe.get("extras", []) if e in defined]
+    reqs = [f"{ws}[{','.join(extras)}]" if extras else str(ws)]
+
+    def from_req_file(path: Path, seen: set) -> list[str]:
+        out = []
+        for raw in path.read_text().splitlines():
+            line = raw.split(" #", 1)[0].strip()
+            if not line or line.startswith("#"):
+                continue
+            if line.startswith(("-r ", "--requirement ")):
+                inc = (path.parent / line.split(None, 1)[1]).resolve()
+                if inc not in seen:
+                    seen.add(inc)
+                    out += from_req_file(inc, seen)
+            elif line.startswith(("-e ", "--editable ")):
+                target = line.split(None, 1)[1]
+                m = re.match(r"^(\.[^\[]*)(\[.*\])?$", target)
+                out.append(f"{(path.parent / m.group(1)).resolve()}{m.group(2) or ''}" if m else target)
+            elif not line.startswith("-"):
+                out.append(line)
+        return out
+
+    def from_group(name: str, seen: set) -> list[str]:
+        out = []
+        for item in pyproject.get("dependency-groups", {}).get(name, []):
+            if isinstance(item, dict) and "include-group" in item and item["include-group"] not in seen:
+                seen.add(item["include-group"])
+                out += from_group(item["include-group"], seen)
+            elif isinstance(item, str):
+                out.append(item)
+        return out
+
+    for src in recipe["tests"]:
+        kind, name = src.split(":", 1)
+        if kind == "req" and (ws / name).exists():
+            return reqs + from_req_file(ws / name, set())
+        if kind == "group" and name in pyproject.get("dependency-groups", {}):
+            return reqs + from_group(name, {name})
+        poetry = pyproject.get("tool", {}).get("poetry", {})
+        table = poetry.get("dev-dependencies") if name == "dev" and "dev-dependencies" in poetry else \
+            poetry.get("group", {}).get(name, {}).get("dependencies")
+        if kind == "poetry" and table:
+            return reqs + [n for n in table if n != "python"]
+    return reqs
+
+
+def _remove_dist(target: Path, name: str) -> list[str]:
+    """Uninstall distribution `name` from a --target dir using its RECORD."""
+    removed = []
+    for info in target.glob("*.dist-info"):
+        if _norm(info.name[: -len(".dist-info")].rsplit("-", 1)[0]) != _norm(name):
             continue
-        tops = sorted({n.split("/", 1)[0] for n in zipfile.ZipFile(w).namelist()} - {""})
-        docker.exec(container_id, "cd " + SITE + " && rm -rf " + " ".join(shlex.quote(t) for t in tops))
+        record = info / "RECORD"
+        for line in (record.read_text().splitlines() if record.exists() else []):
+            f = target / line.split(",", 1)[0]
+            if f.is_file() and target in f.resolve().parents:
+                f.unlink()
+        shutil.rmtree(info, ignore_errors=True)
+        removed.append(info.name)
+    for d in sorted(target.rglob("*"), reverse=True):  # empty package dirs left behind
+        if d.is_dir() and not any(d.iterdir()):
+            d.rmdir()
+    return removed
+
+
+def _built_compiled(target: Path) -> list[str]:
+    """Distributions uv built from source that contain compiled extensions (untrusted on 3.13: e.g. cffi 1.16)."""
+    out = []
+    for info in target.glob("*.dist-info"):
+        record = info / "RECORD"
+        if (info / "uv_build.json").exists() and record.exists() and any(
+                line.split(",", 1)[0].endswith((".so", ".pyd")) for line in record.read_text().splitlines()):
+            out.append(_norm(info.name[: -len(".dist-info")].rsplit("-", 1)[0]))
+    return out
+
+
+def build_deps_env(data: Path, repo: str, month: str, cache: Path = DEPS_CACHE, base: Path = BASE) -> Path:
+    """Build (once) the deps environment for repo-month, as of the month's latest task. Needs internet."""
+    import fcntl
+    import json
+    import tempfile
+
+    key = f"{repo.rsplit('/', 1)[-1].lower()}-{month}"
+    target = cache / key
+    cache.mkdir(parents=True, exist_ok=True)
+    with open(cache / f"{key}.lock", "w") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        if (target / "meta.json").exists() or (target / "failed.json").exists():
+            return target
+        tasks = [json.loads(l) for l in (data / "tasks.jsonl").read_text().splitlines()]
+        # The month's latest task: its requirements, and its created_at as the cutoff (never later than any
+        # task's month; at most weeks after the month's earlier tasks).
+        src = max((t for t in tasks if t["repo"] == repo and t["created_at"][:7] == month),
+                  key=lambda t: (t["created_at"], t["instance_id"]))
+        cutoff = src["created_at"]
+        with tempfile.TemporaryDirectory() as tmp:
+            ws = Path(tmp)
+            with tarfile.open(data / "snapshots" / f"{src['instance_id']}.tgz", "r:*") as tf:
+                tf.extractall(ws, filter="fully_trusted")
+            reqs = _requirements(ws, repo)
+            req_file = ws / ".scorer_env_requirements.txt"
+            req_file.write_text("\n".join(reqs) + "\n")
+            exempt: list[str] = []
+            for _ in range(MAX_EXEMPT + 1):
+                shutil.rmtree(target, ignore_errors=True)
+                target.mkdir()
+                cmd = [_uv(), "pip", "install", "--quiet", "--python", str(base / "bin" / "python3"),
+                       "--target", str(target), "--exclude-newer", cutoff, "-r", str(req_file),
+                       *(f"--exclude-newer-package={x}={TODAY}" for x in exempt)]
+                res = subprocess.run(cmd, cwd=ws, capture_output=True, text=True)
+                bad = {_norm(a or b) for a, b in UNBUILDABLE.findall(res.stderr)}
+                if res.returncode == 0:
+                    bad = set(_built_compiled(target))
+                bad -= set(exempt)
+                if not bad:
+                    break
+                exempt += sorted(bad)
+            (target / "requirements.in").write_text("\n".join(reqs).replace(str(ws), "<workspace>") + "\n")
+        meta = {"repo": repo, "month": month, "exclude_newer": cutoff, "source_task": src["instance_id"],
+                "exempt_newest": exempt, "requirements": (target / "requirements.in").read_text().splitlines()}
+        if res.returncode != 0:
+            (target / "failed.json").write_text(json.dumps({**meta, "stderr": res.stderr[-4000:]}, indent=1))
+            return target
+        meta["removed_own_package"] = _remove_dist(target, repo.rsplit("/", 1)[-1])
+        meta["installed"] = sorted(p.name[: -len(".dist-info")] for p in target.glob("*.dist-info"))
+        (target / "meta.json").write_text(json.dumps(meta, indent=1))
+    return target
+
+
+def prepare(data: Path, task_ids: list[str] | None = None) -> dict:
+    """Build the deps environments the given tasks need (all tasks if None), before any sandbox starts."""
+    import json
+
+    tasks = [json.loads(l) for l in (data / "tasks.jsonl").read_text().splitlines()]
+    keys = sorted({(t["repo"], t["created_at"][:7]) for t in tasks if task_ids is None or t["instance_id"] in task_ids})
+    status = {}
+    for repo, month in keys:
+        d = build_deps_env(data, repo, month)
+        status[d.name] = "ok" if (d / "meta.json").exists() else "FAILED"
+    return status
+
+
+def _link_task_deps(docker, container_id: str, repo: str, config=None) -> None:
+    """Replaces swegemma's wheel injection: link the task's deps environment into the task venv."""
+    cur = CURRENT_TASK.get()
+    if cur is None:
+        raise RuntimeError("scorer_env: no task context while setting up a sandbox")
+    iid, task_repo, created_at = cur
+    target = DEPS_CACHE / deps_key(task_repo, created_at)
+    if not (target / "meta.json").exists():
+        target = build_deps_env(Path(config.tasks_path).parent, task_repo, created_at[:7])
+    if (target / "meta.json").exists():
+        docker.exec(container_id, f"echo {target} > {SITE}/zy_task_deps.pth")
 
 
 _applied = threading.Lock()
@@ -205,12 +373,14 @@ _applied = threading.Lock()
 def apply(data: Path, base: Path = BASE) -> Path:
     """Build the base if needed and make swegemma's subprocess mode use scorer-like sandboxes.
 
-    Returns the merged wheels dir to pass as EvalConfig.wheels_dir.
+    Returns the wheels dir to pass as EvalConfig.wheels_dir (the competition's; only the editable install's
+    --find-links reads it).
     """
     if sys.platform != "linux":
         raise RuntimeError("scorer_env is Linux only (manylinux wheels); Mac runs are smoke tests without it")
     with _applied:
-        wheels = build_base(data, base)
+        build_base(data, base)
+        wheels = data / "wheels"
         from swegemma import evaluate
         from swegemma.sandbox import subprocess as sb
 
@@ -220,13 +390,28 @@ def apply(data: Path, base: Path = BASE) -> Path:
 
         from swegemma.harness import container_setup as cs
 
-        orig_ensure = cs._ensure_container_site_packages
+        import contextvars
+        import functools
 
-        def ensure_site_packages(docker, container_id, repo, config=None):
-            orig_ensure(docker, container_id, repo, config)
-            _drop_own_package(docker, container_id, repo, config)
+        from swegemma.harness import verification
 
-        cs._ensure_container_site_packages = ensure_site_packages
+        global CURRENT_TASK
+        CURRENT_TASK = contextvars.ContextVar("scorer_env_task", default=None)
+
+        def with_task(fn):
+            @functools.wraps(fn)
+            async def wrapper(*args, **kwargs):
+                task = kwargs.get("task") or next(a for a in args if hasattr(a, "instance_id"))
+                token = CURRENT_TASK.set((task.instance_id, task.repo, task.created_at))
+                try:
+                    return await fn(*args, **kwargs)
+                finally:
+                    CURRENT_TASK.reset(token)
+            return wrapper
+
+        verification.verify_task = evaluate.verify_task = with_task(verification.verify_task)
+        evaluate.Evaluator._run_agent_sandbox = with_task(evaluate.Evaluator._run_agent_sandbox)
+        cs._ensure_container_site_packages = _link_task_deps  # no keep-newest injection from wheels/
 
         orig_env = sb.build_sanitized_env
 

@@ -1,77 +1,13 @@
-# frozen from eval/calibration/kaggle-v4/cal (seed 2026-10-27); see eval/README.md
+# frozen from eval/calibration/kaggle-v6/cal (seed 2026-10-27); see eval/README.md
 # columns: instance_id, repo, class, reason
-fastapi_11194	fastapi/fastapi	S1	starlette 1.6.0 (wheels keep only the newest version) removed Router(on_startup=...)
-fastapi_11355	fastapi/fastapi	S2	test-only module not in wheels or image: inline_snapshot
-fastapi_12942	fastapi/fastapi	S2	test-only module not in wheels or image: dirty_equals
-fastapi_13207	fastapi/fastapi	S2	test-only module not in wheels or image: inline_snapshot
-fastapi_13537	fastapi/fastapi	S1	starlette 1.6.0 (wheels keep only the newest version) removed Router(on_startup=...)
-fastapi_13713	fastapi/fastapi	S2	test-only module not in wheels or image: dirty_equals
-fastapi_13786	fastapi/fastapi	S2	test-only module not in wheels or image: dirty_equals
-fastapi_13920	fastapi/fastapi	S1	starlette 1.6.0 (wheels keep only the newest version) removed Router(on_startup=...)
-fastapi_14077	fastapi/fastapi	S1	starlette 1.6.0 (wheels keep only the newest version) removed Router(on_startup=...)
-fastapi_14099	fastapi/fastapi	S2	test-only module not in wheels or image: inline_snapshot
-fastapi_14186	fastapi/fastapi	S2	test-only module not in wheels or image: inline_snapshot
-fastapi_14246	fastapi/fastapi	S2	test-only module not in wheels or image: inline_snapshot
-fastapi_14262	fastapi/fastapi	S2	test-only module not in wheels or image: inline_snapshot
-fastapi_14266	fastapi/fastapi	S2	test-only module not in wheels or image: inline_snapshot
-fastapi_14297	fastapi/fastapi	S2	test-only module not in wheels or image: inline_snapshot
-fastapi_14301	fastapi/fastapi	S1	starlette 1.6.0 (wheels keep only the newest version) removed Router(on_startup=...)
-fastapi_14303	fastapi/fastapi	S2	test-only module not in wheels or image: dirty_equals
-fastapi_14306	fastapi/fastapi	S1	starlette 1.6.0 (wheels keep only the newest version) removed Router(on_startup=...)
-fastapi_14349	fastapi/fastapi	S2	test-only module not in wheels or image: inline_snapshot
-fastapi_14356	fastapi/fastapi	S2	test-only module not in wheels or image: dirty_equals
-fastapi_14360	fastapi/fastapi	S2	test-only module not in wheels or image: dirty_equals
-fastapi_14361	fastapi/fastapi	S2	test-only module not in wheels or image: inline_snapshot
-fastapi_14371	fastapi/fastapi	S2	test-only module not in wheels or image: dirty_equals, inline_snapshot
-fastapi_14419	fastapi/fastapi	S1	starlette 1.6.0 (wheels keep only the newest version) removed Router(on_startup=...)
-fastapi_14430	fastapi/fastapi	S2	test-only module not in wheels or image: inline_snapshot
-fastapi_14448	fastapi/fastapi	S1	starlette 1.6.0 (wheels keep only the newest version) removed Router(on_startup=...)
-fastapi_14455	fastapi/fastapi	S2	test-only module not in wheels or image: inline_snapshot
-fastapi_14458	fastapi/fastapi	S1	starlette 1.6.0 (wheels keep only the newest version) removed Router(on_startup=...)
-fastapi_14459	fastapi/fastapi	S2	test-only module not in wheels or image: inline_snapshot
-fastapi_14463	fastapi/fastapi	S1	starlette 1.6.0 (wheels keep only the newest version) removed Router(on_startup=...)
-fastapi_14479	fastapi/fastapi	S1	starlette 1.6.0 (wheels keep only the newest version) removed Router(on_startup=...)
-fastapi_14482	fastapi/fastapi	S2	test-only module not in wheels or image: inline_snapshot
-fastapi_14485	fastapi/fastapi	S2	test-only module not in wheels or image: inline_snapshot
-fastapi_14487	fastapi/fastapi	S1	starlette 1.6.0 (wheels keep only the newest version) removed Router(on_startup=...)
-fastapi_14492	fastapi/fastapi	S1	starlette 1.6.0 (wheels keep only the newest version) removed Router(on_startup=...)
-fastapi_14512	fastapi/fastapi	S2	test-only module not in wheels or image: inline_snapshot
-fastapi_14583	fastapi/fastapi	S2	test-only module not in wheels or image: inline_snapshot
-fastapi_14605	fastapi/fastapi	S2	test-only module not in wheels or image: dirty_equals, inline_snapshot
-fastapi_14609	fastapi/fastapi	S2	test-only module not in wheels or image: inline_snapshot
-fastapi_14616	fastapi/fastapi	S1	starlette 1.6.0 (wheels keep only the newest version) removed Router(on_startup=...)
-fastapi_14786	fastapi/fastapi	S1	starlette 1.6.0 (wheels keep only the newest version) removed Router(on_startup=...)
-fastapi_14791	fastapi/fastapi	S2	test-only module not in wheels or image: dirty_equals, inline_snapshot
-fastapi_14794	fastapi/fastapi	S1	starlette 1.6.0 (wheels keep only the newest version) removed Router(on_startup=...)
-fastapi_14873	fastapi/fastapi	S7	empty patch resolves (test passes without the fix)
-fastapi_14953	fastapi/fastapi	S2	test-only module not in wheels or image: inline_snapshot
-fastapi_14962	fastapi/fastapi	S2	test-only module not in wheels or image: inline_snapshot
-fastapi_14964	fastapi/fastapi	S2	test-only module not in wheels or image: inline_snapshot
-fastapi_14978	fastapi/fastapi	S2	test-only module not in wheels or image: inline_snapshot
-fastapi_15023	fastapi/fastapi	S2	test-only module not in wheels or image: inline_snapshot
-fastapi_15030	fastapi/fastapi	S2	test-only module not in wheels or image: inline_snapshot
-fastapi_15745	fastapi/fastapi	S2	test-only module not in wheels or image: inline_snapshot
+fastapi_14077	fastapi/fastapi	S7	empty patch resolves (test passes without the fix)
+fastapi_14186	fastapi/fastapi	R1	required test test_model_description_escaped_with_formfeed only runs with Pydantic v1 (skipped)
+fastapi_14851	fastapi/fastapi	S7	empty patch resolves (test passes without the fix)
+fastapi_15745	fastapi/fastapi	S6	async tests; official pytest command disables anyio (-p no:anyio)
 fastapi_15763	fastapi/fastapi	S6	async tests; official pytest command disables anyio (-p no:anyio)
 fastapi_15785	fastapi/fastapi	S6	async tests; official pytest command disables anyio (-p no:anyio)
-fastapi_5077	fastapi/fastapi	S1	starlette 1.6.0 (wheels keep only the newest version) removed Router(on_startup=...)
-fastapi_5624	fastapi/fastapi	S1	starlette 1.6.0 (wheels keep only the newest version) removed Router(on_startup=...)
-fastapi_9425	fastapi/fastapi	S1	starlette 1.6.0 (wheels keep only the newest version) removed Router(on_startup=...)
-fastapi_9555	fastapi/fastapi	S1	starlette 1.6.0 (wheels keep only the newest version) removed Router(on_startup=...)
-fastapi_9753	fastapi/fastapi	S1	starlette 1.6.0 (wheels keep only the newest version) removed Router(on_startup=...)
-requests_6589	psf/requests	S3	pytest-httpbin not in wheels or image (httpbin fixture)
-requests_6592	psf/requests	S3	pytest-httpbin not in wheels or image (httpbin fixture)
-requests_6629	psf/requests	S3	pytest-httpbin not in wheels or image (httpbin fixture)
-requests_6757	psf/requests	S3	pytest-httpbin not in wheels or image (httpbin fixture)
-requests_7328	psf/requests	S3	pytest-httpbin not in wheels or image (httpbin fixture)
-requests_7433	psf/requests	S3	pytest-httpbin not in wheels or image (httpbin fixture)
-requests_7502	psf/requests	S3	pytest-httpbin not in wheels or image (httpbin fixture)
-requests_7505	psf/requests	S3	pytest-httpbin not in wheels or image (httpbin fixture)
-rich_3064	Textualize/rich	S4	exact terminal output differs under Pygments 2.21.0 (newest in wheels)
-rich_3130	Textualize/rich	S4	exact terminal output differs under Pygments 2.21.0 (newest in wheels)
-rich_3296	Textualize/rich	S4	exact terminal output differs under Pygments 2.21.0 (newest in wheels)
-rich_3469	Textualize/rich	S4	exact terminal output differs under Pygments 2.21.0 (newest in wheels)
-rich_3472	Textualize/rich	S2	test-only module not in wheels or image: attr
-rich_3486	Textualize/rich	S5	required test is skipif Python >= 3.11 (scorer 3.13)
-rich_3782	Textualize/rich	S4	exact terminal output differs under Pygments 2.21.0 (newest in wheels)
-rich_4070	Textualize/rich	S4	exact terminal output differs under Pygments 2.21.0 (newest in wheels)
-rich_4079	Textualize/rich	S4	exact terminal output differs under Pygments 2.21.0 (newest in wheels)
+requests_6592	psf/requests	R2	as of 2023-12 httpbin 0.10.1 imports werkzeug.http.parse_authorization_header, removed in Werkzeug 3.0 (also as of date)
+requests_6757	psf/requests	R3	test certificate shipped in the repo has expired (SSLV3_ALERT_CERTIFICATE_EXPIRED); depends on the run date
+rich_3130	Textualize/rich	R4	exact colour output differs under Pygments 2.16.1 (newest as of 2023-09-17); passes with 2.15.1
+rich_3472	Textualize/rich	R5	test_attrs_broken_310 expects the pre-3.13 repr; Python 3.13 output differs
+rich_3486	Textualize/rich	S5	required test is skipif Python >= 3.11 (sandbox 3.13)

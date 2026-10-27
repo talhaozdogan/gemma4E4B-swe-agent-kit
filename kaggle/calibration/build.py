@@ -2,9 +2,11 @@
 tools/scorer_env.py verbatim.
 
 Sandboxes are scorer-like (tools/scorer_env.py): a Python 3.13 base with the Dockerfile's packages, per-task
-venvs set up through swegemma's own Docker path with the competition wheels. Internet is needed once to
-build the base (uv, Python 3.13, the Dockerfile's pip line, EXTRA_WHEELS). History: v1 Kaggle image as is,
-v2 + test modules, v3 per-task overlays (removed; see docs/decisions.md), v4 scorer_env."""
+venvs set up through swegemma's own Docker path; each task's dependencies are its repo's declared and test
+requirements resolved from PyPI as of the task's month (built once per repo-month before the runs). Internet is
+needed for the base and the deps environments. History: v1 Kaggle image as is, v2 + test modules, v3 per-task
+overlays (removed), v4 scorer_env with the public wheels, v5 scorer_env with as-of-date dependencies, v6 cutoff
+= month's latest task date, source-built compiled packages exempted."""
 import json
 from pathlib import Path
 
@@ -40,7 +42,11 @@ write_tool = "\n".join([
     "sys.path.insert(0, '/kaggle/working')",
     "import scorer_env",
     "import time; t0 = time.time(); scorer_env.build_base(DATA)",
-    "print(f'scorer base ready in {time.time() - t0:.0f} s:', scorer_env.run_env())",
+    "print(f'scorer base ready in {time.time() - t0:.0f} s')",
+    "t0 = time.time(); status = scorer_env.prepare(DATA)",
+    "print(f'deps environments ({time.time() - t0:.0f} s):', status)",
+    "for d in sorted(scorer_env.DEPS_CACHE.glob('*/failed.json')): print('FAILED', d.parent.name, d.read_text()[-1500:])",
+    "print(scorer_env.run_env())",
     "print(open(scorer_env.BASE / 'pip-freeze.txt').read())",
 ])
 

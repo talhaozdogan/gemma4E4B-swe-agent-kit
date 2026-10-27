@@ -1,0 +1,2 @@
+{"instance_id": "httpx_3672", "repo": "encode/httpx", "resolved": true, "agent_patch_size": 9385, "test_exit_code": 0, "duration_seconds": 7.79, "error": null, "tool_calls": 0, "total_llm_calls": 0, "task_index": 1}
+{"instance_id": "rich_3061", "repo": "Textualize/rich", "resolved": true, "agent_patch_size": 8089, "test_exit_code": 0, "duration_seconds": 10.39, "error": null, "tool_calls": 0, "total_llm_calls": 0, "task_index": 2}

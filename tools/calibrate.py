@@ -6,8 +6,8 @@ test_patch, hermetic pytest, JUnit checks) runs unchanged, exactly as on the sco
   empty: config.skip_agent_patch (built-in) -> expect resolved = False
   gold:  _run_agent_sandbox returns task.patch  -> expect resolved = True
 
-Sandboxes come from tools/scorer_env.py (Linux only; Python 3.13 + the competition wheels, the harness's own
-Docker setup path). The canary tasks must pass gold first or the run aborts. Writes the Evaluator's own
+Sandboxes come from tools/scorer_env.py (Linux only; Python 3.13, the harness's own Docker setup path, each
+task's dependencies resolved from PyPI as of its month). The canary tasks must pass gold first or the run aborts. Writes the Evaluator's own
 task_results.jsonl / summary.json / test_outputs/ plus env.json (versions, scorer_env sha) under --out.
 
     python tools/calibrate.py --mode gold --data /kaggle/input/.../gemma-4-developer-agent --out cal/gold
@@ -44,6 +44,8 @@ def main() -> int:
         wheels, env = args.data / "wheels", {"sandbox": "stock subprocess (smoke only)"}
     else:
         wheels = scorer_env.apply(args.data)
+        ids = None if args.task_ids is None else sorted(set(args.task_ids) | set(scorer_env.CANARIES))
+        print("deps environments:", scorer_env.prepare(args.data, ids), flush=True)
         env = scorer_env.run_env()
         if not args.skip_canaries:
             scorer_env.check_canaries(args.data, wheels, args.out / "canaries", scorer_env.CANARIES)

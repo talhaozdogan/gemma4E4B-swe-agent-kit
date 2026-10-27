@@ -47,7 +47,8 @@ Both final submissions should be E4B bundles unless the user decides otherwise.
 
 - Hidden set: ~120 Python issues from private repos, 50/50 public/private split; private decides prizes.
 - Dev set: 129 tasks from fastapi, rich, requests, httpx (22.4 GB with snapshots, code graphs, embeddings).
-  Only 54 are valid in the scorer-like environment (eval/invalid.txt); splits: holdout 26, shadow 13, dev 15.
+  118 are valid in the scorer-like environment with as-of-date deps (eval/invalid.txt); splits: holdout 58,
+  shadow 29, dev 31. Dev tasks are never used for training.
 - Scorer: Kaggle 4×L4, vLLM TP 4, 32,768-token context shared by input and output.
 - Tools: run_command, read_file, edit_file, write_file, get_status, submit_patch, get_code_neighbors,
   search_similar_code, get_code_subgraph. The graph tools are weak (embedding hit@5 0.29 vs BM25 0.64).

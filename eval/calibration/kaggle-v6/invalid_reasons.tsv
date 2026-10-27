@@ -1,0 +1,12 @@
+# instance_id, class, reason. S5-S7 genuinely invalid (excluded by rule); R1-R5 fail gold under the package rule (excluded, cause recorded)
+rich_3486	S5	required test is skipif Python >= 3.11 (sandbox 3.13)
+fastapi_15745	S6	async tests; official pytest command disables anyio (-p no:anyio)
+fastapi_15763	S6	async tests; official pytest command disables anyio (-p no:anyio)
+fastapi_15785	S6	async tests; official pytest command disables anyio (-p no:anyio)
+fastapi_14077	S7	empty patch resolves (test passes without the fix)
+fastapi_14851	S7	empty patch resolves (test passes without the fix)
+fastapi_14186	R1	required test test_model_description_escaped_with_formfeed only runs with Pydantic v1 (skipped)
+requests_6592	R2	as of 2023-12 httpbin 0.10.1 imports werkzeug.http.parse_authorization_header, removed in Werkzeug 3.0 (also as of date)
+requests_6757	R3	test certificate shipped in the repo has expired (SSLV3_ALERT_CERTIFICATE_EXPIRED); depends on the run date
+rich_3130	R4	exact colour output differs under Pygments 2.16.1 (newest as of 2023-09-17); passes with 2.15.1
+rich_3472	R5	test_attrs_broken_310 expects the pre-3.13 repr; Python 3.13 output differs

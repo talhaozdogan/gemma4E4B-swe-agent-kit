@@ -1,0 +1,78 @@
+[{"stream_name":"stderr","time":7.669881551,"data":"/usr/local/lib/python3.12/dist-packages/nbformat/__init__.py:96: MissingIDFieldWarning: Cell is missing an id field, this will become a hard error in future nbformat versions. You may want to use `normalize()` on your notebooks before validations (available since nbformat 5.1.4). Previous versions of nbformat are fixing this issue transparently, and will stop doing so in the future.\n"}
+,{"stream_name":"stderr","time":7.669937621,"data":"  validate(nb)\n"}
+,{"stream_name":"stderr","time":8.707154633,"data":"0.00s - Debugger warning: It seems that frozen modules are being used, which may\n"}
+,{"stream_name":"stderr","time":8.707184333,"data":"0.00s - make the debugger miss breakpoints. Please pass -Xfrozen_modules=off\n"}
+,{"stream_name":"stderr","time":8.707189073,"data":"0.00s - to python to disable frozen modules.\n"}
+,{"stream_name":"stderr","time":8.707206503,"data":"0.00s - Note: Debugging will proceed. Set PYDEVD_DISABLE_FILE_VALIDATION=1 to disable this validation.\n"}
+,{"stream_name":"stderr","time":9.322941761,"data":"0.00s - Debugger warning: It seems that frozen modules are being used, which may\n"}
+,{"stream_name":"stderr","time":9.322979471,"data":"0.00s - make the debugger miss breakpoints. Please pass -Xfrozen_modules=off\n"}
+,{"stream_name":"stderr","time":9.322984281,"data":"0.00s - to python to disable frozen modules.\n"}
+,{"stream_name":"stderr","time":9.322987421,"data":"0.00s - Note: Debugging will proceed. Set PYDEVD_DISABLE_FILE_VALIDATION=1 to disable this validation.\n"}
+,{"stream_name":"stdout","time":10.936178372,"data":"Installing 41 wheels from /kaggle/input/datasets/metric/gemma-4-developer-agent-wheelhouse\n"}
+,{"stream_name":"stdout","time":74.215686857,"data":"data: /kaggle/input/competitions/gemma-4-developer-agent cpus: 4\n"}
+,{"stream_name":"stdout","time":78.186290262,"data":"python 3.12.13\n"}
+,{"stream_name":"stdout","time":90.705484446,"data":"scorer base ready in 12 s\n"}
+,{"stream_name":"stdout","time":278.090111145,"data":"deps environments (188 s): {'rich-2023-07': 'ok', 'rich-2023-09': 'ok', 'rich-2023-11': 'ok', 'rich-2024-07': 'ok', 'rich-2024-08': 'ok', 'rich-2024-09': 'ok', 'rich-2024-10': 'ok', 'rich-2025-03': 'ok', 'rich-2025-06': 'ok', 'rich-2026-01': 'ok', 'rich-2026-02': 'ok', 'rich-2026-04': 'ok', 'httpx-2025-09': 'ok', 'fastapi-2025-09': 'ok', 'fastapi-2025-10': 'ok', 'fastapi-2025-11': 'ok', 'fastapi-2025-12': 'ok', 'fastapi-2026-02': 'ok', 'fastapi-2026-03': 'ok', 'fastapi-2026-04': 'ok', 'fastapi-2026-05': 'ok', 'fastapi-2026-06': 'ok', 'requests-2023-12': 'ok', 'requests-2024-02': 'ok', 'requests-2024-07': 'ok', 'requests-2026-02': 'ok', 'requests-2026-03': 'ok', 'requests-2026-04': 'ok', 'requests-2026-05': 'ok', 'requests-2026-06': 'ok'}\n"}
+,{"stream_name":"stdout","time":278.090175945,"data":"{'wheelhouse': {'swegemma': '0.2.11', 'adk-submission': '0.2.13', 'adk-eval-core': '0.1.0', 'google-adk': '1.36.1'}, 'host_python': '3.12.13', 'sandbox_python': '3.13.13', 'scorer_env_sha': '2e00d952c8d9ef23823d1ffc504bf1495090fd80', 'package_rule': 'repo deps + test requirements from PyPI as of the task month (RECIPES)', 'deps_envs': ['fastapi-2025-09', 'fastapi-2025-10', 'fastapi-2025-11', 'fastapi-2025-12', 'fastapi-2026-02', 'fastapi-2026-03', 'fastapi-2026-04', 'fastapi-2026-05', 'fastapi-2026-06', 'httpx-2025-09', 'requests-2023-12', 'requests-2024-02', 'requests-2024-07', 'requests-2026-02', 'requests-2026-03', 'requests-2026-04', 'requests-2026-05', 'requests-2026-06', 'rich-2023-07', 'rich-2023-09', 'rich-2023-11', 'rich-2024-07', 'rich-2024-08', 'rich-2024-09', 'rich-2024-10', 'rich-2025-03', 'rich-2025-06', 'rich-2026-01', 'rich-2026-02', 'rich-2026-04'], 'canaries': ['httpx_3672', 'rich_3061']}\n"}
+,{"stream_name":"stdout","time":278.090182565,"data":"annotated-doc==0.0.5\n"}
+,{"stream_name":"stdout","time":278.090185755,"data":"editables==0.6\n"}
+,{"stream_name":"stdout","time":278.090203105,"data":"flit_core==4.1.0\n"}
+,{"stream_name":"stdout","time":278.090205205,"data":"hatchling==1.32.4\n"}
+,{"stream_name":"stdout","time":278.090207075,"data":"iniconfig==2.3.1\n"}
+,{"stream_name":"stdout","time":278.090209045,"data":"markdown-it-py==4.2.0\n"}
+,{"stream_name":"stdout","time":278.090210995,"data":"mdurl==0.1.2\n"}
+,{"stream_name":"stdout","time":278.090212815,"data":"packaging==26.3\n"}
+,{"stream_name":"stdout","time":278.090214635,"data":"pathspec==1.1.1\n"}
+,{"stream_name":"stdout","time":278.090216495,"data":"pdm-backend==2.5.0\n"}
+,{"stream_name":"stdout","time":278.090218445,"data":"pluggy==1.7.0\n"}
+,{"stream_name":"stdout","time":278.090220275,"data":"poetry-core==2.5.0\n"}
+,{"stream_name":"stdout","time":278.090222085,"data":"Pygments==2.21.0\n"}
+,{"stream_name":"stdout","time":278.090223925,"data":"pytest==9.1.1\n"}
+,{"stream_name":"stdout","time":278.090225745,"data":"pytest-timeout==2.1.0\n"}
+,{"stream_name":"stdout","time":278.090227585,"data":"rich==15.0.0\n"}
+,{"stream_name":"stdout","time":278.090229405,"data":"setuptools==84.2.1\n"}
+,{"stream_name":"stdout","time":278.090231215,"data":"shellingham==1.5.4\n"}
+,{"stream_name":"stdout","time":278.090233015,"data":"tomlkit==0.15.2\n"}
+,{"stream_name":"stdout","time":278.090234845,"data":"trove-classifiers==2026.9.21.13\n"}
+,{"stream_name":"stdout","time":278.090236755,"data":"typer==0.27.3\n"}
+,{"stream_name":"stdout","time":278.090239945,"data":"wheel==0.48.0\n"}
+,{"stream_name":"stdout","time":278.090241865,"data":"\n"}
+,{"stream_name":"stdout","time":578.126626412,"data":"5 min {'gold': 34, 'empty': 32}\n"}
+,{"stream_name":"stdout","time":878.113830832,"data":"10 min {'gold': 84, 'empty': 83}\n"}
+,{"stream_name":"stdout","time":1178.175542199,"data":"15 min {'gold': 129, 'empty': 110}\n"}
+,{"stream_name":"stdout","time":1478.172189314,"data":"20 min {'gold': 129, 'empty': 129}\n"}
+,{"stream_name":"stdout","time":1478.174217713,"data":"{'gold': 0, 'empty': 0}\n"}
+,{"stream_name":"stdout","time":1478.174261113,"data":"gold deps environments: {'rich-2023-07': 'ok', 'rich-2023-09': 'ok', 'rich-2023-11': 'ok', 'rich-2024-07': 'ok', 'rich-2024-08': 'ok', 'rich-2024-09': 'ok', 'rich-2024-10': 'ok', 'rich-2025-03': 'ok', 'rich-2025-06': 'ok', 'rich-2026-01': 'ok', 'rich-2026-02': 'ok', 'rich-2026-04': 'ok', 'httpx-2025-09': 'ok', 'fastapi-2025-09': 'ok', 'fastapi-2025-10': 'ok', 'fastapi-2025-11': 'ok', 'fastapi-2025-12': 'ok', 'fastapi-2026-02': 'ok', 'fastapi-2026-03': 'ok', 'fastapi-2026-04': 'ok', 'fastapi-2026-05': 'ok', 'fastapi-2026-06': 'ok', 'requests-2023-12': 'ok', 'requests-2024-02': 'ok', 'requests-2024-07': 'ok', 'requests-2026-02': 'ok', 'requests-2026-03': 'ok', 'requests-2026-04': 'ok', 'requests-2026-05': 'ok', 'requests-2026-06': 'ok'}\n"}
+,{"stream_name":"stdout","time":1478.174273823,"data":"canaries ok: ['httpx_3672', 'rich_3061']\n"}
+,{"stream_name":"stdout","time":1478.174279893,"data":"gold: 117/129 resolved -\u003e /kaggle/working/cal/gold\n"}
+,{"stream_name":"stdout","time":1478.174285163,"data":"\n"}
+,{"stream_name":"stdout","time":1478.174290083,"data":"empty deps environments: {'rich-2023-07': 'ok', 'rich-2023-09': 'ok', 'rich-2023-11': 'ok', 'rich-2024-07': 'ok', 'rich-2024-08': 'ok', 'rich-2024-09': 'ok', 'rich-2024-10': 'ok', 'rich-2025-03': 'ok', 'rich-2025-06': 'ok', 'rich-2026-01': 'ok', 'rich-2026-02': 'ok', 'rich-2026-04': 'ok', 'httpx-2025-09': 'ok', 'fastapi-2025-09': 'ok', 'fastapi-2025-10': 'ok', 'fastapi-2025-11': 'ok', 'fastapi-2025-12': 'ok', 'fastapi-2026-02': 'ok', 'fastapi-2026-03': 'ok', 'fastapi-2026-04': 'ok', 'fastapi-2026-05': 'ok', 'fastapi-2026-06': 'ok', 'requests-2023-12': 'ok', 'requests-2024-02': 'ok', 'requests-2024-07': 'ok', 'requests-2026-02': 'ok', 'requests-2026-03': 'ok', 'requests-2026-04': 'ok', 'requests-2026-05': 'ok', 'requests-2026-06': 'ok'}\n"}
+,{"stream_name":"stdout","time":1478.174316553,"data":"canaries ok: ['httpx_3672', 'rich_3061']\n"}
+,{"stream_name":"stdout","time":1478.174320753,"data":"empty: 2/129 resolved -\u003e /kaggle/working/cal/empty\n"}
+,{"stream_name":"stdout","time":1478.174324183,"data":"\n"}
+,{"stream_name":"stdout","time":1478.25459841,"data":"valid 115 / 129\n"}
+,{"stream_name":"stdout","time":1478.25465891,"data":"gold resolved 117 | empty resolved 2\n"}
+,{"stream_name":"stdout","time":1478.25466422,"data":"valid by repo Counter({'fastapi/fastapi': 61, 'Textualize/rich': 45, 'psf/requests': 8, 'encode/httpx': 1}) of Counter({'fastapi/fastapi': 67, 'Textualize/rich': 48, 'psf/requests': 13, 'encode/httpx': 1})\n"}
+,{"stream_name":"stdout","time":1478.25466799,"data":"INVALID fastapi_14851 True True \n"}
+,{"stream_name":"stdout","time":1478.25467086,"data":"INVALID fastapi_14186 False False Required test node did not pass: test_model_description_escaped_with_formfeed\n"}
+,{"stream_name":"stdout","time":1478.25467389,"data":"INVALID fastapi_14077 True True \n"}
+,{"stream_name":"stdout","time":1478.25467692,"data":"INVALID fastapi_15785 False False \n"}
+,{"stream_name":"stdout","time":1478.25468003,"data":"INVALID fastapi_15763 False False \n"}
+,{"stream_name":"stdout","time":1478.25468361,"data":"INVALID fastapi_15745 False False \n"}
+,{"stream_name":"stdout","time":1478.25468734,"data":"INVALID requests_6757 False False \n"}
+,{"stream_name":"stdout","time":1478.254691,"data":"INVALID requests_6629 False False \n"}
+,{"stream_name":"stdout","time":1478.2546939,"data":"INVALID requests_6644 False False \n"}
+,{"stream_name":"stdout","time":1478.25469716,"data":"INVALID requests_6589 False False \n"}
+,{"stream_name":"stdout","time":1478.25469981,"data":"INVALID requests_6592 False False \n"}
+,{"stream_name":"stdout","time":1478.25470249,"data":"INVALID rich_3486 False False Required test node did not pass: test_traceback_finely_grained_missing\n"}
+,{"stream_name":"stdout","time":1478.2547052,"data":"INVALID rich_3472 False False \n"}
+,{"stream_name":"stdout","time":1478.25470794,"data":"INVALID rich_3130 False False \n"}
+,{"stream_name":"stderr","time":1482.077572711,"data":"/usr/local/lib/python3.12/dist-packages/mistune.py:435: SyntaxWarning: invalid escape sequence '\\|'\n"}
+,{"stream_name":"stderr","time":1482.077607951,"data":"  cells[i][c] = re.sub('\\\\\\\\\\|', '|', cell)\n"}
+,{"stream_name":"stderr","time":1482.530473105,"data":"/usr/local/lib/python3.12/dist-packages/nbconvert/filters/filter_links.py:36: SyntaxWarning: invalid escape sequence '\\_'\n"}
+,{"stream_name":"stderr","time":1482.530501425,"data":"  text = re.sub(r'_', '\\_', text) # Escape underscores in display text\n"}
+,{"stream_name":"stderr","time":1484.839045463,"data":"[NbConvertApp] Converting notebook __notebook__.ipynb to notebook\n"}
+,{"stream_name":"stderr","time":1485.105196018,"data":"[NbConvertApp] Writing 42073 bytes to __notebook__.ipynb\n"}
+,{"stream_name":"stderr","time":1487.677863501,"data":"[NbConvertApp] Converting notebook __notebook__.ipynb to html\n"}
+,{"stream_name":"stderr","time":1488.958421087,"data":"[NbConvertApp] Writing 367321 bytes to __results__.html\n"}
+]
