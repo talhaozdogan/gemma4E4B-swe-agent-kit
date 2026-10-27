@@ -1,0 +1,70 @@
+STDOUT:
+................F...F...F                                                [100%]
+=================================== FAILURES ===================================
+________________________________ test_from_path ________________________________
+
+    @skip_windows_permission_error
+    def test_from_path() -> None:
+        fh, path = tempfile.mkstemp("example.py")
+        try:
+            os.write(fh, b"import this\n")
+            syntax = Syntax.from_path(path)
+            assert syntax.lexer
+>           assert syntax.lexer.name == "Python"
+E           AssertionError: assert 'IPython' == 'Python'
+E             
+E             - Python
+E             + IPython
+E             ? +
+
+tests/test_syntax.py:324: AssertionError
+___________________________ test_syntax_guess_lexer ____________________________
+
+    def test_syntax_guess_lexer() -> None:
+        assert Syntax.guess_lexer("banana.py") == "python"
+>       assert Syntax.guess_lexer("banana.py", "import this") == "python"
+E       AssertionError: assert 'ipython' == 'python'
+E         
+E         - python
+E         + ipython
+E         ? +
+
+tests/test_syntax.py:368: AssertionError
+____________________________ test_padding_plus_wrap ____________________________
+
+    def test_padding_plus_wrap() -> None:
+        """Regression test for https://github.com/Textualize/rich/issues/3727"""
+        console = Console(width=24, file=io.StringIO(), legacy_windows=False)
+        syntax = Syntax(
+            "'Hello, World. This should wrap.'",
+            lexer="python",
+            padding=(0, 3),
+            word_wrap=True,
+        )
+        console.print(syntax)
+        output = console.file.getvalue()
+        print(repr(output))
+        expected = "   'Hello, World.       \n   This should wrap.'   \n"
+>       assert output == expected
+E       assert "   'Hello, W...p.'        \n" == "   'Hello, W...d wrap.'   \n"
+E         
+E         -    'Hello, World.       
+E         ?                   ^^^
+E         +    'Hello, World. Thi   
+E         ?                   ^^^
+E         -    This should wrap.'   
+E         ?   -----
+E         +    should wrap.'        
+E         ?                    +++++
+
+tests/test_syntax.py:435: AssertionError
+----------------------------- Captured stdout call -----------------------------
+"   'Hello, World. Thi   \n   should wrap.'        \n"
+- generated xml file: /tmp/swegemma_sandbox_96313f35-99b_g5s4kkvr/tmp/_swegemma_junit_c154637d5b40.xml -
+=========================== short test summary info ============================
+FAILED tests/test_syntax.py::test_from_path - AssertionError: assert 'IPython...
+FAILED tests/test_syntax.py::test_syntax_guess_lexer - AssertionError: assert...
+FAILED tests/test_syntax.py::test_padding_plus_wrap - assert "   'Hello, W......
+3 failed, 22 passed in 1.63s
+
+STDERR:

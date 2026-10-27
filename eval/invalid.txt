@@ -1,0 +1,24 @@
+# frozen 2026-10-27 from eval/calibration/kaggle-v1/cal (seed 2026-10-27); see eval/README.md
+fastapi_14077	fastapi/fastapi	empty patch resolves
+fastapi_14851	fastapi/fastapi	empty patch resolves
+fastapi_15763	fastapi/fastapi	gold fails: tests failed
+fastapi_15785	fastapi/fastapi	gold fails: tests failed
+httpx_3672	encode/httpx	gold fails: AttributeError: module 'httpx' has no attribute 'Stream'. Did you mean: 'stream'?
+requests_6589	psf/requests	gold fails: network (ConnectionError)
+requests_6592	psf/requests	gold fails: network (ConnectionError)
+requests_6629	psf/requests	gold fails: network (ConnectionError)
+requests_6644	psf/requests	empty patch resolves
+requests_6757	psf/requests	gold fails: network (ConnectionError)
+requests_7205	psf/requests	gold fails: AssertionError: assert ('', '') is None
+requests_7309	psf/requests	gold fails: AssertionError: assert ('', '') is None
+requests_7315	psf/requests	gold fails: AssertionError: assert '//v:h' == '/v:h'
+requests_7328	psf/requests	gold fails: network (ConnectionError)
+requests_7427	psf/requests	gold fails: AssertionError: assert ('', '') is None
+requests_7433	psf/requests	gold fails: network (ConnectionError)
+requests_7502	psf/requests	gold fails: network (ConnectionError)
+requests_7505	psf/requests	gold fails: network (ConnectionError)
+rich_3064	Textualize/rich	gold fails: AssertionError: assert '┏━━━━━━━━━━━...    \x1b[0m\n' == '┏━━━━━━━━━━━...    \x1b[0m\n'
+rich_3130	Textualize/rich	gold fails: AssertionError: assert '┏━━━━━━━━━━━...    \x1b[0m\n' == '┏━━━━━━━━━━━...    \x1b[0m\n'
+rich_3296	Textualize/rich	gold fails: AssertionError: assert '\x1b[1;38;2;...    \x1b[0m\n' == '\x1b[1;38;2;...    \x1b[0m\n'
+rich_3469	Textualize/rich	gold fails: AssertionError: assert 'inline \x1b[...           \n' == 'inline \x1b[...           \n'
+rich_3486	Textualize/rich	gold fails: Required test node did not pass: test_traceback_finely_grained_missing

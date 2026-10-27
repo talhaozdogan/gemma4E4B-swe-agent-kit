@@ -7,14 +7,16 @@ Nov 28 – Dec 2 is validation and final selection only.
 
 - [x] Join, accept rules, download the data and the wheelhouse
 - [x] Run the official Getting Started notebook unchanged and submit it as a probe
-- [ ] Gold and empty patch calibration on all 129 dev tasks (Kaggle notebook running); freeze `eval/holdout.txt` (shadow needs converted tasks, see docs/task-format.md)
+- [x] Gold and empty patch calibration on all 129 dev tasks (v1: valid 72 + 34 pending); splits frozen: holdout 38, train 68, invalid 23 (2026-10-27)
+- [ ] Calibration v2 (adds inline-snapshot, dirty-equals): confirm the 34 pending fastapi tasks; move any that still fail to invalid
+- [ ] Eval notebooks: install the same TEST_DEPS (kaggle/calibration/build.py); fix the missing-ensurepip venv before converted src-layout repos
 - [x] Tokenizer check: E4B and 31B tokenizer.json identical; chat templates differ (2026-10-27)
 - [x] Task-format spec: docs/task-format.md (2026-10-27)
 - [x] Official harness installed on the Mac; gold/empty smoke on 3 tasks (rich valid; requests/httpx fail from host env)
 - [ ] Teacher smoke: DeepSeek over API in the harness on 3 rich tasks (needs DEEPSEEK_API_KEY in .env)
 - [ ] Local E4B server on the Mac (Oct 28)
 - [ ] Prove skill scripts can read /workspace in the official sandbox
-- [ ] Submit a stock E4B probe (E001-stock-e4b: official sample, E4B, 4 min / 40 calls; bundle ready, user submits)
+- [x] Submit a stock E4B probe (E001-stock-e4b, ref 57705122, 2026-10-27 15:09 UTC; score pending)
 - [ ] Teacher pilot: 2–3 teachers × 30 training-pool tasks × 3 samples (include Gemma 4 31B)
 - [ ] Paper go/no-go on Nov 1
 

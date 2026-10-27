@@ -26,3 +26,16 @@ One dated entry per experiment or decision, newest first. Numbers always carry t
 - Tokenizers E4B vs 31B identical; chat templates differ (31B adds an empty thought block when thinking is off).
 - Small-model LB (as of 2026-10-25 23:58 UTC): top 0.10.
 - Decision: freeze holdout from the Kaggle calibration; shadow set needs converted tasks (docs/task-format.md).
+- E001-stock-e4b submitted 15:09 UTC (Kaggle ref 57705122, CLI from notebook v1 output). Score pending.
+- Calibration v1 (ozdogant/gemma4-gold-empty-calibration v1, eval/calibration/kaggle-v1): gold 75/129, empty 3/129,
+  valid 72. Gold failures: fastapi 34 only on missing test modules `inline_snapshot` / `dirty_equals` (marked
+  pending), 2 other fastapi; requests 12 (8 network/httpbin, 4 host `requests` shadowing the src layout); httpx 1
+  (host httpx); rich 5 (Pygments 2.20 colour output, 1 required node). Verification time: median 12 s, max 79 s.
+  Kaggle venvs have no pip (no ensurepip), so the workspace is never installed; flat-layout repos (fastapi, rich)
+  still import from cwd, src-layout ones don't.
+- Splits frozen (tools/freeze_splits.py, seed 2026-10-27, stratified repo × single/multi-file): holdout 38
+  (rich 15, fastapi 23 of which 14 pending), train 68, invalid 23. Holdout has no requests/httpx tasks.
+- Calibration v2 pushed: same notebook plus pinned inline-snapshot 0.36.1, dirty-equals 0.11, executing 2.3.0
+  (--no-deps, internet on). Pending tasks that still fail gold in v2 move to invalid.txt.
+- User confirmed: the 0.03 probe (57672077) used the 31B; rules 2.6 (read by the user) allow open-source models
+  for distillation.

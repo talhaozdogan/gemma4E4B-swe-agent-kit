@@ -9,6 +9,10 @@ Frozen splits — create them once, commit them, never change them:
 Calibrate before trusting any number: the gold patch must resolve ≥ 90% of each split and the empty
 patch must resolve none. Drop or fix invalid tasks and record them in `invalid.txt` with the reason.
 
+Frozen 2026-10-27 from calibration v1 by `tools/freeze_splits.py`. `pending.txt` lists pool tasks whose gold
+patch failed only on test modules missing from the environment; calibration v2 confirms them, and any that
+still fail move to `invalid.txt` (removal only, no re-draw).
+
 Results layout: `results/<experiment-id>/<split>-s<seed>/` with `results.jsonl`, `durations.csv`,
 `traces/`, and the exact evaluator command in `command.txt`.
 

@@ -6,7 +6,6 @@ forum post: re-verify against the official pages or the wheelhouse source before
 ## Needs re-verification
 
 - L4x4 accelerator ID for `kaggle kernels push --accelerator` (`NvidiaL4X4` is not in one public list of IDs)
-- Exact rules text of section 2.6 (external data and tools) on the official rules page
 - (forum-watcher adds items here)
 
 ## Competition
@@ -28,6 +27,7 @@ forum post: re-verify against the official pages or the wheelhouse source before
 | Thinking | thinking_budget not enforced by the harness | Gosling-dude (unofficial) | 2026-10-26 |
 | LoRA serving | --max-loras 8 --max-lora-rank 128; rank-16 adapter serves on wheelhouse v28 (vLLM 0.19.1) | https://www.kaggle.com/competitions/gemma-4-developer-agent/discussion/744331 | 2026-10-26 |
 | Submissions | 1 per day; 2 finals | Peoplerepabulic (unofficial) | 2026-10-26 |
+| Open-source models for distillation | Allowed: user read rules section 2.6 on the official rules page | user report | 2026-10-27 |
 | External data/tools | "publicly available to all participants at no/minimal cost"; winners deliver training + inference code and environment description; OSI licence | https://github.com/sweeden-ttu/developer-agent (summary of rules 2.5, 2.6, 2.8) | 2026-10-27 |
 
 ## Harness (official: HARNESS_README.md and wheel source, swegemma 0.2.11 / adk-submission 0.2.13)
@@ -47,6 +47,9 @@ forum post: re-verify against the official pages or the wheelhouse source before
 | Subprocess sandbox | Skips dependency install; venv inherits host site-packages | container_setup.py:529; sandbox/subprocess.py:37 | 2026-10-27 |
 | CLI vs eval_config | `swegemma eval` ignores eval_config.yaml (defaults 60 min, no call cap); only scripts/inference.py reads it | swegemma/cli.py | 2026-10-27 |
 | Model endpoint | CLI maps model aliases to any OpenAI-compatible endpoint via --models-yaml (path, api_base, api_key) | swegemma/cli.py `_build_cli_model_registry` | 2026-10-27 |
+| Dev calibration (Kaggle subprocess) | Gold 75/129, empty 3/129, valid 72 (+34 pending test deps). fastapi: 34 gold failures are only `inline_snapshot` / `dirty_equals` missing (not in the competition wheels either); requests 12/13 gold fail (8 network, rest host-package shadowing); httpx 1/1 fails | ozdogant/gemma4-gold-empty-calibration v1; eval/calibration/kaggle-v1 | 2026-10-27 |
+| Kaggle sandbox venv | Kaggle image has no ensurepip, so per-task venvs are created without pip and the editable install of /workspace fails; src-layout repos (requests) and shadowed packages (httpx) are tested against the host's installed copy, not the patch | kaggle-v1 gold.log warnings; host pip-freeze has requests 2.32.4, httpx 0.28.1 | 2026-10-27 |
+| Network test fixtures | The hermetic conftest.py is only a header comment; `pytest_httpbin` is not in the scorer image or the dev wheels, so tests needing httpbin error on the scorer too | container_setup.py:864; docker/Dockerfile.sandbox | 2026-10-27 |
 | Calibration helper | `run_sample_verification_sweep` exists but uses pytest exit codes only and hard-coded paths; we use the Evaluator instead (tools/calibrate.py) | swegemma/harness/sample_verification.py | 2026-10-27 |
 | E4B checkpoint | model.safetensors 11.5 GB on Kaggle Models (README's "~3–4 GB" is wrong for this file) | kaggle models ... gemma-4-e4b-it-qat-w4a16-ct/2 file list | 2026-10-27 |
 | Tokenizer | E4B and 31B tokenizer.json and tokenizer_config.json byte-identical (vocab 262,144; 24 added tokens) | sha256 of Kaggle Models files, v2 | 2026-10-27 |

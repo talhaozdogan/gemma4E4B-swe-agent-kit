@@ -9,3 +9,6 @@ __pycache__/
 *.pyc
 .env
 /submission.zip
+# gold patches duplicate tasks.jsonl (competition data); traces are empty for gold/empty runs
+eval/calibration/*/cal/*/patches/
+eval/calibration/*/cal/*/traces/

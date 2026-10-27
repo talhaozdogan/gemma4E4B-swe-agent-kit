@@ -1,0 +1,26 @@
+STDOUT:
+F                                                                        [100%]
+=================================== FAILURES ===================================
+____________________________ test_depends_hashable _____________________________
+
+    def test_depends_hashable():
+        dep()  # just for coverage
+        d1 = Depends(dep)
+        d2 = Depends(dep)
+        d3 = Depends(dep, scope="function")
+        d4 = Depends(dep, scope="function")
+    
+        s1 = Security(dep)
+        s2 = Security(dep)
+    
+>       assert hash(d1) == hash(d2)
+               ^^^^^^^^
+E       TypeError: unhashable type: 'Depends'
+
+tests/test_depends_hashable.py:22: TypeError
+- generated xml file: /tmp/swegemma_sandbox_a5a31f8f-92f_j09uacit/tmp/_swegemma_junit_6e90e233c9dd.xml -
+=========================== short test summary info ============================
+FAILED tests/test_depends_hashable.py::test_depends_hashable - TypeError: unh...
+1 failed in 1.03s
+
+STDERR:

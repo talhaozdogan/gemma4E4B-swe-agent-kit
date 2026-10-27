@@ -81,8 +81,11 @@ python 3.13.
 
 ## 4. Open checks
 
-- How many dev tasks fail gold in the Kaggle subprocess environment (calibration run in progress, notebook
-  `ozdogant/gemma4-gold-empty-calibration`).
-- Whether the hermetic `conftest.py` skips network-fixture tests on the scorer (would change which requests
-  tasks are resolvable). Read `setup_workspace_test_config` before trusting requests numbers.
+- Answered: gold fails on 54 of 129 dev tasks in the Kaggle subprocess environment (v1); 34 of them only on
+  missing test modules (v2 adds them). See docs/facts.md.
+- Answered: the hermetic `conftest.py` is only a header comment and `pytest_httpbin` is not installed, so
+  network-fixture tests error on the scorer too.
+- Kaggle venvs are created without pip (no ensurepip), so `/workspace` is never installed: src-layout repos are
+  tested against the host's copy. Fix before converting src-layout repos (e.g. add the workspace `src/` to a
+  `.pth` in the venv, or install ensurepip).
 - A Docker-based run on a rented Linux VM would remove the host-package gap for the teacher run.

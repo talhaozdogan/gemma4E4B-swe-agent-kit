@@ -1,8 +1,13 @@
-"""Build the gold/empty calibration notebook (CPU, internet off). Embeds tools/calibrate.py verbatim."""
+"""Build the gold/empty calibration notebook (CPU). Embeds tools/calibrate.py verbatim.
+
+v2 (Oct 27): internet on, only to pip-install TEST_DEPS (--no-deps, pinned). v1 showed 34 fastapi tasks failing
+gold only on these test-only modules, which neither the Kaggle image nor the competition wheels provide.
+Every eval notebook must install the same TEST_DEPS so its environment matches the calibration."""
 import json
 from pathlib import Path
 
 HERE = Path(__file__).parent
+TEST_DEPS = ["inline-snapshot==0.36.1", "dirty-equals==0.11", "executing==2.3.0"]
 CALIBRATE = (HERE.parent.parent / "tools" / "calibrate.py").read_text()
 
 install = r'''import glob, os, shutil, subprocess, sys, importlib
@@ -28,6 +33,8 @@ print('data:', DATA, 'cpus:', os.cpu_count())
 backends = [str(w) for w in (DATA / 'wheels').glob('*.whl')
             if w.name.split('-')[0].lower() in {'hatchling', 'pdm_backend', 'poetry_core', 'flit_core', 'editables', 'wheel'}]
 subprocess.run([sys.executable, '-m', 'pip', 'install', '-q', '--no-deps', *backends], check=False)
+# Test-only modules the fastapi test suite imports (see build.py docstring).
+subprocess.run([sys.executable, '-m', 'pip', 'install', '-q', '--no-deps', *TEST_DEPS], check=True)
 Path('/kaggle/working/pip-freeze.txt').write_text(subprocess.run([sys.executable, '-m', 'pip', 'freeze'], capture_output=True, text=True).stdout)
 print('python', sys.version.split()[0])'''
 
@@ -73,7 +80,7 @@ for r in rows:
     if not r['valid']: print('INVALID', r['instance_id'], r['gold_resolved'], r['empty_resolved'], r['gold_error'][:100])'''
 
 cells = ["# Gold / empty calibration (official Evaluator, Phase 2 unchanged)\nSee `tools/calibrate.py` in the repo.",
-         install, write_tool, run, summarize]
+         f"TEST_DEPS = {TEST_DEPS!r}\n" + install, write_tool, run, summarize]
 nb = {"nbformat": 4, "nbformat_minor": 5,
       "metadata": {"kernelspec": {"name": "python3", "display_name": "Python 3", "language": "python"},
                    "language_info": {"name": "python"}},
@@ -83,7 +90,7 @@ nb = {"nbformat": 4, "nbformat_minor": 5,
 (HERE / "kernel-metadata.json").write_text(json.dumps({
     "id": "ozdogant/gemma4-gold-empty-calibration", "title": "gemma4 gold empty calibration",
     "code_file": "calibration.ipynb", "language": "python", "kernel_type": "notebook", "is_private": True,
-    "enable_gpu": False, "enable_tpu": False, "enable_internet": False,
+    "enable_gpu": False, "enable_tpu": False, "enable_internet": True,
     "dataset_sources": ["metric/gemma-4-developer-agent-wheelhouse"],
     "competition_sources": ["gemma-4-developer-agent"], "kernel_sources": [], "model_sources": [],
     "docker_image": "gcr.io/kaggle-private-byod/python@sha256:37c64f7dd9c54116ecd1bcc88817c5469b88387388fade02bfa8bf3fc647d461",

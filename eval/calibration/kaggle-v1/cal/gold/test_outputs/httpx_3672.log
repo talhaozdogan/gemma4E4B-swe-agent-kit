@@ -1,0 +1,15 @@
+STDOUT:
+
+==================================== ERRORS ====================================
+____________________ ERROR collecting tests/test_parsers.py ____________________
+tests/test_parsers.py:5: in <module>
+    class TrickleIO(httpx.Stream):
+                    ^^^^^^^^^^^^
+E   AttributeError: module 'httpx' has no attribute 'Stream'. Did you mean: 'stream'?
+- generated xml file: /tmp/swegemma_sandbox_896a770e-b7f_jinoazle/tmp/_swegemma_junit_b41bd250f7cd.xml -
+=========================== short test summary info ============================
+ERROR tests/test_parsers.py - AttributeError: module 'httpx' has no attribute...
+!!!!!!!!!!!!!!!!!!!! Interrupted: 1 error during collection !!!!!!!!!!!!!!!!!!!!
+1 error in 0.40s
+
+STDERR:

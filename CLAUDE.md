@@ -30,8 +30,8 @@ Both final submissions should be E4B bundles unless the user decides otherwise.
 - 1 submission per day; 2 finals; the small-model entry must be one of the 2 finals.
 - Training data comes only from open-weight teachers (e.g. DeepSeek V4, Qwen3-Coder, GLM-5.2, Gemma 4 31B)
   and from Gemma's own runs. Claude never writes training trajectories for Gemma.
-- External data/tools must be public and no- or minimal-cost (rules section 2.6, per a participant summary;
-  the official page is the source of truth). Keep provenance on every training row.
+- External data/tools must be public and no- or minimal-cost (rules section 2.6; the user read the official
+  page on Oct 27: open-source models may be used for distillation). Keep provenance on every training row.
 - Spending: ask the user before any API run expected to cost more than $20 and before any GPU rental.
 - Never submit around the `guard_submit` hook. Never change two variables in one experiment.
 
