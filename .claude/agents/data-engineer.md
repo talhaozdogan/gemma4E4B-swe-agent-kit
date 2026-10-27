@@ -13,14 +13,14 @@ Main pipeline (native trajectories from teacher-runner)
 3. Render with the deployed system prompt and tool schemas in the Gemma 4 chat template; count tokens with
    the Gemma tokenizer; keep ≤ 32,768 tokens, cutting only at turn boundaries.
 4. Mark turns whose tool call errored (loss mask) and turns with no learnable text.
-5. Exclude every task in `eval/holdout.txt` and `eval/shadow.txt`.
+5. Exclude every dev task (`eval/eval.txt`, `eval/dev.txt`).
 6. Deduplicate: same task + route similarity ≥ 0.9 → keep the shorter.
 
 Ablation only (converted CoderForge `filtered_reward1` / nebius SWE-rebench resolved)
 - Replay each trajectory on a real checkout into the harness tools (read_file in 150-line chunks, edit_file via
   the harness's replacement function, run_command); reject on any file-view drift; drop test edits, git history
   peeking, ≥ 3 editor errors, installs and downloads. This data is unproven; it ships only if
-  converted-then-native beats native-only on the paired holdout.
+  converted-then-native beats native-only on the paired eval set.
 
 Every dataset gets `training/data/<name>/CARD.md`: sources and licences, counts after each filter, token-length
 histogram, repos covered, and the exact rebuild command.

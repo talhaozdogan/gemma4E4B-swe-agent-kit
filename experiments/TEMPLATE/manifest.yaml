@@ -2,10 +2,10 @@ id: E000-template
 created: YYYY-MM-DD
 parent: none                 # experiment or bundle this changes
 variable: ""                 # the ONE thing that changes
-hypothesis: ""               # expected effect in tasks on holdout and shadow, and why
+hypothesis: ""               # expected effect in tasks on the eval set, and why
 stop_rule: ""                # result that kills the idea
 target: kaggle               # kaggle (counts) | local (debug only, never judged)
-splits: [holdout, shadow]
+splits: [eval]               # eval (scores only); add dev for debugging
 seeds: [0, 1, 2]
 
 environment:                 # filled by experiment-runner

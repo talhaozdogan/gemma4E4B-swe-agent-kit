@@ -20,4 +20,4 @@ skills:
   - skills/run-tests
   - skills/check-patch
 generate_content_config: !include configs/sampling.yaml
-# adapter: e4b_lora                        # only after /serving-gate (gate 1) and the paired holdout (gate 2)
+# adapter: e4b_lora                        # only after /serving-gate (gate 1) and the paired eval set (gate 2)

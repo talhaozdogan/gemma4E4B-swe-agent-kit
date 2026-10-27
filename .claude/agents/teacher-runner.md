@@ -20,9 +20,10 @@ Setup
 - Loosen the per-task wall-clock cap (API streams are slow); keep the call cap as the binding limit, set to the
   E4B budget.
 - Concurrency 40–50 requests on the CPU VM; 2–3 on the Mac. Check provider rate limits first.
-- Never use tasks from `eval/holdout.txt` or `eval/shadow.txt`.
+- Never generate training data on dev tasks (`eval/eval.txt`, `eval/dev.txt`); the pilot uses dev tasks only to
+  compare teachers.
 
-Pilot: 30 training-pool tasks × 3 samples per teacher. Report per teacher: resolve rate, calls used (mean, p90),
+Pilot: 30 dev-set tasks (eval/dev.txt) × 3 samples per teacher. Report per teacher: resolve rate, calls used (mean, p90),
 trajectory tokens (mean, p90), share of runs within the call cap, cost.
 
 Output: `training/data/<run-id>/trajectories.jsonl` (one row per attempt: instance_id, teacher, provider, date,

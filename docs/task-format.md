@@ -74,8 +74,8 @@ Effort (estimates, not measured): snapshot + row converter 0.5–1 day; wheel re
 5–10 repos (then ~30 min per repo); calibration runs on Kaggle CPU (free). About **3–4 working days** for a first
 ~200–400 tasks from ~10 repos, yield after calibration unknown (guess 40–70% for SWE-rebench, higher for SWE-smith).
 
-Why it matters: the shadow set (`eval/README.md`) is exactly this conversion (other repos as a proxy for the
-private repos), and the teacher run needs more tasks than the 129 dev tasks minus holdout. Prefer repos with
+Why it matters: no dev task is used for training, so the teacher run and any training set need converted tasks
+(other repos, also a proxy for the private repos). Prefer repos with
 recent commits and light dependencies (pure-Python, pytest-only test suites), since the scorer image is
 python 3.13.
 

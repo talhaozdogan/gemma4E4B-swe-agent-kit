@@ -29,7 +29,7 @@ The 24 gold failures left in v2, plus the 3 empty-resolves, fall into five class
 - Classes A and B are lessons for the hidden set: tasks can be unsolvable by construction (async tests under
   `-p no:anyio`, version-skipped required tests, exact-output tests against newer dependencies). The agent cannot
   fix these; don't spend budget hunting them.
-- Class C matters for converted tasks (shadow set, teacher run): src-layout repos need the workspace installed in
+- Class C matters for converted tasks (teacher run): src-layout repos need the workspace installed in
   the subprocess sandbox before their numbers mean anything.
 - The public dev wheels cannot reproduce a working environment on their own: they lack `h11` (needed by httpcore,
   so httpx and Starlette's TestClient), `typing-inspection` (needed by pydantic 2.13) and `annotated-doc`. With only

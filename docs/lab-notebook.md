@@ -68,5 +68,8 @@ One dated entry per experiment or decision, newest first. Numbers always carry t
   requests_6757 (expired test certificate), rich_3130 (Pygments 2.16.1), rich_3472 (Python 3.13 repr).
 - Splits re-frozen from v6 (nothing had used v4's): holdout 58 (fastapi 31, rich 22, requests 5), shadow 29,
   dev 31 incl. canaries. Nothing goes to training.
+- Sets simplified (user): eval = former holdout + shadow (87; scores only, never inspect individual tasks), dev = 31
+  (debugging, pilots, canaries). The daily Kaggle submission confirms changes that win on eval. tools/freeze_splits.py
+  is now two-way and reproduces the same 87/31 from calibration v6. Trace reading and failure labelling: dev only.
 - User confirmed: the 0.03 probe (57672077) used the 31B; rules 2.6 (read by the user) allow open-source models
   for distillation.

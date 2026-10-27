@@ -5,12 +5,13 @@ Data freeze Nov 12; fine-tuning checkpoint Nov 15; last training candidate ~Nov 
 
 ## 1. Data (teacher-runner, then data-engineer)
 
-- Pilot (`/teacher-pilot`): DeepSeek V4 Flash, Qwen3-Coder-480B, Gemma 4 31B; 30 training-pool tasks × 3 samples.
-- Full run with the winner (or a mix) on a rented CPU VM: ~10k attempts over the training pool (≈ 90 non-holdout
-  dev tasks + converted SWE-rebench / SWE-smith tasks + validated synthetic bugs). Estimate with
+- Pilot (`/teacher-pilot`): DeepSeek V4 Flash, Qwen3-Coder-480B, Gemma 4 31B; 30 dev-set tasks × 3 samples (to choose a
+  teacher; pilot trajectories are not training data).
+- Full run with the winner (or a mix) on a rented CPU VM: ~10k attempts over the training pool (converted
+  SWE-rebench / SWE-smith tasks + validated synthetic bugs; no dev tasks). Estimate with
   `tools/teacher_cost.py` and get the user's OK first.
 - Keep resolved, minimal-diff runs within the E4B call cap; render in the Gemma chat format; ≤ 32k tokens;
-  mask errored tool turns; exclude holdout and shadow tasks; dataset card with provenance.
+  mask errored tool turns; exclude every dev task (eval/eval.txt, eval/dev.txt); dataset card with provenance.
 - Ablation only: converted CoderForge / nebius trajectories (see data-engineer). Ships only if it wins.
 
 ## 2. E4B LoRA fine-tuning (trainer)
@@ -25,7 +26,7 @@ Data freeze Nov 12; fine-tuning checkpoint Nov 15; last training candidate ~Nov 
 
 - Gate 1 (`/serving-gate`): exact `gemma-4-e4b-it-qat-w4a16-ct` with the competition vLLM; greedy output differs
   from base; 28k-token prompt completes; KV cache, startup, tokens/s recorded.
-- Gate 2 (`/run-eval` + stats-referee): paired holdout + shadow, 2 seeds; ≥ 8 discordant pairs and ≥ 75% won.
+- Gate 2 (`/run-eval` + stats-referee): paired eval set, 2 seeds; ≥ 8 discordant pairs and ≥ 75% won.
 
 ## 4. Nov 15 checkpoint
 

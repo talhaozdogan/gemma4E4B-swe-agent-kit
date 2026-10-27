@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""Freeze eval/holdout.txt, eval/shadow.txt, eval/dev.txt and eval/invalid.txt from a gold/empty calibration.
+"""Freeze eval/eval.txt, eval/dev.txt and eval/invalid.txt from a gold/empty calibration.
 
 Valid = gold resolves and empty does not, in the scorer-like environment (tools/scorer_env.py). The calibration
-canaries go to the dev pool and are never drawn into holdout or shadow. The other valid tasks are split ~50/25/25 into holdout, shadow and the dev
-pool (pilot and debugging only, never training), stratified by repo x single/multi-file gold patch with a
+canaries go to the dev set and are never drawn into eval. The other valid tasks are split 3:1 into eval
+(scores only) and dev (debugging, pilots), stratified by repo x single/multi-file gold patch with a
 deterministic hash order, so re-running on the same inputs gives the same split.
 
     python tools/freeze_splits.py --cal eval/calibration/kaggle-v4/cal --tasks harness/comp/tasks.jsonl
@@ -15,7 +15,7 @@ import re
 from collections import defaultdict
 from pathlib import Path
 
-SPLITS = (("holdout", 0.50), ("shadow", 0.25), ("dev", 0.25))
+SPLITS = (("eval", 0.75), ("dev", 0.25))
 
 
 def load(path: Path) -> dict[str, dict]:
@@ -69,7 +69,7 @@ def main() -> int:
     canaries = sorted(set(args.canaries) & set(valid))
     strata = defaultdict(list)
     for iid in valid:
-        if iid in canaries:  # dev pool only; they are checked before every run anyway
+        if iid in canaries:  # dev only; they are checked before every run anyway
             continue
         multi = len(files_touched(tasks[iid]["patch"])) > 1
         strata[(tasks[iid]["repo"], multi)].append(iid)

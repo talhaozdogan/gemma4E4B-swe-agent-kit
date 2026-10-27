@@ -1,12 +1,12 @@
 ---
 name: teacher-pilot
-description: Run the teacher pilot — 2 or 3 open-weight teachers over API inside the official harness on 30 training-pool tasks × 3 samples each — and pick the teacher for the full data run. Use once the harness runs locally and the splits are frozen.
+description: Run the teacher pilot — 2 or 3 open-weight teachers over API inside the official harness on 30 dev-set tasks × 3 samples each — and pick the teacher for the full data run. Use once the harness runs locally and the splits are frozen.
 ---
 
 Pilot teachers: $ARGUMENTS (default: DeepSeek V4 Flash, Qwen3-Coder-480B, Gemma 4 31B)
 
-1. Confirm `eval/holdout.txt` and `eval/shadow.txt` exist; sample 30 tasks from the remaining training pool
-   (fixed seed, saved to `training/pilot_tasks.txt`).
+1. Use 30 tasks from `eval/dev.txt` (fixed seed, saved to `training/pilot_tasks.txt`); never eval-set tasks.
+   Pilot trajectories choose the teacher; they are not training data.
 2. Estimate cost per teacher with `python tools/teacher_cost.py --attempts 90 --price-in <p> --price-out <p>`
    and show the user. Ask before running if the total exceeds $20.
 3. Delegate generation to the `teacher-runner` subagent (pinned provider, non-thinking mode, one-line rationale

@@ -13,7 +13,8 @@ Given two or more results.jsonl files on the same split (and seeds):
 2. Report resolved counts, discordant pairs (A-only, B-only), exact McNemar p-value, and the
    win share among discordant pairs.
 3. Apply the decision rule: a change is REAL only if discordant pairs ≥ 8, B wins ≥ 75% of them,
-   and the direction holds on both the holdout and the shadow set. Otherwise call it NOISE.
+   on the eval set (eval/eval.txt). Otherwise call it NOISE. A REAL change still needs the daily Kaggle
+   submission to confirm it.
 4. Check the budget: if B's p90 minutes per task or projected 11-hour overrun risk got worse,
    say so even if B resolves more.
 5. Flag anything suspicious: different task counts, missing tasks, a seed that disagrees.

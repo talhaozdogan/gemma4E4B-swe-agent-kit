@@ -7,9 +7,7 @@ Nov 28 – Dec 2 is validation and final selection only.
 
 - [x] Join, accept rules, download the data and the wheelhouse
 - [x] Run the official Getting Started notebook unchanged and submit it as a probe
-- [x] Gold and empty patch calibration on all 129 dev tasks (v1: valid 72 + 34 pending); splits frozen: holdout 38, train 68, invalid 23 (2026-10-27)
-- [x] Calibration v2: 31/34 pending confirmed; final splits holdout 36 (fastapi 21, rich 15), train 66, invalid 27 (2026-10-27)
-- [x] Scorer-like sandboxes + as-of-date deps (tools/scorer_env.py): calibration v6 valid 118/129; splits holdout 58, shadow 29, dev 31 (2026-10-27)
+- [x] Scorer-like sandboxes + as-of-date deps (tools/scorer_env.py): calibration v6 valid 118/129; sets eval 87, dev 31 (2026-10-27)
 - [x] Tokenizer check: E4B and 31B tokenizer.json identical; chat templates differ (2026-10-27)
 - [x] Task-format spec: docs/task-format.md (2026-10-27)
 - [x] Official harness installed on the Mac; gold/empty smoke on 3 tasks (rich valid; requests/httpx fail from host env)
@@ -31,7 +29,7 @@ Nov 28 – Dec 2 is validation and final selection only.
 
 - Paper submitted by Nov 11 if it's a go.
 - Training data frozen Nov 12 (dataset card with provenance).
-- E4B LoRA fine-tuning on Kaggle L4x4; serving check (gate 1); paired holdout (gate 2); submit if both pass.
+- E4B LoRA fine-tuning on Kaggle L4x4; serving check (gate 1); paired eval set (gate 2); submit if both pass.
 - **Nov 15 checkpoint:** if fine-tuned E4B doesn't beat prompt-only E4B, change the data recipe (teacher, filters,
   budget matching) before trying distillation or RL.
 
@@ -47,4 +45,4 @@ Nov 28 – Dec 2 is validation and final selection only.
 
 ## Nov 28 – Dec 2
 
-- Freeze, validate both finalists, choose finals Dec 1 by holdout + shadow (public score as tiebreak). Upload nothing on Dec 2.
+- Freeze, validate both finalists, choose finals Dec 1 by the eval set (public score as tiebreak). Upload nothing on Dec 2.

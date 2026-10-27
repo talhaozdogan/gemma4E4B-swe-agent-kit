@@ -10,8 +10,8 @@ Create an experiment for: $ARGUMENTS
 3. Copy `experiments/TEMPLATE/` to `experiments/<ID>/` and fill `manifest.yaml`:
    - `parent`: the experiment or bundle this changes
    - `variable`: the ONE thing that changes (refuse to continue if there are two)
-   - `hypothesis`: expected effect in tasks on holdout and shadow, and why
-   - `splits` and `seeds` (default holdout + shadow, seeds 0 1 2)
+   - `hypothesis`: expected effect in tasks on the eval set, and why (develop and debug on dev only)
+   - `splits` and `seeds` (default eval, seeds 0 1 2; add dev for a debug run)
    - `stop_rule`: what result kills the idea
 4. Write `notes.md` with the hypothesis in one paragraph and the exact diff planned.
 5. Print the worktree path and the next command (`/run-eval <ID>`).

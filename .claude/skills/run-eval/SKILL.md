@@ -10,8 +10,8 @@ Evaluate experiment: $ARGUMENTS
    sandboxes and must pass the canary gold check first; the run's `env.json` (wheelhouse versions, sandbox
    Python, scorer_env sha) goes into the manifest. Use `target: kaggle` for anything that will
    inform a decision; `target: local` only to debug (never judged by the referee).
-3. When results exist: `python tools/budget_model.py --durations eval/results/<ID>/holdout-s0/durations.csv --cap <cap>`.
+3. When results exist: `python tools/budget_model.py --durations eval/results/<ID>/eval-s0/durations.csv --cap <cap>`.
 4. Delegate the comparison with the parent to `stats-referee`, giving it only the two results paths per split and seed.
-5. Delegate failure labelling to `trace-analyst`.
+5. Delegate failure labelling to `trace-analyst` on a dev-set run only; eval-set runs yield numbers only.
 6. Append to `docs/lab-notebook.md`: date, ID, variable, target, scorer_env sha, resolved counts per split and seed, referee
    verdict, budget risk, top failure class, decision (keep / drop / rerun).

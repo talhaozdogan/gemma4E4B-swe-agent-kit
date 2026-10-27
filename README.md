@@ -38,7 +38,7 @@ check your environment, ask what changed, and propose today's tasks.
 ## Ground rules
 
 - Small-model track only: every bundle uses `gemma-4-e4b-it-qat-w4a16-ct`. The 31B is only a possible teacher.
-- One variable per experiment; a change is REAL only with ≥ 8 discordant pairs and ≥ 75% won on holdout + shadow.
+- One variable per experiment; a change is REAL only with ≥ 8 discordant pairs and ≥ 75% won on the eval set.
 - Training data only from open-weight teachers, with provenance. Claude never writes trajectories for Gemma.
 - Nothing is submitted without a validation marker; one submission per UTC day; freeze by Nov 28.
 - Claude asks before API runs over $20 or any GPU rental.

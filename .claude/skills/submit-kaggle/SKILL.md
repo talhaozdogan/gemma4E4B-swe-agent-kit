@@ -8,7 +8,7 @@ Submit: $ARGUMENTS (experiment ID whose bundle to submit, or "probe" for a label
 
 Stop at the first failure and tell the user.
 
-1. Evidence: the experiment has a stats-referee verdict of REAL on holdout and shadow, OR the user explicitly
+1. Evidence: the experiment has a stats-referee verdict of REAL on the eval set, OR the user explicitly
    asked for a probe (say which in the message).
 2. `/budget-check` verdict is SAFE for this bundle's measured E4B durations.
 3. `harness-validator` says GO (model is `gemma-4-e4b-it-qat-w4a16-ct`).
@@ -19,7 +19,7 @@ Stop at the first failure and tell the user.
    or with `kaggle competitions submit -c gemma-4-developer-agent -f dist/<ID>.zip -m "<ID> <sha12>"` if the
    CLI route works for this competition.
 8. Append to `.state/submissions.log`: `<UTC date> <UTC time> <ID> <sha256> <message>`.
-9. Add a row to `docs/submissions.md` (date, ID, sha, local holdout/shadow scores, public score: pending).
+9. Add a row to `docs/submissions.md` (date, ID, sha, local eval score, public score: pending).
 
 Later, record the public score (`kaggle competitions submissions -c gemma-4-developer-agent`) and compare it with
 the small-model leaderboard.

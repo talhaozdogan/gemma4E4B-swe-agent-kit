@@ -8,7 +8,7 @@ adds setup overhead, and sums over the hidden task count.
 durations.csv columns: instance_id, minutes [, setup_minutes]
 
 Usage:
-  python tools/budget_model.py --durations eval/results/E001/holdout-s0/durations.csv \
+  python tools/budget_model.py --durations eval/results/E001/eval-s0/durations.csv \
       --cap 5 --inflate 1.2 --tasks 120
 """
 from __future__ import annotations

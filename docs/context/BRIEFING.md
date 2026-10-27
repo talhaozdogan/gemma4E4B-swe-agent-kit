@@ -47,8 +47,9 @@ continue without re-deriving anything. Living playbook (Claude Doc): https://cla
    same tools, 32k context and call budget. Tools, context and budget match by construction.
 4. **Train E4B.** LoRA fine-tuning on Kaggle L4x4 → if it wins, on-policy distillation from the 31B (31B scores
    E4B's own tokens) or GRPO-style RL with an execution reward.
-5. **Prove everything.** Paired holdout + shadow set, ≥ 8 discordant pairs and ≥ 75% won, before submitting.
-6. **Finals.** Two diverse E4B bundles, chosen Dec 1 by holdout + shadow results, public score as a tiebreak.
+5. **Prove everything.** Paired eval set (87 tasks, scores only), ≥ 8 discordant pairs and ≥ 75% won, then the
+   daily Kaggle submission confirms. Debug on the dev set (31) only.
+6. **Finals.** Two diverse E4B bundles, chosen Dec 1 by eval-set results, public score as a tiebreak.
 
 ## 5. Research findings that drive the plan (details and links: `docs/context/research.md`)
 

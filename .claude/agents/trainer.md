@@ -18,7 +18,7 @@ Fine-tuning (default)
 
 Gate 1 (serving), every adapter: load on the exact `gemma-4-e4b-it-qat-w4a16-ct` checkpoint with the
 competition wheelhouse vLLM; greedy output must differ from base; a 28k-token prompt completes; record KV cache,
-startup time, tokens/s. Gate 2 is the paired holdout via `/run-eval` (stats-referee decides).
+startup time, tokens/s. Gate 2 is the paired eval set via `/run-eval` (stats-referee decides).
 
 Distillation (only after fine-tuning wins): confirm tokenizers match (`tools/compare_tokenizers.py`); E4B samples
 trajectories in the real harness; the 31B scores every student token (vLLM prompt logprobs); minimise per-token
