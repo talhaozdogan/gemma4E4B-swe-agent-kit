@@ -140,8 +140,16 @@ def validate(bundle: Path, tasks: int, setup_min: float, track: str = "small") -
                 for mm in MODEL_RE.finditer(text):
                     models.setdefault(mm.group(1), set()).add(rel)
                 adapters.update(ADAPTER_RE.findall(text))
-                for _, ref in PATH_KEYS_RE.findall(text):
-                    if ".." in ref.split("/"):
+                for key, ref in PATH_KEYS_RE.findall(text):
+                    if key == "!include":
+                        # adk_submission/yaml_loader.py: resolved from the including file's
+                        # directory; only escaping the bundle root is an error.
+                        target = (path.parent / ref).resolve()
+                        if not target.is_relative_to(bundle.resolve()):
+                            rep.error(f"{rel}: !include '{ref}' escapes the bundle")
+                        elif not target.is_file():
+                            rep.error(f"{rel}: !include '{ref}' not found")
+                    elif ".." in ref.split("/"):
                         rep.error(f"{rel}: path '{ref}' contains '..'")
         if path.name == "SKILL.md":
             check_skill(path, bundle, rep)
@@ -166,13 +174,17 @@ def validate(bundle: Path, tasks: int, setup_min: float, track: str = "small") -
 
 
 def build_zip(bundle: Path, out: Path) -> str:
+    # Byte-reproducible: sorted entries, fixed timestamps and modes, stored (no zlib differences),
+    # so a Kaggle notebook running the same code yields the same sha256 as the validated local zip.
     out.parent.mkdir(parents=True, exist_ok=True)
-    with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as zf:
+    with zipfile.ZipFile(out, "w", zipfile.ZIP_STORED) as zf:
         for path in sorted(bundle.rglob("*")):
             relp = path.relative_to(bundle)
             if path.is_dir() or any(p.startswith(".") for p in relp.parts) or "__pycache__" in relp.parts:
                 continue
-            zf.write(path, relp.as_posix())
+            info = zipfile.ZipInfo(relp.as_posix(), date_time=(1980, 1, 1, 0, 0, 0))
+            info.external_attr = 0o644 << 16
+            zf.writestr(info, path.read_bytes(), compress_type=zipfile.ZIP_STORED)
     h = hashlib.sha256(out.read_bytes()).hexdigest()
     marker_dir = ROOT / ".state" / "validated"
     marker_dir.mkdir(parents=True, exist_ok=True)

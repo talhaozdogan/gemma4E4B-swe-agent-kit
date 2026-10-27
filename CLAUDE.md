@@ -52,9 +52,9 @@ Both final submissions should be E4B bundles unless the user decides otherwise.
   search_similar_code, get_code_subgraph. The graph tools are weak (embedding hit@5 0.29 vs BM25 0.64).
 - Bundle: declarative ADK YAML (prompts, skills, sub-agents via agent_tool, PEFT LoRA). No Python entrypoint.
 - The sample eval_config is 1 min / 10 calls and scores near zero; never ship it.
-- Best small-model public score was ~0.06 on Oct 20. Track the pinned "Small Model Leaderboard" notebook.
+- Best small-model public score was 0.10 (data as of Oct 25 23:58 UTC; 15 teams at 0.08). Track the pinned "Small Model Leaderboard" notebook.
 - E4B vs 31B (model card): LiveCodeBench 52% vs 80%; tau2 42.2% vs 76.9%. All Gemma 4 sizes list a
-  262k vocabulary, which makes 31B→E4B on-policy distillation plausible (confirm tokenizer files match).
+  262k vocabulary; the E4B and 31B tokenizer files are byte-identical (checked Oct 27), chat templates differ.
 
 ## Strategy (see BRIEFING.md for the reasoning)
 

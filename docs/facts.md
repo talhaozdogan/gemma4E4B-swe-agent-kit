@@ -6,7 +6,6 @@ forum post: re-verify against the official pages or the wheelhouse source before
 ## Needs re-verification
 
 - L4x4 accelerator ID for `kaggle kernels push --accelerator` (`NvidiaL4X4` is not in one public list of IDs)
-- Whether the official sample instruction uses `{problem_description}`
 - Exact rules text of section 2.6 (external data and tools) on the official rules page
 - (forum-watcher adds items here)
 
@@ -21,15 +20,37 @@ forum post: re-verify against the official pages or the wheelhouse source before
 | Dev set | 129 tasks: fastapi, rich, requests, httpx; 22.42 GB | Peoplerepabulic (unofficial) | 2026-10-26 |
 | Allowed models | gemma-4-31b / 12b / e4b / e2b -it-qat-w4a16-ct; one per bundle | Peoplerepabulic; https://github.com/Fearoff5214/Gemma_4_Kaggle_hackathon (unofficial) | 2026-10-26 |
 | Tools | run_command, read_file, edit_file, write_file, get_status, submit_patch, get_code_neighbors, search_similar_code, get_code_subgraph | https://www.kaggle.com/competitions/gemma-4-developer-agent | 2026-10-26 |
-| Serving | 4×L4, vLLM TP 4, util 0.80, max_model_len 32,768 | https://github.com/fatu/gemma4-dev-agent (unofficial) | 2026-10-26 |
+| Serving | 4×L4, vLLM TP 4, gpu_memory_utilization **0.90**, max_model_len 32,768, tool/reasoning parser gemma4 (corrects 0.80) | HARNESS_README §3.1 (official, competition data) | 2026-10-27 |
 | Budget | 12 h total incl. setup, sequential; overrun gives no score | Utsav-X-bit; https://github.com/Maukthik/gemma4 (unofficial) | 2026-10-26 |
-| Sample budget | 1 min / 10 calls (scores near zero) | Maukthik (unofficial) | 2026-10-26 |
+| Sample budget | eval_config.yaml: timeout_seconds 60, max_tool_calls 10, max_time_minutes 1, max_turns 50 | sample_submission/eval_config.yaml (official) | 2026-10-27 |
 | Sandbox | 2 vCPU, 4 GiB RAM per task; offline | https://github.com/Gosling-dude/gemma4-developer-agent (unofficial) | 2026-10-26 |
 | Templating | Only {problem_description} allowed in instructions | Maukthik; Gosling-dude (unofficial) | 2026-10-26 |
 | Thinking | thinking_budget not enforced by the harness | Gosling-dude (unofficial) | 2026-10-26 |
 | LoRA serving | --max-loras 8 --max-lora-rank 128; rank-16 adapter serves on wheelhouse v28 (vLLM 0.19.1) | https://www.kaggle.com/competitions/gemma-4-developer-agent/discussion/744331 | 2026-10-26 |
 | Submissions | 1 per day; 2 finals | Peoplerepabulic (unofficial) | 2026-10-26 |
 | External data/tools | "publicly available to all participants at no/minimal cost"; winners deliver training + inference code and environment description; OSI licence | https://github.com/sweeden-ttu/developer-agent (summary of rules 2.5, 2.6, 2.8) | 2026-10-27 |
+
+## Harness (official: HARNESS_README.md and wheel source, swegemma 0.2.11 / adk-submission 0.2.13)
+
+| Fact | Value | Source | Checked |
+| --- | --- | --- | --- |
+| Problem text | Sent in the first user message by the harness; the sample instruction has no `{problem_description}` | sample_submission/prompts/system.md; HARNESS_README §5.2 | 2026-10-27 |
+| `!include ../x` | Allowed if it resolves inside the bundle; strict "no `..`" applies to config_path and skill paths only | adk_submission/yaml_loader.py:47, paths.py | 2026-10-27 |
+| Sample adapters | 31B-shaped (r=4, q/o_proj); must be removed for E4B; the Getting Started notebook does this when MODEL_NAME != 31B | sample_submission/adapters; ryanholbrook/getting-started notebook | 2026-10-27 |
+| Getting Started default | Current public version sets MODEL_NAME = gemma-4-12b-it-qat-w4a16-ct | ryanholbrook/getting-started-gemma-4-developer-agent (pulled) | 2026-10-27 |
+| Context compaction | ADK EventsCompaction: interval 15, overlap 2, token_threshold 14,336, retain 5 events | HARNESS_README §7.2 | 2026-10-27 |
+| Nudges | Up to 3 consecutive no-tool turns get a continuation nudge, then the loop ends | HARNESS_README §5.3 | 2026-10-27 |
+| submit_patch / get_status | Free (not counted as tool calls); budget_warning when ≤ 10 calls remain (if cap ≥ 20) | HARNESS_README §6 | 2026-10-27 |
+| Unsubmitted diff | Recovered and graded if non-empty | HARNESS_README §8.1 | 2026-10-27 |
+| Judging | Whole test files from test_patch; pytest exit 0 and JUnit errors == 0, failures == 0, required nodes passed | swegemma/harness/verification.py:619; HARNESS_README §8.2 | 2026-10-27 |
+| Dependencies | Scorer image python:3.13-slim + pytest; repo deps only from /wheels, highest version per package, py3.13-compatible only | docker/Dockerfile.sandbox; container_setup.py:107,318 | 2026-10-27 |
+| Subprocess sandbox | Skips dependency install; venv inherits host site-packages | container_setup.py:529; sandbox/subprocess.py:37 | 2026-10-27 |
+| CLI vs eval_config | `swegemma eval` ignores eval_config.yaml (defaults 60 min, no call cap); only scripts/inference.py reads it | swegemma/cli.py | 2026-10-27 |
+| Model endpoint | CLI maps model aliases to any OpenAI-compatible endpoint via --models-yaml (path, api_base, api_key) | swegemma/cli.py `_build_cli_model_registry` | 2026-10-27 |
+| Calibration helper | `run_sample_verification_sweep` exists but uses pytest exit codes only and hard-coded paths; we use the Evaluator instead (tools/calibrate.py) | swegemma/harness/sample_verification.py | 2026-10-27 |
+| E4B checkpoint | model.safetensors 11.5 GB on Kaggle Models (README's "~3–4 GB" is wrong for this file) | kaggle models ... gemma-4-e4b-it-qat-w4a16-ct/2 file list | 2026-10-27 |
+| Tokenizer | E4B and 31B tokenizer.json and tokenizer_config.json byte-identical (vocab 262,144; 24 added tokens) | sha256 of Kaggle Models files, v2 | 2026-10-27 |
+| Chat template | Differs: 31B emits an empty `<|channel>thought ... <channel|>` block when thinking is off; E4B does not | diff of chat_template.jinja, v2 | 2026-10-27 |
 
 ## Kaggle resources
 
@@ -56,5 +77,5 @@ forum post: re-verify against the official pages or the wheelhouse source before
 | Fact | Value | Source | Checked |
 | --- | --- | --- | --- |
 | Main public LB | top 0.24 (4 teams), large cluster at 0.22 | https://clist.by/standings/google-the-gemma-4-developer-agent-competition-coding-artificial-intelligence-custom-metric-70662440/ | 2026-10-26 |
-| Small-model best public | ~0.06 | Utsav-X-bit (as of 2026-10-20) | 2026-10-26 |
+| Small-model best public | 0.10 (2 teams), 15 teams at 0.08, 52 at 0.06; 229 teams (data as of 2026-10-25 23:58 UTC) | ryanholbrook/gemma-4-developer-agent-small-model-leaderboard output | 2026-10-27 |
 | Noise | identical bundles 0.12–0.22 public; same zip 0.10 and 0.15 | Utsav-X-bit | 2026-10-26 |

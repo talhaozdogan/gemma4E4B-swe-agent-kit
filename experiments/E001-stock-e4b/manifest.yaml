@@ -1,0 +1,25 @@
+id: E001-stock-e4b
+created: 2026-10-27
+parent: official sample_submission (31B default)
+variable: "model -> gemma-4-e4b-it-qat-w4a16-ct (sample adapters removed: 31B-shaped, cannot load on E4B); budget 4 min / 40 calls"
+hypothesis: "Stock E4B baseline on the hidden set; expect near the small-model pack (0.03-0.06 public). Probe, not a judged experiment."
+stop_rule: "n/a (probe)"
+target: kaggle
+splits: [hidden-public]
+seeds: []
+
+environment:
+  git_sha: ""
+  bundle_sha256: ea6450c6b2658fb70b32d3e977fdddf0cd90fdc2ea4237c81b419b2ccfc01d8e
+  model: gemma-4-e4b-it-qat-w4a16-ct
+  model_revision: "kaggle models google/gemma-4/other/gemma-4-e4b-it-qat-w4a16-ct/2"
+  adapter_sha256: ""
+  wheelhouse_version: "swegemma 0.2.11, adk-submission 0.2.13, google-adk 1.36.1"
+  vllm_version: ""
+  eval_config: {timeout_seconds: 60, max_tool_calls: 40, max_time_minutes: 4, max_turns: 50}
+  sampling: {temperature: 0.2, top_p: 0.95, max_output_tokens: 16384, thinking_budget: 4096, include_thoughts: true}
+  hardware: kaggle-scorer
+
+results: {}
+verdict: ""
+decision: ""

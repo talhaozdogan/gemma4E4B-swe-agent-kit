@@ -1,0 +1,16 @@
+name: swe_coder
+model: gemma-4-e4b-it-qat-w4a16-ct
+description: Fixes one Python issue in /workspace within the task budget.
+instruction: !include prompts/system.md
+tools:
+  - run_command
+  - read_file
+  - edit_file
+  - write_file
+  - get_status
+  - submit_patch
+skills:
+  - skills/localize
+  - skills/run-tests
+  - skills/check-patch
+generate_content_config: !include configs/sampling.yaml
