@@ -1,20 +1,20 @@
 # Evaluation
 
-Frozen splits — create them once, commit them, never change them:
+Frozen splits of the 129 dev tasks, made by `tools/freeze_splits.py` from a gold/empty calibration in the
+scorer-like environment (`tools/scorer_env.py`). Valid = gold resolves, empty does not. Dev tasks are never used
+for training (training data comes from converted tasks and teacher runs).
 
-- `holdout.txt` — 35 to 40 dev instance IDs, stratified by repo and single- vs multi-file fixes. Never trained on.
-- `shadow.txt` — tasks from other repos converted to the competition layout (proxy for private repos). Never trained on.
-- `train.txt` — everything else.
+- `holdout.txt` — ~50% of valid tasks, stratified by repo and single- vs multi-file fixes. Decides experiments.
+- `shadow.txt` — ~25%, same stratification. A second, untouched check before a submission or final choice.
+- `dev.txt` — the rest: pilots and debugging only. Contains the canaries.
+- `invalid.txt` — every task that is not valid, with class and reason.
 
-Calibrate before trusting any number: the gold patch must resolve ≥ 90% of each split and the empty
-patch must resolve none. Drop or fix invalid tasks and record them in `invalid.txt` with the reason.
-
-Frozen 2026-10-27 from calibration v1 by `tools/freeze_splits.py`. `pending.txt` lists pool tasks whose gold
-patch failed only on test modules missing from the environment; calibration v2 confirms them, and any that
-still fail move to `invalid.txt` (removal only, no re-draw).
+Canaries (`scorer_env.CANARIES`: httpx_3672, src layout; rich_3061, flat layout): every calibration and eval run
+first runs their gold patches and aborts unless both pass.
 
 Results layout: `results/<experiment-id>/<split>-s<seed>/` with `results.jsonl`, `durations.csv`,
-`traces/`, and the exact evaluator command in `command.txt`.
+`traces/`, `env.json` (wheelhouse versions, sandbox Python, scorer_env sha) and the exact evaluator command in
+`command.txt`.
 
 `results.jsonl` row: instance_id, resolved, duration_min, n_calls, ended_by, patch_bytes.
 `durations.csv` columns: instance_id, minutes, setup_minutes.

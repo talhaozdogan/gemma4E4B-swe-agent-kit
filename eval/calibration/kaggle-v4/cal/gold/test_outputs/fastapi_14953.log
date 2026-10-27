@@ -1,0 +1,169 @@
+STDOUT:
+
+==================================== ERRORS ====================================
+______ ERROR collecting tests/test_request_params/test_file/test_list.py _______
+tests/test_request_params/test_file/test_list.py:15: in <module>
+    @app.post("/list-bytes", operation_id="list_bytes")
+     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+fastapi/routing.py:1125: in decorator
+    self.add_api_route(
+fastapi/routing.py:1064: in add_api_route
+    route = route_class(
+fastapi/routing.py:665: in __init__
+    self.dependant = get_dependant(
+fastapi/dependencies/utils.py:279: in get_dependant
+    param_details = analyze_param(
+fastapi/dependencies/utils.py:502: in analyze_param
+    ensure_multipart_is_installed()
+fastapi/dependencies/utils.py:108: in ensure_multipart_is_installed
+    raise RuntimeError(multipart_not_installed_error) from None
+E   RuntimeError: Form data requires "python-multipart" to be installed. 
+E   You can install "python-multipart" with: 
+E   
+E   pip install python-multipart
+____ ERROR collecting tests/test_request_params/test_file/test_optional.py _____
+tests/test_request_params/test_file/test_optional.py:15: in <module>
+    @app.post("/optional-bytes", operation_id="optional_bytes")
+     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+fastapi/routing.py:1125: in decorator
+    self.add_api_route(
+fastapi/routing.py:1064: in add_api_route
+    route = route_class(
+fastapi/routing.py:665: in __init__
+    self.dependant = get_dependant(
+fastapi/dependencies/utils.py:279: in get_dependant
+    param_details = analyze_param(
+fastapi/dependencies/utils.py:502: in analyze_param
+    ensure_multipart_is_installed()
+fastapi/dependencies/utils.py:108: in ensure_multipart_is_installed
+    raise RuntimeError(multipart_not_installed_error) from None
+E   RuntimeError: Form data requires "python-multipart" to be installed. 
+E   You can install "python-multipart" with: 
+E   
+E   pip install python-multipart
+__ ERROR collecting tests/test_request_params/test_file/test_optional_list.py __
+tests/test_request_params/test_file/test_optional_list.py:15: in <module>
+    @app.post("/optional-list-bytes")
+     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+fastapi/routing.py:1125: in decorator
+    self.add_api_route(
+fastapi/routing.py:1064: in add_api_route
+    route = route_class(
+fastapi/routing.py:665: in __init__
+    self.dependant = get_dependant(
+fastapi/dependencies/utils.py:279: in get_dependant
+    param_details = analyze_param(
+fastapi/dependencies/utils.py:502: in analyze_param
+    ensure_multipart_is_installed()
+fastapi/dependencies/utils.py:108: in ensure_multipart_is_installed
+    raise RuntimeError(multipart_not_installed_error) from None
+E   RuntimeError: Form data requires "python-multipart" to be installed. 
+E   You can install "python-multipart" with: 
+E   
+E   pip install python-multipart
+____ ERROR collecting tests/test_request_params/test_file/test_required.py _____
+tests/test_request_params/test_file/test_required.py:15: in <module>
+    @app.post("/required-bytes", operation_id="required_bytes")
+     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+fastapi/routing.py:1125: in decorator
+    self.add_api_route(
+fastapi/routing.py:1064: in add_api_route
+    route = route_class(
+fastapi/routing.py:665: in __init__
+    self.dependant = get_dependant(
+fastapi/dependencies/utils.py:279: in get_dependant
+    param_details = analyze_param(
+fastapi/dependencies/utils.py:502: in analyze_param
+    ensure_multipart_is_installed()
+fastapi/dependencies/utils.py:108: in ensure_multipart_is_installed
+    raise RuntimeError(multipart_not_installed_error) from None
+E   RuntimeError: Form data requires "python-multipart" to be installed. 
+E   You can install "python-multipart" with: 
+E   
+E   pip install python-multipart
+_ ERROR collecting tests/test_tutorial/test_json_base64_bytes/test_tutorial001.py _
+ImportError while importing test module '/tmp/swegemma_sandbox_b8a17d97-031_31uocjd_/workspace/tests/test_tutorial/test_json_base64_bytes/test_tutorial001.py'.
+Hint: make sure your test modules/packages have valid Python names.
+Traceback:
+/root/.local/share/uv/python/cpython-3.13.13-linux-x86_64-gnu/lib/python3.13/importlib/__init__.py:88: in import_module
+    return _bootstrap._gcd_import(name[level:], package, level)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/test_tutorial/test_json_base64_bytes/test_tutorial001.py:5: in <module>
+    from inline_snapshot import snapshot
+E   ModuleNotFoundError: No module named 'inline_snapshot'
+_ ERROR collecting tests/test_tutorial/test_request_files/test_tutorial001.py __
+ImportError while importing test module '/tmp/swegemma_sandbox_b8a17d97-031_31uocjd_/workspace/tests/test_tutorial/test_request_files/test_tutorial001.py'.
+Hint: make sure your test modules/packages have valid Python names.
+Traceback:
+/root/.local/share/uv/python/cpython-3.13.13-linux-x86_64-gnu/lib/python3.13/importlib/__init__.py:88: in import_module
+    return _bootstrap._gcd_import(name[level:], package, level)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/test_tutorial/test_request_files/test_tutorial001.py:5: in <module>
+    from inline_snapshot import snapshot
+E   ModuleNotFoundError: No module named 'inline_snapshot'
+_ ERROR collecting tests/test_tutorial/test_request_files/test_tutorial001_02.py _
+ImportError while importing test module '/tmp/swegemma_sandbox_b8a17d97-031_31uocjd_/workspace/tests/test_tutorial/test_request_files/test_tutorial001_02.py'.
+Hint: make sure your test modules/packages have valid Python names.
+Traceback:
+/root/.local/share/uv/python/cpython-3.13.13-linux-x86_64-gnu/lib/python3.13/importlib/__init__.py:88: in import_module
+    return _bootstrap._gcd_import(name[level:], package, level)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/test_tutorial/test_request_files/test_tutorial001_02.py:6: in <module>
+    from inline_snapshot import snapshot
+E   ModuleNotFoundError: No module named 'inline_snapshot'
+_ ERROR collecting tests/test_tutorial/test_request_files/test_tutorial001_03.py _
+ImportError while importing test module '/tmp/swegemma_sandbox_b8a17d97-031_31uocjd_/workspace/tests/test_tutorial/test_request_files/test_tutorial001_03.py'.
+Hint: make sure your test modules/packages have valid Python names.
+Traceback:
+/root/.local/share/uv/python/cpython-3.13.13-linux-x86_64-gnu/lib/python3.13/importlib/__init__.py:88: in import_module
+    return _bootstrap._gcd_import(name[level:], package, level)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/test_tutorial/test_request_files/test_tutorial001_03.py:5: in <module>
+    from inline_snapshot import snapshot
+E   ModuleNotFoundError: No module named 'inline_snapshot'
+_ ERROR collecting tests/test_tutorial/test_request_files/test_tutorial002.py __
+ImportError while importing test module '/tmp/swegemma_sandbox_b8a17d97-031_31uocjd_/workspace/tests/test_tutorial/test_request_files/test_tutorial002.py'.
+Hint: make sure your test modules/packages have valid Python names.
+Traceback:
+/root/.local/share/uv/python/cpython-3.13.13-linux-x86_64-gnu/lib/python3.13/importlib/__init__.py:88: in import_module
+    return _bootstrap._gcd_import(name[level:], package, level)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/test_tutorial/test_request_files/test_tutorial002.py:6: in <module>
+    from inline_snapshot import snapshot
+E   ModuleNotFoundError: No module named 'inline_snapshot'
+_ ERROR collecting tests/test_tutorial/test_request_files/test_tutorial003.py __
+ImportError while importing test module '/tmp/swegemma_sandbox_b8a17d97-031_31uocjd_/workspace/tests/test_tutorial/test_request_files/test_tutorial003.py'.
+Hint: make sure your test modules/packages have valid Python names.
+Traceback:
+/root/.local/share/uv/python/cpython-3.13.13-linux-x86_64-gnu/lib/python3.13/importlib/__init__.py:88: in import_module
+    return _bootstrap._gcd_import(name[level:], package, level)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/test_tutorial/test_request_files/test_tutorial003.py:6: in <module>
+    from inline_snapshot import snapshot
+E   ModuleNotFoundError: No module named 'inline_snapshot'
+_ ERROR collecting tests/test_tutorial/test_request_forms_and_files/test_tutorial001.py _
+ImportError while importing test module '/tmp/swegemma_sandbox_b8a17d97-031_31uocjd_/workspace/tests/test_tutorial/test_request_forms_and_files/test_tutorial001.py'.
+Hint: make sure your test modules/packages have valid Python names.
+Traceback:
+/root/.local/share/uv/python/cpython-3.13.13-linux-x86_64-gnu/lib/python3.13/importlib/__init__.py:88: in import_module
+    return _bootstrap._gcd_import(name[level:], package, level)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/test_tutorial/test_request_forms_and_files/test_tutorial001.py:6: in <module>
+    from inline_snapshot import snapshot
+E   ModuleNotFoundError: No module named 'inline_snapshot'
+=========================== short test summary info ============================
+ERROR tests/test_request_params/test_file/test_list.py - RuntimeError: Form d...
+ERROR tests/test_request_params/test_file/test_optional.py - RuntimeError: Fo...
+ERROR tests/test_request_params/test_file/test_optional_list.py - RuntimeErro...
+ERROR tests/test_request_params/test_file/test_required.py - RuntimeError: Fo...
+ERROR tests/test_tutorial/test_json_base64_bytes/test_tutorial001.py
+ERROR tests/test_tutorial/test_request_files/test_tutorial001.py
+ERROR tests/test_tutorial/test_request_files/test_tutorial001_02.py
+ERROR tests/test_tutorial/test_request_files/test_tutorial001_03.py
+ERROR tests/test_tutorial/test_request_files/test_tutorial002.py
+ERROR tests/test_tutorial/test_request_files/test_tutorial003.py
+ERROR tests/test_tutorial/test_request_forms_and_files/test_tutorial001.py
+!!!!!!!!!!!!!!!!!!! Interrupted: 11 errors during collection !!!!!!!!!!!!!!!!!!!
+11 errors in 3.31s
+
+STDERR:

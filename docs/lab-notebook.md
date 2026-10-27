@@ -46,5 +46,16 @@ One dated entry per experiment or decision, newest first. Numbers always carry t
   (async tests under -p no:anyio, version-skipped required tests), 4 Pygments too new (rich_3064 passes on 2.15.1,
   fails on 2.21.0, Mac check), 7 Kaggle-sandbox only (src layout not installed, host extras), 8 missing
   pytest-httpbin. invalid.txt now carries a class column.
+- Replaced the per-task overlays (sandbox_fixes, removed) with scorer-like sandboxes, tools/scorer_env.py (decisions.md):
+  Python 3.13 base with the Dockerfile's packages; per-task venvs linked to it, set up by swegemma's own Docker path
+  with the competition wheels. Two emulation bugs fixed before the run: missing deps of shipped wheels (EXTRA_WHEELS:
+  h11, typing-inspection, annotated-doc, blinker, greenlet) and the dev repos' own packages from wheels/ (and rich
+  via typer in the image layer) shadowing the workspace. Mac smoke (scratch-only): rich_3061, httpx_3672 valid.
+- Calibration v4 (kernel v4, eval/calibration/kaggle-v4, scorer_env 75ffc8dd, sandbox Python 3.13.13, swegemma
+  0.2.11): canaries passed; gold 55/129, empty 1/129, valid 54 (run 2: 102). All 75 invalid are scorer-would-fail
+  (invalid.txt classes S1-S7): 35 test-only modules not shipped, 21 starlette 1.6.0 `on_startup`, 8 pytest-httpbin,
+  7 Pygments 2.21.0, 2 async, 1 Python skip, 1 empty resolves. No emulation bugs found, so no re-run.
+- Splits re-frozen (no experiment had used the old ones): holdout 26, shadow 13, dev 15 (canaries in dev), 2:1:1 of
+  the 52 non-canary valid tasks; mostly rich (38/54). Too small for small effects: converted tasks needed.
 - User confirmed: the 0.03 probe (57672077) used the 31B; rules 2.6 (read by the user) allow open-source models
   for distillation.

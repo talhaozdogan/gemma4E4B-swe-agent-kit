@@ -1,1 +1,0 @@
-# none pending: calibration v2 (2026-10-27) confirmed 31 of 34; the 3 failures moved to invalid.txt

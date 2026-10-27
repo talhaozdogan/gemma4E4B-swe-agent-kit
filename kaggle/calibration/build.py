@@ -1,14 +1,17 @@
-"""Build the gold/empty calibration notebook (CPU). Embeds tools/calibrate.py verbatim.
+"""Build the gold/empty calibration notebook (CPU, internet on). Embeds tools/calibrate.py and
+tools/scorer_env.py verbatim.
 
-v2 (Oct 27): internet on, only to pip-install TEST_DEPS (--no-deps, pinned). v1 showed 34 fastapi tasks failing
-gold only on these test-only modules, which neither the Kaggle image nor the competition wheels provide.
-Every eval notebook must install the same TEST_DEPS so its environment matches the calibration."""
+Sandboxes are scorer-like (tools/scorer_env.py): a Python 3.13 base with the Dockerfile's packages, per-task
+venvs set up through swegemma's own Docker path with the competition wheels. Internet is needed once to
+build the base (uv, Python 3.13, the Dockerfile's pip line, EXTRA_WHEELS). History: v1 Kaggle image as is,
+v2 + test modules, v3 per-task overlays (removed; see docs/decisions.md), v4 scorer_env."""
 import json
 from pathlib import Path
 
 HERE = Path(__file__).parent
-TEST_DEPS = ["inline-snapshot==0.36.1", "dirty-equals==0.11", "executing==2.3.0"]
-CALIBRATE = (HERE.parent.parent / "tools" / "calibrate.py").read_text()
+ROOT = HERE.parent.parent
+CALIBRATE = (ROOT / "tools" / "calibrate.py").read_text()
+SCORER_ENV = (ROOT / "tools" / "scorer_env.py").read_text()
 
 install = r'''import glob, os, shutil, subprocess, sys, importlib
 from pathlib import Path
@@ -28,17 +31,18 @@ subprocess.run([sys.executable, '-m', 'pip', 'install', '-q', '--no-deps', '--fo
 importlib.invalidate_caches()
 DATA = Path(sorted(glob.glob('/kaggle/input/**/gemma-4-developer-agent/tasks.jsonl', recursive=True))[0]).parent
 print('data:', DATA, 'cpus:', os.cpu_count())
-# Subprocess sandbox venvs inherit host site-packages; add the build backends the scorer image pre-installs
-# (docker/Dockerfile.sandbox) from the competition wheels so `pip install -e /workspace` can build.
-backends = [str(w) for w in (DATA / 'wheels').glob('*.whl')
-            if w.name.split('-')[0].lower() in {'hatchling', 'pdm_backend', 'poetry_core', 'flit_core', 'editables', 'wheel'}]
-subprocess.run([sys.executable, '-m', 'pip', 'install', '-q', '--no-deps', *backends], check=False)
-# Test-only modules the fastapi test suite imports (see build.py docstring).
-subprocess.run([sys.executable, '-m', 'pip', 'install', '-q', '--no-deps', *TEST_DEPS], check=True)
 Path('/kaggle/working/pip-freeze.txt').write_text(subprocess.run([sys.executable, '-m', 'pip', 'freeze'], capture_output=True, text=True).stdout)
 print('python', sys.version.split()[0])'''
 
-write_tool = "Path('/kaggle/working/calibrate.py').write_text(" + repr(CALIBRATE) + ")\nprint('calibrate.py written')"
+write_tool = "\n".join([
+    "Path('/kaggle/working/calibrate.py').write_text(" + repr(CALIBRATE) + ")",
+    "Path('/kaggle/working/scorer_env.py').write_text(" + repr(SCORER_ENV) + ")",
+    "sys.path.insert(0, '/kaggle/working')",
+    "import scorer_env",
+    "import time; t0 = time.time(); scorer_env.build_base(DATA)",
+    "print(f'scorer base ready in {time.time() - t0:.0f} s:', scorer_env.run_env())",
+    "print(open(scorer_env.BASE / 'pip-freeze.txt').read())",
+])
 
 run = r'''import time
 OUT = Path('/kaggle/working/cal')
@@ -80,7 +84,7 @@ for r in rows:
     if not r['valid']: print('INVALID', r['instance_id'], r['gold_resolved'], r['empty_resolved'], r['gold_error'][:100])'''
 
 cells = ["# Gold / empty calibration (official Evaluator, Phase 2 unchanged)\nSee `tools/calibrate.py` in the repo.",
-         f"TEST_DEPS = {TEST_DEPS!r}\n" + install, write_tool, run, summarize]
+         install, write_tool, run, summarize]
 nb = {"nbformat": 4, "nbformat_minor": 5,
       "metadata": {"kernelspec": {"name": "python3", "display_name": "Python 3", "language": "python"},
                    "language_info": {"name": "python"}},

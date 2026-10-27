@@ -1,0 +1,14 @@
+# frozen from eval/calibration/kaggle-v4/cal (seed 2026-10-27); see eval/README.md
+fastapi_14258
+fastapi_15280
+requests_6644
+rich_3006
+rich_3052
+rich_3067
+rich_3278
+rich_3454
+rich_3468
+rich_3676
+rich_3882
+rich_3905
+rich_3942

@@ -1,0 +1,136 @@
+[{"stream_name":"stderr","time":9.303113407,"data":"/usr/local/lib/python3.12/dist-packages/nbformat/__init__.py:96: MissingIDFieldWarning: Cell is missing an id field, this will become a hard error in future nbformat versions. You may want to use `normalize()` on your notebooks before validations (available since nbformat 5.1.4). Previous versions of nbformat are fixing this issue transparently, and will stop doing so in the future.\n"}
+,{"stream_name":"stderr","time":9.303208694,"data":"  validate(nb)\n"}
+,{"stream_name":"stderr","time":10.672669294,"data":"0.00s - Debugger warning: It seems that frozen modules are being used, which may\n"}
+,{"stream_name":"stderr","time":10.672740602,"data":"0.00s - make the debugger miss breakpoints. Please pass -Xfrozen_modules=off\n"}
+,{"stream_name":"stderr","time":10.672750669,"data":"0.00s - to python to disable frozen modules.\n"}
+,{"stream_name":"stderr","time":10.67275608,"data":"0.00s - Note: Debugging will proceed. Set PYDEVD_DISABLE_FILE_VALIDATION=1 to disable this validation.\n"}
+,{"stream_name":"stderr","time":11.596325727,"data":"0.00s - Debugger warning: It seems that frozen modules are being used, which may\n"}
+,{"stream_name":"stderr","time":11.596367307,"data":"0.00s - make the debugger miss breakpoints. Please pass -Xfrozen_modules=off\n"}
+,{"stream_name":"stderr","time":11.596375234,"data":"0.00s - to python to disable frozen modules.\n"}
+,{"stream_name":"stderr","time":11.596383875,"data":"0.00s - Note: Debugging will proceed. Set PYDEVD_DISABLE_FILE_VALIDATION=1 to disable this validation.\n"}
+,{"stream_name":"stdout","time":13.853968784,"data":"Installing 41 wheels from /kaggle/input/datasets/metric/gemma-4-developer-agent-wheelhouse\n"}
+,{"stream_name":"stdout","time":112.358770741,"data":"data: /kaggle/input/competitions/gemma-4-developer-agent cpus: 4\n"}
+,{"stream_name":"stdout","time":118.102891642,"data":"python 3.12.13\n"}
+,{"stream_name":"stdout","time":133.899757221,"data":"scorer base ready in 16 s: {'wheelhouse': {'swegemma': '0.2.11', 'adk-submission': '0.2.13', 'adk-eval-core': '0.1.0', 'google-adk': '1.36.1'}, 'host_python': '3.12.13', 'sandbox_python': '3.13.13', 'scorer_env_sha': '75ffc8dd8c2a1e71ad65e4f17ab7fc5041165b1e', 'extra_wheels': ['h11==0.16.0', 'typing-inspection==0.4.4', 'annotated-doc==0.0.5', 'blinker==1.9.0', 'greenlet==3.5.6'], 'canaries': ['httpx_3672', 'rich_3061']}\n"}
+,{"stream_name":"stdout","time":133.89984491,"data":"annotated-doc==0.0.5\n"}
+,{"stream_name":"stdout","time":133.89985254,"data":"editables==0.6\n"}
+,{"stream_name":"stdout","time":133.899857883,"data":"flit_core==4.1.0\n"}
+,{"stream_name":"stdout","time":133.899863001,"data":"hatchling==1.32.4\n"}
+,{"stream_name":"stdout","time":133.899867987,"data":"iniconfig==2.3.1\n"}
+,{"stream_name":"stdout","time":133.899877769,"data":"markdown-it-py==4.2.0\n"}
+,{"stream_name":"stdout","time":133.899881617,"data":"mdurl==0.1.2\n"}
+,{"stream_name":"stdout","time":133.899885083,"data":"packaging==26.3\n"}
+,{"stream_name":"stdout","time":133.899888445,"data":"pathspec==1.1.1\n"}
+,{"stream_name":"stdout","time":133.8998919,"data":"pdm-backend==2.5.0\n"}
+,{"stream_name":"stdout","time":133.8998952,"data":"pluggy==1.7.0\n"}
+,{"stream_name":"stdout","time":133.89989846,"data":"poetry-core==2.5.0\n"}
+,{"stream_name":"stdout","time":133.899901908,"data":"Pygments==2.21.0\n"}
+,{"stream_name":"stdout","time":133.899905303,"data":"pytest==9.1.1\n"}
+,{"stream_name":"stdout","time":133.899908546,"data":"pytest-timeout==2.1.0\n"}
+,{"stream_name":"stdout","time":133.899911912,"data":"rich==15.0.0\n"}
+,{"stream_name":"stdout","time":133.899915158,"data":"setuptools==84.2.1\n"}
+,{"stream_name":"stdout","time":133.89991842,"data":"shellingham==1.5.4\n"}
+,{"stream_name":"stdout","time":133.899941783,"data":"tomlkit==0.15.2\n"}
+,{"stream_name":"stdout","time":133.899944877,"data":"trove-classifiers==2026.9.21.13\n"}
+,{"stream_name":"stdout","time":133.899947651,"data":"typer==0.27.3\n"}
+,{"stream_name":"stdout","time":133.89995042,"data":"wheel==0.48.0\n"}
+,{"stream_name":"stdout","time":133.899953018,"data":"\n"}
+,{"stream_name":"stdout","time":433.944431984,"data":"5 min {'gold': 24, 'empty': 23}\n"}
+,{"stream_name":"stdout","time":733.939997163,"data":"10 min {'gold': 56, 'empty': 47}\n"}
+,{"stream_name":"stdout","time":1033.957580712,"data":"15 min {'gold': 87, 'empty': 87}\n"}
+,{"stream_name":"stdout","time":1334.006085211,"data":"20 min {'gold': 126, 'empty': 110}\n"}
+,{"stream_name":"stdout","time":1634.004924755,"data":"25 min {'gold': 129, 'empty': 129}\n"}
+,{"stream_name":"stdout","time":1634.007750173,"data":"{'gold': 0, 'empty': 0}\n"}
+,{"stream_name":"stdout","time":1634.007795499,"data":"gold canaries ok: ['httpx_3672', 'rich_3061']\n"}
+,{"stream_name":"stdout","time":1634.007802918,"data":"gold: 55/129 resolved -\u003e /kaggle/working/cal/gold\n"}
+,{"stream_name":"stdout","time":1634.007809271,"data":"\n"}
+,{"stream_name":"stdout","time":1634.00781466,"data":"empty canaries ok: ['httpx_3672', 'rich_3061']\n"}
+,{"stream_name":"stdout","time":1634.007820023,"data":"empty: 1/129 resolved -\u003e /kaggle/working/cal/empty\n"}
+,{"stream_name":"stdout","time":1634.007826112,"data":"\n"}
+,{"stream_name":"stdout","time":1634.102147116,"data":"valid 54 / 129\n"}
+,{"stream_name":"stdout","time":1634.102194936,"data":"gold resolved 55 | empty resolved 1\n"}
+,{"stream_name":"stdout","time":1634.102202136,"data":"valid by repo Counter({'Textualize/rich': 39, 'fastapi/fastapi': 9, 'psf/requests': 5, 'encode/httpx': 1}) of Counter({'fastapi/fastapi': 67, 'Textualize/rich': 48, 'psf/requests': 13, 'encode/httpx': 1})\n"}
+,{"stream_name":"stdout","time":1634.102209002,"data":"INVALID fastapi_15030 False False \n"}
+,{"stream_name":"stdout","time":1634.102214171,"data":"INVALID fastapi_14962 False False \n"}
+,{"stream_name":"stdout","time":1634.102219312,"data":"INVALID fastapi_14964 False False \n"}
+,{"stream_name":"stdout","time":1634.102224793,"data":"INVALID fastapi_15023 False False \n"}
+,{"stream_name":"stdout","time":1634.102230031,"data":"INVALID fastapi_14978 False False \n"}
+,{"stream_name":"stdout","time":1634.102235256,"data":"INVALID requests_7505 False False \n"}
+,{"stream_name":"stdout","time":1634.10223981,"data":"INVALID requests_7502 False False \n"}
+,{"stream_name":"stdout","time":1634.102245109,"data":"INVALID requests_7433 False False \n"}
+,{"stream_name":"stdout","time":1634.102249938,"data":"INVALID requests_7328 False False \n"}
+,{"stream_name":"stdout","time":1634.102254809,"data":"INVALID rich_4070 False False \n"}
+,{"stream_name":"stdout","time":1634.102259806,"data":"INVALID rich_4079 False False \n"}
+,{"stream_name":"stdout","time":1634.10226447,"data":"INVALID fastapi_14873 True True \n"}
+,{"stream_name":"stdout","time":1634.102269852,"data":"INVALID fastapi_13920 False False \n"}
+,{"stream_name":"stdout","time":1634.102284904,"data":"INVALID fastapi_14794 False False \n"}
+,{"stream_name":"stdout","time":1634.102291415,"data":"INVALID fastapi_14786 False False \n"}
+,{"stream_name":"stdout","time":1634.102296577,"data":"INVALID fastapi_14492 False False \n"}
+,{"stream_name":"stdout","time":1634.102301443,"data":"INVALID fastapi_14479 False False \n"}
+,{"stream_name":"stdout","time":1634.102306345,"data":"INVALID fastapi_14463 False False \n"}
+,{"stream_name":"stdout","time":1634.102312203,"data":"INVALID fastapi_12942 False False \n"}
+,{"stream_name":"stdout","time":1634.102345739,"data":"INVALID fastapi_14099 False False \n"}
+,{"stream_name":"stdout","time":1634.102352199,"data":"INVALID fastapi_14609 False False \n"}
+,{"stream_name":"stdout","time":1634.102357332,"data":"INVALID fastapi_14349 False False \n"}
+,{"stream_name":"stdout","time":1634.102361474,"data":"INVALID fastapi_14512 False False \n"}
+,{"stream_name":"stdout","time":1634.102365656,"data":"INVALID fastapi_14487 False False \n"}
+,{"stream_name":"stdout","time":1634.102369974,"data":"INVALID fastapi_11355 False False \n"}
+,{"stream_name":"stdout","time":1634.102374239,"data":"INVALID fastapi_14485 False False \n"}
+,{"stream_name":"stdout","time":1634.10237822,"data":"INVALID fastapi_14482 False False \n"}
+,{"stream_name":"stdout","time":1634.102382136,"data":"INVALID fastapi_14306 False False \n"}
+,{"stream_name":"stdout","time":1634.102385996,"data":"INVALID fastapi_14458 False False \n"}
+,{"stream_name":"stdout","time":1634.102389847,"data":"INVALID fastapi_14459 False False \n"}
+,{"stream_name":"stdout","time":1634.102393786,"data":"INVALID fastapi_14448 False False \n"}
+,{"stream_name":"stdout","time":1634.102398599,"data":"INVALID fastapi_14455 False False \n"}
+,{"stream_name":"stdout","time":1634.102402485,"data":"INVALID fastapi_9753 False False \n"}
+,{"stream_name":"stdout","time":1634.102406156,"data":"INVALID fastapi_14430 False False \n"}
+,{"stream_name":"stdout","time":1634.10241541,"data":"INVALID fastapi_5077 False False \n"}
+,{"stream_name":"stdout","time":1634.102418797,"data":"INVALID fastapi_9555 False False \n"}
+,{"stream_name":"stdout","time":1634.102421912,"data":"INVALID fastapi_14361 False False \n"}
+,{"stream_name":"stdout","time":1634.1024246,"data":"INVALID fastapi_13207 False False \n"}
+,{"stream_name":"stdout","time":1634.102427328,"data":"INVALID fastapi_14360 False False \n"}
+,{"stream_name":"stdout","time":1634.102430273,"data":"INVALID fastapi_14356 False False \n"}
+,{"stream_name":"stdout","time":1634.102432875,"data":"INVALID fastapi_5624 False False \n"}
+,{"stream_name":"stdout","time":1634.10243615,"data":"INVALID fastapi_14419 False False \n"}
+,{"stream_name":"stdout","time":1634.102438786,"data":"INVALID fastapi_14301 False False \n"}
+,{"stream_name":"stdout","time":1634.102441394,"data":"INVALID fastapi_14262 False False \n"}
+,{"stream_name":"stdout","time":1634.102444086,"data":"INVALID fastapi_14266 False False \n"}
+,{"stream_name":"stdout","time":1634.102446738,"data":"INVALID fastapi_14246 False False \n"}
+,{"stream_name":"stdout","time":1634.102449422,"data":"INVALID fastapi_14186 False False \n"}
+,{"stream_name":"stdout","time":1634.102452,"data":"INVALID fastapi_9425 False False \n"}
+,{"stream_name":"stdout","time":1634.102454638,"data":"INVALID fastapi_13713 False False \n"}
+,{"stream_name":"stdout","time":1634.102457293,"data":"INVALID fastapi_14077 False False \n"}
+,{"stream_name":"stdout","time":1634.102459919,"data":"INVALID fastapi_14791 False False \n"}
+,{"stream_name":"stdout","time":1634.102464978,"data":"INVALID fastapi_15785 False False \n"}
+,{"stream_name":"stdout","time":1634.102467737,"data":"INVALID fastapi_14371 False False \n"}
+,{"stream_name":"stdout","time":1634.102470349,"data":"INVALID fastapi_14605 False False \n"}
+,{"stream_name":"stdout","time":1634.102472955,"data":"INVALID fastapi_15763 False False \n"}
+,{"stream_name":"stdout","time":1634.10247557,"data":"INVALID fastapi_14583 False False \n"}
+,{"stream_name":"stdout","time":1634.102478186,"data":"INVALID fastapi_15745 False False \n"}
+,{"stream_name":"stdout","time":1634.102480776,"data":"INVALID fastapi_14297 False False \n"}
+,{"stream_name":"stdout","time":1634.102488352,"data":"INVALID fastapi_14303 False False \n"}
+,{"stream_name":"stdout","time":1634.102491095,"data":"INVALID fastapi_13537 False False \n"}
+,{"stream_name":"stdout","time":1634.102493833,"data":"INVALID fastapi_14953 False False \n"}
+,{"stream_name":"stdout","time":1634.102496455,"data":"INVALID fastapi_13786 False False \n"}
+,{"stream_name":"stdout","time":1634.102500248,"data":"INVALID fastapi_14616 False False \n"}
+,{"stream_name":"stdout","time":1634.102502842,"data":"INVALID fastapi_11194 False False \n"}
+,{"stream_name":"stdout","time":1634.102505529,"data":"INVALID requests_6757 False False \n"}
+,{"stream_name":"stdout","time":1634.102508127,"data":"INVALID requests_6629 False False \n"}
+,{"stream_name":"stdout","time":1634.102510726,"data":"INVALID requests_6589 False False \n"}
+,{"stream_name":"stdout","time":1634.102513398,"data":"INVALID requests_6592 False False \n"}
+,{"stream_name":"stdout","time":1634.10251604,"data":"INVALID rich_3486 False False Required test node did not pass: test_traceback_finely_grained_missing\n"}
+,{"stream_name":"stdout","time":1634.102518948,"data":"INVALID rich_3782 False False \n"}
+,{"stream_name":"stdout","time":1634.10252154,"data":"INVALID rich_3296 False False \n"}
+,{"stream_name":"stdout","time":1634.102524128,"data":"INVALID rich_3472 False False \n"}
+,{"stream_name":"stdout","time":1634.102526767,"data":"INVALID rich_3469 False False \n"}
+,{"stream_name":"stdout","time":1634.10252934,"data":"INVALID rich_3130 False False \n"}
+,{"stream_name":"stdout","time":1634.10253198,"data":"INVALID rich_3064 False False \n"}
+,{"stream_name":"stderr","time":1639.652698588,"data":"/usr/local/lib/python3.12/dist-packages/mistune.py:435: SyntaxWarning: invalid escape sequence '\\|'\n"}
+,{"stream_name":"stderr","time":1639.652772843,"data":"  cells[i][c] = re.sub('\\\\\\\\\\|', '|', cell)\n"}
+,{"stream_name":"stderr","time":1640.318681007,"data":"/usr/local/lib/python3.12/dist-packages/nbconvert/filters/filter_links.py:36: SyntaxWarning: invalid escape sequence '\\_'\n"}
+,{"stream_name":"stderr","time":1640.318746802,"data":"  text = re.sub(r'_', '\\_', text) # Escape underscores in display text\n"}
+,{"stream_name":"stderr","time":1643.286330804,"data":"[NbConvertApp] Converting notebook __notebook__.ipynb to notebook\n"}
+,{"stream_name":"stderr","time":1643.739053965,"data":"[NbConvertApp] Writing 32616 bytes to __notebook__.ipynb\n"}
+,{"stream_name":"stderr","time":1647.785704188,"data":"[NbConvertApp] Converting notebook __notebook__.ipynb to html\n"}
+,{"stream_name":"stderr","time":1649.652581542,"data":"[NbConvertApp] Writing 343599 bytes to __results__.html\n"}
+]

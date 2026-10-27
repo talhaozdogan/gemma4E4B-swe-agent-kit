@@ -1,0 +1,63 @@
+STDOUT:
+
+==================================== ERRORS ====================================
+_ ERROR collecting tests/test_tutorial/test_server_sent_events/test_tutorial001.py _
+ImportError while importing test module '/tmp/swegemma_sandbox_aa8c131f-6e4_mm95bgrw/workspace/tests/test_tutorial/test_server_sent_events/test_tutorial001.py'.
+Hint: make sure your test modules/packages have valid Python names.
+Traceback:
+/root/.local/share/uv/python/cpython-3.13.13-linux-x86_64-gnu/lib/python3.13/importlib/__init__.py:88: in import_module
+    return _bootstrap._gcd_import(name[level:], package, level)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/test_tutorial/test_server_sent_events/test_tutorial001.py:5: in <module>
+    from inline_snapshot import snapshot
+E   ModuleNotFoundError: No module named 'inline_snapshot'
+_ ERROR collecting tests/test_tutorial/test_server_sent_events/test_tutorial002.py _
+ImportError while importing test module '/tmp/swegemma_sandbox_aa8c131f-6e4_mm95bgrw/workspace/tests/test_tutorial/test_server_sent_events/test_tutorial002.py'.
+Hint: make sure your test modules/packages have valid Python names.
+Traceback:
+/root/.local/share/uv/python/cpython-3.13.13-linux-x86_64-gnu/lib/python3.13/importlib/__init__.py:88: in import_module
+    return _bootstrap._gcd_import(name[level:], package, level)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/test_tutorial/test_server_sent_events/test_tutorial002.py:5: in <module>
+    from inline_snapshot import snapshot
+E   ModuleNotFoundError: No module named 'inline_snapshot'
+_ ERROR collecting tests/test_tutorial/test_server_sent_events/test_tutorial003.py _
+ImportError while importing test module '/tmp/swegemma_sandbox_aa8c131f-6e4_mm95bgrw/workspace/tests/test_tutorial/test_server_sent_events/test_tutorial003.py'.
+Hint: make sure your test modules/packages have valid Python names.
+Traceback:
+/root/.local/share/uv/python/cpython-3.13.13-linux-x86_64-gnu/lib/python3.13/importlib/__init__.py:88: in import_module
+    return _bootstrap._gcd_import(name[level:], package, level)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/test_tutorial/test_server_sent_events/test_tutorial003.py:5: in <module>
+    from inline_snapshot import snapshot
+E   ModuleNotFoundError: No module named 'inline_snapshot'
+_ ERROR collecting tests/test_tutorial/test_server_sent_events/test_tutorial004.py _
+ImportError while importing test module '/tmp/swegemma_sandbox_aa8c131f-6e4_mm95bgrw/workspace/tests/test_tutorial/test_server_sent_events/test_tutorial004.py'.
+Hint: make sure your test modules/packages have valid Python names.
+Traceback:
+/root/.local/share/uv/python/cpython-3.13.13-linux-x86_64-gnu/lib/python3.13/importlib/__init__.py:88: in import_module
+    return _bootstrap._gcd_import(name[level:], package, level)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/test_tutorial/test_server_sent_events/test_tutorial004.py:5: in <module>
+    from inline_snapshot import snapshot
+E   ModuleNotFoundError: No module named 'inline_snapshot'
+_ ERROR collecting tests/test_tutorial/test_server_sent_events/test_tutorial005.py _
+ImportError while importing test module '/tmp/swegemma_sandbox_aa8c131f-6e4_mm95bgrw/workspace/tests/test_tutorial/test_server_sent_events/test_tutorial005.py'.
+Hint: make sure your test modules/packages have valid Python names.
+Traceback:
+/root/.local/share/uv/python/cpython-3.13.13-linux-x86_64-gnu/lib/python3.13/importlib/__init__.py:88: in import_module
+    return _bootstrap._gcd_import(name[level:], package, level)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/test_tutorial/test_server_sent_events/test_tutorial005.py:5: in <module>
+    from inline_snapshot import snapshot
+E   ModuleNotFoundError: No module named 'inline_snapshot'
+=========================== short test summary info ============================
+ERROR tests/test_tutorial/test_server_sent_events/test_tutorial001.py
+ERROR tests/test_tutorial/test_server_sent_events/test_tutorial002.py
+ERROR tests/test_tutorial/test_server_sent_events/test_tutorial003.py
+ERROR tests/test_tutorial/test_server_sent_events/test_tutorial004.py
+ERROR tests/test_tutorial/test_server_sent_events/test_tutorial005.py
+!!!!!!!!!!!!!!!!!!! Interrupted: 5 errors during collection !!!!!!!!!!!!!!!!!!!!
+5 errors in 2.84s
+
+STDERR:

@@ -1,0 +1,32 @@
+STDOUT:
+
+==================================== ERRORS ====================================
+________________ ERROR collecting tests/test_no_schema_split.py ________________
+ImportError while importing test module '/tmp/swegemma_sandbox_a58e2aca-ac4_e0u6tuur/workspace/tests/test_no_schema_split.py'.
+Hint: make sure your test modules/packages have valid Python names.
+Traceback:
+/root/.local/share/uv/python/cpython-3.13.13-linux-x86_64-gnu/lib/python3.13/importlib/__init__.py:88: in import_module
+    return _bootstrap._gcd_import(name[level:], package, level)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/test_no_schema_split.py:10: in <module>
+    from inline_snapshot import snapshot
+E   ModuleNotFoundError: No module named 'inline_snapshot'
+____ ERROR collecting tests/test_pydantic_v1_v2_multifile/test_multifile.py ____
+ImportError while importing test module '/tmp/swegemma_sandbox_a58e2aca-ac4_e0u6tuur/workspace/tests/test_pydantic_v1_v2_multifile/test_multifile.py'.
+Hint: make sure your test modules/packages have valid Python names.
+Traceback:
+/root/.local/share/uv/python/cpython-3.13.13-linux-x86_64-gnu/lib/python3.13/importlib/__init__.py:88: in import_module
+    return _bootstrap._gcd_import(name[level:], package, level)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/test_pydantic_v1_v2_multifile/test_multifile.py:3: in <module>
+    from tests.utils import pydantic_snapshot, skip_module_if_py_gte_314
+tests/utils.py:5: in <module>
+    from inline_snapshot import Snapshot
+E   ModuleNotFoundError: No module named 'inline_snapshot'
+=========================== short test summary info ============================
+ERROR tests/test_no_schema_split.py
+ERROR tests/test_pydantic_v1_v2_multifile/test_multifile.py
+!!!!!!!!!!!!!!!!!!! Interrupted: 2 errors during collection !!!!!!!!!!!!!!!!!!!!
+2 errors in 2.59s
+
+STDERR:

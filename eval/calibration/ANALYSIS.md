@@ -50,15 +50,8 @@ The 24 gold failures left in v2, plus the 3 empty-resolves, fall into five class
 | pytest | 9.1.1 | 8.4.2 |
 | httpx | 0.28.1 | 0.28.1 |
 
-## Which invalid tasks can be recovered (checked on the Mac, 2026-10-27)
+## Superseded
 
-Fixes in `tools/sandbox_fixes.py` (`tools/calibrate.py --fixes`) change only the environment, never the judge.
-
-| Fix | Verified on | Expected to recover | Holdout-eligible |
-| --- | --- | --- | --- |
-| src-layout `.pth` (workspace `src/` first on sys.path; a bare path loses to the harness's `_host_env.pth`) | httpx_3672: gold 24 passed, empty 5 failed (valid) | requests_7205, 7309, 7315, 7427, httpx_3672; re-check requests_6644 (its empty pass may be the host copy) | yes |
-| pytest-httpbin + 2023-era Werkzeug 3.0.1 / Flask 3.0.0 for the httpbin test server (Werkzeug 3.1.9 crashes on the `localhost:-1` redirect) | requests_6592: gold 320 passed, empty 1 failed (valid); urllib3 pin made no difference | 8 class-D requests tasks | yes |
-| Pygments pinned to the task's era | rich_3064: passes on 2.15.1 | rich_3064, 3130, 3296, 3469 | yes |
-| No brotli/zstandard on the host (accept-encoding header) | not checked | fastapi_14356 | yes |
-| Enable the anyio plugin (judge change) | not checked | fastapi_15745, 15763, 15785 | train only |
-| none | | rich_3486 (Python < 3.11 only), fastapi_14186 (Pydantic v1 only), fastapi_14077, 14851 (empty passes) | no |
+This analysis describes the stock subprocess sandbox (runs v1, v2). From run v4 on, calibration uses
+scorer-like sandboxes (`tools/scorer_env.py`, see docs/decisions.md); tasks that fail there are excluded, not
+patched. See `kaggle-v4/` and the v4 section of docs/lab-notebook.md.

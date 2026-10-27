@@ -14,7 +14,10 @@ environment:                 # filled by experiment-runner
   model: gemma-4-e4b-it-qat-w4a16-ct
   model_revision: ""
   adapter_sha256: ""
-  wheelhouse_version: ""
+  wheelhouse_version: ""     # swegemma / adk-submission / adk-eval-core / google-adk versions (env.json)
+  sandbox_python: ""         # scorer_env base Python, e.g. 3.13.x (env.json)
+  scorer_env_sha: ""         # git blob sha of tools/scorer_env.py used for the run (env.json)
+  canaries_passed: false     # gold on scorer_env.CANARIES passed before the run
   vllm_version: ""
   eval_config: {}
   sampling: {}

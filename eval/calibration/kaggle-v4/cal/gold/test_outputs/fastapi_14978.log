@@ -1,0 +1,19 @@
+STDOUT:
+
+==================================== ERRORS ====================================
+______ ERROR collecting tests/test_tutorial/test_body/test_tutorial001.py ______
+ImportError while importing test module '/tmp/swegemma_sandbox_b8fa46d2-34b_adn2kufo/workspace/tests/test_tutorial/test_body/test_tutorial001.py'.
+Hint: make sure your test modules/packages have valid Python names.
+Traceback:
+/root/.local/share/uv/python/cpython-3.13.13-linux-x86_64-gnu/lib/python3.13/importlib/__init__.py:88: in import_module
+    return _bootstrap._gcd_import(name[level:], package, level)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/test_tutorial/test_body/test_tutorial001.py:6: in <module>
+    from inline_snapshot import snapshot
+E   ModuleNotFoundError: No module named 'inline_snapshot'
+=========================== short test summary info ============================
+ERROR tests/test_tutorial/test_body/test_tutorial001.py
+!!!!!!!!!!!!!!!!!!!! Interrupted: 1 error during collection !!!!!!!!!!!!!!!!!!!!
+1 error in 3.29s
+
+STDERR:

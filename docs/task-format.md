@@ -50,7 +50,7 @@ per `test_patch`; median problem statement 418 characters.
   (seen on the Mac smoke test, `eval/calibration/mac-smoke/gold4/test_outputs/requests_6592.log`). Calibration
   tells us how many dev tasks this hits.
 
-### Subprocess sandbox (Kaggle notebooks and the Mac) differs
+### Subprocess sandbox (Kaggle notebooks and the Mac) differs; use tools/scorer_env.py on Kaggle
 
 `--sandbox subprocess` skips `install_test_dependencies` entirely (`container_setup.py:529`). The per-task venv is
 created with `system_site_packages=True`, so tests see the **host** Python's packages, not `/wheels`. On the Mac,
@@ -85,7 +85,7 @@ python 3.13.
   missing test modules (v2 adds them). See docs/facts.md.
 - Answered: the hermetic `conftest.py` is only a header comment and `pytest_httpbin` is not installed, so
   network-fixture tests error on the scorer too.
-- The subprocess sandbox never installs `/workspace` (`install_editable_package` returns early for it), so
-  src-layout repos are tested against the host's copy. Fix before converting src-layout repos (e.g. a `.pth`
-  pointing at the workspace `src/` in the per-task venv).
+- The stock subprocess sandbox never installs `/workspace`; `tools/scorer_env.py` runs swegemma's Docker setup
+  path instead (editable install, wheel injection, setup.py's workspace_paths.pth), so src-layout repos work as on
+  the scorer. Converted tasks: one wheels dir per repo, and the repo's own package must not be in it.
 - A Docker-based run on a rented Linux VM would remove the host-package gap for the teacher run.

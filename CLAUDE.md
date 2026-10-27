@@ -47,6 +47,7 @@ Both final submissions should be E4B bundles unless the user decides otherwise.
 
 - Hidden set: ~120 Python issues from private repos, 50/50 public/private split; private decides prizes.
 - Dev set: 129 tasks from fastapi, rich, requests, httpx (22.4 GB with snapshots, code graphs, embeddings).
+  Only 54 are valid in the scorer-like environment (eval/invalid.txt); splits: holdout 26, shadow 13, dev 15.
 - Scorer: Kaggle 4×L4, vLLM TP 4, 32,768-token context shared by input and output.
 - Tools: run_command, read_file, edit_file, write_file, get_status, submit_patch, get_code_neighbors,
   search_similar_code, get_code_subgraph. The graph tools are weak (embedding hit@5 0.29 vs BM25 0.64).
@@ -83,6 +84,8 @@ Both final submissions should be E4B bundles unless the user decides otherwise.
 - Validate: `python tools/validate_bundle.py agent/`
 - Validate and zip: `python tools/validate_bundle.py agent/ --zip dist/<id>.zip`
 - 12-hour risk: `python tools/budget_model.py --durations <durations.csv> --cap <max_time_minutes>`
+- Gold/empty calibration (Kaggle, scorer-like sandboxes from `tools/scorer_env.py`, canaries checked first):
+  `python tools/calibrate.py --mode gold --data <competition data> --out <dir>`
 - Paired comparison: `python tools/paired_stats.py --a <A/results.jsonl> --b <B/results.jsonl>`
 - Teacher cost: `python tools/teacher_cost.py --attempts 10000 --price-in 0.14 --price-out 0.28`
 - Tokenizer check: `python tools/compare_tokenizers.py` (needs `transformers` and Gemma access on Hugging Face)

@@ -1,0 +1,76 @@
+# instance_id, class, reason. All classes: the scorer would fail too (no emulation bugs found in v4)
+fastapi_11194	S1	starlette 1.6.0 (wheels keep only the newest version) removed Router(on_startup=...)
+fastapi_11355	S2	test-only module not in wheels or image: inline_snapshot
+fastapi_12942	S2	test-only module not in wheels or image: dirty_equals
+fastapi_13207	S2	test-only module not in wheels or image: inline_snapshot
+fastapi_13537	S1	starlette 1.6.0 (wheels keep only the newest version) removed Router(on_startup=...)
+fastapi_13713	S2	test-only module not in wheels or image: dirty_equals
+fastapi_13786	S2	test-only module not in wheels or image: dirty_equals
+fastapi_13920	S1	starlette 1.6.0 (wheels keep only the newest version) removed Router(on_startup=...)
+fastapi_14077	S1	starlette 1.6.0 (wheels keep only the newest version) removed Router(on_startup=...)
+fastapi_14099	S2	test-only module not in wheels or image: inline_snapshot
+fastapi_14186	S2	test-only module not in wheels or image: inline_snapshot
+fastapi_14246	S2	test-only module not in wheels or image: inline_snapshot
+fastapi_14262	S2	test-only module not in wheels or image: inline_snapshot
+fastapi_14266	S2	test-only module not in wheels or image: inline_snapshot
+fastapi_14297	S2	test-only module not in wheels or image: inline_snapshot
+fastapi_14301	S1	starlette 1.6.0 (wheels keep only the newest version) removed Router(on_startup=...)
+fastapi_14303	S2	test-only module not in wheels or image: dirty_equals
+fastapi_14306	S1	starlette 1.6.0 (wheels keep only the newest version) removed Router(on_startup=...)
+fastapi_14349	S2	test-only module not in wheels or image: inline_snapshot
+fastapi_14356	S2	test-only module not in wheels or image: dirty_equals
+fastapi_14360	S2	test-only module not in wheels or image: dirty_equals
+fastapi_14361	S2	test-only module not in wheels or image: inline_snapshot
+fastapi_14371	S2	test-only module not in wheels or image: dirty_equals, inline_snapshot
+fastapi_14419	S1	starlette 1.6.0 (wheels keep only the newest version) removed Router(on_startup=...)
+fastapi_14430	S2	test-only module not in wheels or image: inline_snapshot
+fastapi_14448	S1	starlette 1.6.0 (wheels keep only the newest version) removed Router(on_startup=...)
+fastapi_14455	S2	test-only module not in wheels or image: inline_snapshot
+fastapi_14458	S1	starlette 1.6.0 (wheels keep only the newest version) removed Router(on_startup=...)
+fastapi_14459	S2	test-only module not in wheels or image: inline_snapshot
+fastapi_14463	S1	starlette 1.6.0 (wheels keep only the newest version) removed Router(on_startup=...)
+fastapi_14479	S1	starlette 1.6.0 (wheels keep only the newest version) removed Router(on_startup=...)
+fastapi_14482	S2	test-only module not in wheels or image: inline_snapshot
+fastapi_14485	S2	test-only module not in wheels or image: inline_snapshot
+fastapi_14487	S1	starlette 1.6.0 (wheels keep only the newest version) removed Router(on_startup=...)
+fastapi_14492	S1	starlette 1.6.0 (wheels keep only the newest version) removed Router(on_startup=...)
+fastapi_14512	S2	test-only module not in wheels or image: inline_snapshot
+fastapi_14583	S2	test-only module not in wheels or image: inline_snapshot
+fastapi_14605	S2	test-only module not in wheels or image: dirty_equals, inline_snapshot
+fastapi_14609	S2	test-only module not in wheels or image: inline_snapshot
+fastapi_14616	S1	starlette 1.6.0 (wheels keep only the newest version) removed Router(on_startup=...)
+fastapi_14786	S1	starlette 1.6.0 (wheels keep only the newest version) removed Router(on_startup=...)
+fastapi_14791	S2	test-only module not in wheels or image: dirty_equals, inline_snapshot
+fastapi_14794	S1	starlette 1.6.0 (wheels keep only the newest version) removed Router(on_startup=...)
+fastapi_14873	S7	empty patch resolves (test passes without the fix)
+fastapi_14953	S2	test-only module not in wheels or image: inline_snapshot
+fastapi_14962	S2	test-only module not in wheels or image: inline_snapshot
+fastapi_14964	S2	test-only module not in wheels or image: inline_snapshot
+fastapi_14978	S2	test-only module not in wheels or image: inline_snapshot
+fastapi_15023	S2	test-only module not in wheels or image: inline_snapshot
+fastapi_15030	S2	test-only module not in wheels or image: inline_snapshot
+fastapi_15745	S2	test-only module not in wheels or image: inline_snapshot
+fastapi_15763	S6	async tests; official pytest command disables anyio (-p no:anyio)
+fastapi_15785	S6	async tests; official pytest command disables anyio (-p no:anyio)
+fastapi_5077	S1	starlette 1.6.0 (wheels keep only the newest version) removed Router(on_startup=...)
+fastapi_5624	S1	starlette 1.6.0 (wheels keep only the newest version) removed Router(on_startup=...)
+fastapi_9425	S1	starlette 1.6.0 (wheels keep only the newest version) removed Router(on_startup=...)
+fastapi_9555	S1	starlette 1.6.0 (wheels keep only the newest version) removed Router(on_startup=...)
+fastapi_9753	S1	starlette 1.6.0 (wheels keep only the newest version) removed Router(on_startup=...)
+requests_6589	S3	pytest-httpbin not in wheels or image (httpbin fixture)
+requests_6592	S3	pytest-httpbin not in wheels or image (httpbin fixture)
+requests_6629	S3	pytest-httpbin not in wheels or image (httpbin fixture)
+requests_6757	S3	pytest-httpbin not in wheels or image (httpbin fixture)
+requests_7328	S3	pytest-httpbin not in wheels or image (httpbin fixture)
+requests_7433	S3	pytest-httpbin not in wheels or image (httpbin fixture)
+requests_7502	S3	pytest-httpbin not in wheels or image (httpbin fixture)
+requests_7505	S3	pytest-httpbin not in wheels or image (httpbin fixture)
+rich_3064	S4	exact terminal output differs under Pygments 2.21.0 (newest in wheels)
+rich_3130	S4	exact terminal output differs under Pygments 2.21.0 (newest in wheels)
+rich_3296	S4	exact terminal output differs under Pygments 2.21.0 (newest in wheels)
+rich_3469	S4	exact terminal output differs under Pygments 2.21.0 (newest in wheels)
+rich_3472	S2	test-only module not in wheels or image: attr
+rich_3486	S5	required test is skipif Python >= 3.11 (scorer 3.13)
+rich_3782	S4	exact terminal output differs under Pygments 2.21.0 (newest in wheels)
+rich_4070	S4	exact terminal output differs under Pygments 2.21.0 (newest in wheels)
+rich_4079	S4	exact terminal output differs under Pygments 2.21.0 (newest in wheels)
