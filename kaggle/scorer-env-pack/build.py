@@ -29,7 +29,10 @@ print('packing', paths, 'base python ->', (scorer_env.BASE / 'bin' / 'python3').
 with tarfile.open(W / 'scorer-env.tar.gz', 'w:gz', compresslevel=3) as tf:
     for p in paths:
         tf.add(str(p), arcname=str(p).lstrip('/'))
-env = scorer_env.run_env()
+import hashlib
+src = (W / 'scorer_env.py').read_bytes()  # run_env() would also want the harness wheels, not installed here
+env = {'scorer_env_sha': hashlib.sha1(b'blob %d\0' % len(src) + src).hexdigest(),
+       'sandbox_python': (scorer_env.BASE / '.ready').read_text().strip(), 'deps_envs': sorted(status)}
 (W / 'pack.json').write_text(json.dumps({**env, 'paths': [str(p) for p in paths], 'built': time.strftime('%Y-%m-%d %H:%M UTC', time.gmtime()),
                                          'bytes': (W / 'scorer-env.tar.gz').stat().st_size}, indent=1))
 print((W / 'pack.json').read_text())''',
