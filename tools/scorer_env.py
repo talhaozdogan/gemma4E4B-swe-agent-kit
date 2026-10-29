@@ -182,8 +182,11 @@ def _make_sandbox_class():
             with self._lock:
                 ws = self._sandboxes[sandbox_id]["workspace"]
             target = Path(str(dest).replace("/workspace", str(ws), 1))
-            with tarfile.open(tar_path, "r:*") as tf:
-                tf.extractall(target, filter="fully_trusted")
+            target.mkdir(parents=True, exist_ok=True)
+            # Same flags as sandbox/docker.py: the snapshots are owned by uid 786478, and keeping that owner (tarfile
+            # as root) makes git refuse the repo as dubious ownership, so every submit_patch failed (E001 run 1).
+            subprocess.run(["tar", "--no-same-owner", "--unlink-first", "-xzf", str(tar_path), "-C", str(target)],
+                           check=True, capture_output=True)
             return True
 
 

@@ -19,4 +19,20 @@ sandboxes, canaries before each split). No hypothesis: this is the parent every 
 
 ## Results
 
-(pending)
+### Run 1 (kernel ozdogant/e001-stock-e4b-baseline v1, 2026-10-29 10:30–16:30 UTC): steps 2–3 INVALID
+
+- Step 1 PASS (eval/results/E001-stock-e4b-run1-invalid/serving/serving_check.json): rank-16 probe on 258
+  text-model modules (regex target; 148 ClippableLinear tower modules excluded) loads; 5/5 greedy outputs differ;
+  24,165-token prompt completes in 5.7 s; decode 116 tok/s base, 90 tok/s with the adapter; KV cache 262,912
+  tokens with the adapter (298,464 without).
+- Steps 2–3: dev 0/31, eval 0/87, not a measurement. Every submit_patch failed with GitDiffError ("Not a git
+  repository", exit 129; 84/84 calls on dev). Cause: our scorer_env sandbox extracted snapshots with Python
+  tarfile as root, keeping the archive owner (uid 786478), so git refused the workspace (dubious ownership).
+  The scorer uses `tar --no-same-owner`. The model then announced "submitted" and ended: no_submit 19/31 dev.
+- Valid from run 1: no dropped tool calls on dev (0 thoughts with call markup across 667 thoughts, 554 parsed
+  calls; one text match is quoted file content). 5/31 dev and 9/87 eval ended in ContextWindowExceededError:
+  sampling.yaml max_output_tokens 16384 leaves 16,384 input tokens, below the 32k the context suggests.
+- Durations are not usable for /budget-check (no verification ran, agents stopped early): 4.9 h projected, SAFE,
+  but understated.
+- Fix: tools/scorer_env.py extracts with `tar --no-same-owner --unlink-first`; tools/agent_eval.py aborts when
+  each of the first 3 tasks has a failed submit_patch.

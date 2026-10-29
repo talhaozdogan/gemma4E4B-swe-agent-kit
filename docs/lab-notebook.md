@@ -11,6 +11,16 @@ One dated entry per experiment or decision, newest first. Numbers always carry t
 - Decision: keep as parent for E002
 -->
 
+## 2026-10-29 — E001-stock-e4b baseline run 1: serving PASS, dev/eval invalid (sandbox git bug)
+
+- Serving check PASS: rank-16 LoRA on text-model attention + MLP (regex targets) loads in vLLM 0.19.1 with the
+  scorer's flags; 5/5 greedy diffs; 24k-token prompt OK; 90 vs 116 tok/s decode (adapter vs base).
+- Dev 0/31, eval 0/87 are void: submit_patch failed in every task because our sandbox kept the snapshot's file
+  owner and git refused the repo. Fixed in tools/scorer_env.py; fail-fast guard in tools/agent_eval.py.
+- Kept findings: no dropped tool calls on dev; max_output_tokens 16384 caps input at 16k (14/118 tasks hit it).
+- Decision: rerun steps 2–3 after the fix (needs a scorer-env pack rebuild for the sha check).
+  Results: eval/results/E001-stock-e4b-run1-invalid/.
+
 ## 2026-10-27 — setup, E001-stock-e4b, calibration plumbing
 
 - E001-stock-e4b (probe, not an experiment with a parent): official sample_submission, model -> E4B (root and
