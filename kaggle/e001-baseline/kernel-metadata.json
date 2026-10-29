@@ -7,14 +7,16 @@
   "is_private": true,
   "enable_gpu": true,
   "enable_tpu": false,
-  "enable_internet": true,
+  "enable_internet": false,
   "dataset_sources": [
     "metric/gemma-4-developer-agent-wheelhouse"
   ],
   "competition_sources": [
     "gemma-4-developer-agent"
   ],
-  "kernel_sources": [],
+  "kernel_sources": [
+    "ozdogant/scorer-env-pack"
+  ],
   "model_sources": [
     "google/gemma-4/Other/gemma-4-e4b-it-qat-w4a16-ct/2"
   ],

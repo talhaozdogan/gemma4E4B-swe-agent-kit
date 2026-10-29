@@ -1,4 +1,5 @@
-"""Build the E001 baseline notebook (Kaggle 4xL4, internet on for scorer_env's PyPI deps). One session, in order,
+"""Build the E001 baseline notebook (Kaggle 4xL4, offline; scorer_env comes prebuilt from kaggle/scorer-env-pack,
+since this competition refuses internet on L4 sessions). One session, in order,
 stopping at the first failed step:
   1. Serving check: untrained rank-16 LoRA on the text model's attention + MLP, served by the competition vLLM with
      the scorer's LoRA flags (tools/serving_check.py).
@@ -75,11 +76,18 @@ assert sha == EXPECTED_SHA, f'bundle sha {sha} != submitted E001 {EXPECTED_SHA}'
 print('E001 bundle sha matches the submitted zip', sha[:12])
 sys.path.insert(0, str(W))
 ids = sorted({l.strip() for n in SPLITS for l in (W / n).read_text().splitlines() if l.strip() and not l.startswith('#')})
-# scorer_env base + per-repo-month deps (CPU, PyPI) in the background while step 1 uses the GPUs
-prep = subprocess.Popen([sys.executable, '-c', f'import sys; sys.path.insert(0, {str(W)!r}); import scorer_env; from pathlib import Path; '
-                         f'scorer_env.build_base(Path({str(DATA)!r})); print(scorer_env.prepare(Path({str(DATA)!r}), {ids!r}))'],
-                        stdout=open(W / 'scorer_env_prep.log', 'w'), stderr=subprocess.STDOUT)
-print('scorer_env prep started for', len(ids), 'tasks')''',
+# scorer_env base + deps envs come prebuilt from the scorer-env-pack kernel (GPU sessions have no internet here)
+import tarfile, scorer_env
+pack = Path(sorted(glob.glob('/kaggle/input/**/scorer-env.tar.gz', recursive=True))[0])
+pack_info = json.loads((pack.parent / 'pack.json').read_text())
+assert pack_info['scorer_env_sha'] == scorer_env.run_env()['scorer_env_sha'], 'pack built from a different scorer_env.py'
+t = time.time()
+with tarfile.open(pack) as tf:
+    tf.extractall('/', filter='fully_trusted')
+status = scorer_env.prepare(DATA, ids)  # offline: every repo-month env must already exist
+assert all(v == 'ok' for v in status.values()) and (scorer_env.BASE / '.ready').exists(), status
+print(f'scorer_env pack {pack_info["built"]} extracted in {time.time() - t:.0f} s:', len(status), 'deps envs ok,',
+      'sandbox python', pack_info['sandbox_python'])''',
 ])
 
 step1 = r'''# STEP 1: serving check
@@ -125,9 +133,6 @@ assert report['PASS'], 'STEP 1 FAILED (serving check); stopping before the basel
 print(f'STEP 1 PASSED at {(time.time() - T0) / 60:.0f} min')'''
 
 serve = r'''# Baseline server: the E001 bundle as the scorer would serve it (no adapters, so no LoRA flags)
-prep.wait()
-print(open(W / 'scorer_env_prep.log').read()[-3000:])
-assert prep.returncode == 0, 'scorer_env prep failed'
 server, startup_s, cmd = ae.serve(BUNDLE, MODEL_PATH)
 from importlib.metadata import version
 SERVER_INFO = W / 'server_info.json'
@@ -186,9 +191,9 @@ nb = {"nbformat": 4, "nbformat_minor": 5,
 (HERE / "kernel-metadata.json").write_text(json.dumps({
     "id": "ozdogant/e001-stock-e4b-baseline", "title": "E001 stock E4B baseline",
     "code_file": "e001-baseline.ipynb", "language": "python", "kernel_type": "notebook", "is_private": True,
-    "enable_gpu": True, "enable_tpu": False, "enable_internet": True,
+    "enable_gpu": True, "enable_tpu": False, "enable_internet": False,
     "dataset_sources": ["metric/gemma-4-developer-agent-wheelhouse"],
-    "competition_sources": ["gemma-4-developer-agent"], "kernel_sources": [],
+    "competition_sources": ["gemma-4-developer-agent"], "kernel_sources": ["ozdogant/scorer-env-pack"],
     "model_sources": ["google/gemma-4/Other/gemma-4-e4b-it-qat-w4a16-ct/2"],
     "docker_image": "gcr.io/kaggle-private-byod/python@sha256:37c64f7dd9c54116ecd1bcc88817c5469b88387388fade02bfa8bf3fc647d461",
     "machine_shape": "NvidiaL4",
