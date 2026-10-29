@@ -6,6 +6,10 @@ forum post: re-verify against the official pages or the wheelhouse source before
 ## Needs re-verification
 
 - L4x4 accelerator ID for `kaggle kernels push --accelerator` (`NvidiaL4X4` is not in one public list of IDs)
+- Small-model leaderboard (pinned notebook ryanholbrook/gemma-4-developer-agent-small-model-leaderboard, run 2026-10-28 23:57 UTC, data "Last Updated: 2026-10-27 23:59 UTC" per run log; checked 2026-10-29 08:55 UTC via kaggle kernels output): top 0.10 (3 teams: Amanie El-Hajj, Smart Manoj, Civitasmass), 25 teams at 0.08, 311 rows total. Our E001-stock-e4b (ref 57705122) scores 0.03; team name not confirmed in the list, so our rank is not identified (76 teams at 0.03). Note: the notebook's saved output still shows "Last Updated: 2026-10-20" and top 0.06; it is stale, not the latest run.
+- vLLM 0.19.1 tool-call drop (UNOFFICIAL, forum thread 753521, Smart Manoj, 2026-10-28; MRE notebook smartmanoj/gemma-4-toolcall-in-thought-mre): tool calls emitted before `<channel|>` are returned as reasoning, so they are dropped on the non-streaming path. Says the fix is in vLLM 0.24.0 (PR #45588). Asks Ryan Holbrook (host) whether the scorer picks up the fix. Needs host confirmation of scorer vLLM version and any patch. Checked 2026-10-29 08:57 UTC.
+- LoRA with scorer PEFT (UNOFFICIAL, forum thread 753388, Dhruv Pai Dukle, 2026-10-28): claims the scorer PEFT cannot handle Gemma4ClippableLinear. Conflicts with the rank-16 wheelhouse v28 serving note above (744331). Needs serving-gate verification. Checked 2026-10-29 08:57 UTC.
+- Bonus prize rules (HOST post 751104, Elan Markowitz, author_type HOST, 2026-10-20; checked 2026-10-29 08:57 UTC): E2B/E4B must be one of the two final submissions; LoRA allowed; scores on private set. No new host post since Oct 27 in the topics list.
 - (forum-watcher adds items here)
 
 ## Competition

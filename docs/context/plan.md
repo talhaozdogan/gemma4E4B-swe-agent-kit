@@ -14,7 +14,7 @@ Nov 28 – Dec 2 is validation and final selection only.
 - [ ] Teacher smoke: DeepSeek over API in the harness on 3 rich tasks (needs DEEPSEEK_API_KEY in .env)
 - [ ] Local E4B server on the Mac (Oct 28)
 - [ ] Prove skill scripts can read /workspace in the official sandbox
-- [x] Submit a stock E4B probe (E001-stock-e4b, ref 57705122, 2026-10-27 15:09 UTC; score pending)
+- [x] Submit a stock E4B probe (E001-stock-e4b, ref 57705122, 2026-10-27 15:09 UTC; public 0.03, same as the 31B probe)
 - [ ] Teacher pilot: 2–3 teachers × 30 training-pool tasks × 3 samples (include Gemma 4 31B)
 - [ ] Paper go/no-go on Nov 1
 
