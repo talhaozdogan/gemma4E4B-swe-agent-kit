@@ -140,6 +140,7 @@ def run_split(args) -> int:
     wheels = scorer_env.apply(args.data)
     scorer_env.prepare(args.data, sorted(set(ids) | set(scorer_env.CANARIES)))
     env = scorer_env.run_env()
+    scorer_env.check_git(args.data)
     scorer_env.check_canaries(args.data, wheels, out / "canaries", scorer_env.CANARIES)
 
     server, model, adapters = vllm_server(args.bundle, args.model_path)

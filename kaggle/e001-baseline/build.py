@@ -5,12 +5,15 @@ stopping at the first failed step:
      the scorer's LoRA flags (tools/serving_check.py).
   2. Stock E4B (E001 bundle) on dev (31), one task at a time, patches and traces kept (tools/agent_eval.py).
   3. The same on eval (87), scores only: no patches or traces leave the session.
+Run 2 (Oct 29) skips step 1, which passed in run 1 (eval/results/E001-stock-e4b-run1-invalid/serving); run 1's
+steps 2-3 were void (sandbox git bug). Set STEP1 = True to include it again.
 Embeds tools/scorer_env.py, tools/agent_eval.py, tools/serving_check.py, the E001 bundle (zip sha checked against
 the submitted one) and eval/dev.txt, eval/eval.txt verbatim."""
 import json
 from pathlib import Path
 
 HERE = Path(__file__).parent
+STEP1 = False
 ROOT = HERE.parent.parent
 BUNDLE = ROOT / "experiments" / "E001-stock-e4b" / "bundle"
 EXPECTED = "ea6450c6b2658fb70b32d3e977fdddf0cd90fdc2ea4237c81b419b2ccfc01d8e"
@@ -133,6 +136,7 @@ assert report['PASS'], 'STEP 1 FAILED (serving check); stopping before the basel
 print(f'STEP 1 PASSED at {(time.time() - T0) / 60:.0f} min')'''
 
 serve = r'''# Baseline server: the E001 bundle as the scorer would serve it (no adapters, so no LoRA flags)
+import agent_eval as ae
 server, startup_s, cmd = ae.serve(BUNDLE, MODEL_PATH)
 from importlib.metadata import version
 SERVER_INFO = W / 'server_info.json'
@@ -151,8 +155,17 @@ def run_split(split, ids_file, keep_text):
     t = time.time()
     while p.poll() is None:
         time.sleep(300)
-        n = sum(1 for _ in open(out / 'task_results.jsonl')) if (out / 'task_results.jsonl').exists() else 0
-        print(f'{split}: {n} tasks done, {(time.time() - t) / 60:.0f} min, session {(time.time() - T0) / 3600:.2f} h', flush=True)
+        tr = [json.loads(l) for l in open(out / 'task_results.jsonl')] if (out / 'task_results.jsonl').exists() else []
+        errs = {}
+        for r in tr:  # aggregate only: no task ids in the log
+            e = (r.get('error') or 'none').split(':')[0][:40]
+            errs[e] = errs.get(e, 0) + 1
+        print(f'HEALTH {split}: {len(tr)} done, resolved {sum(bool(r.get("resolved")) for r in tr)}, '
+              f'patch>0 {sum(1 for r in tr if (r.get("agent_patch_size") or 0) > 0)}, '
+              f'llm {sum(r.get("total_llm_calls") or 0 for r in tr)}, endings {errs}, '
+              f'{(time.time() - t) / 60:.0f} min, session {(time.time() - T0) / 3600:.2f} h', flush=True)
+        for l in open(log).read().splitlines()[-200:]:
+            if 'FATAL' in l or 'Traceback' in l or 'check_git' in l: print('LOG', l[:300], flush=True)
     print(open(log).read()[-2500:])
     assert p.returncode == 0, f'{split} run exited {p.returncode}'
     rows = [json.loads(l) for l in open(out / 'results.jsonl')]
@@ -181,7 +194,7 @@ for d in [W / 'bundle-probe' / 'adapters']:
 print(f'session {(time.time() - T0) / 3600:.2f} h')'''
 
 cells = ["# E001 stock E4B baseline: serving check, dev, eval\nBuilt by `kaggle/e001-baseline/build.py`; see the repo.",
-         setup, write, step1, serve, step2, step3, finish]
+         setup, write, *([step1] if STEP1 else []), serve, step2, step3, finish]
 nb = {"nbformat": 4, "nbformat_minor": 5,
       "metadata": {"kernelspec": {"name": "python3", "display_name": "Python 3", "language": "python"},
                    "language_info": {"name": "python"}},

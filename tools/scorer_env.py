@@ -428,6 +428,35 @@ def apply(data: Path, base: Path = BASE) -> Path:
     return wheels
 
 
+def check_git(data: Path, instance_id: str = CANARIES[1]) -> None:
+    """Set up one task workspace through swegemma's own steps and run submit_patch's diff after an edit. Call after
+    apply(). Catches what canaries cannot (gold verification never calls submit_patch): E001 run 1 lost every
+    submission to git refusing workspaces whose files kept the snapshot's owner."""
+    import asyncio
+
+    from swegemma import evaluate
+    from swegemma.deduplication import resolve_task_snapshot_paths
+    from swegemma.harness import container_setup as cs
+    from swegemma.models import load_tasks
+
+    task = next(t for t in load_tasks(data / "tasks.jsonl") if t.instance_id == instance_id)
+    snap, base_snap, patch = resolve_task_snapshot_paths(data / "snapshots", task.instance_id, task.repo)
+    mgr = evaluate.SubprocessManager()
+    sid = mgr.start()
+    try:
+        cs.extract_snapshot(mgr, sid, snap, patch_path=patch, base_snapshot_path=base_snap)
+        cs.setup_git_exclude(mgr, sid)
+        cs.setup_baseline_commit(mgr, sid, "baseline")
+        mgr.exec(sid, "cd /workspace && echo '# check_git' >> README.md")
+        res = mgr.exec(sid, "cd /workspace && git add -N . && (git diff --binary _swegemma_baseline 2>/dev/null || "
+                            "git diff --binary HEAD)")
+        assert res.exit_code == 0 and "+# check_git" in res.stdout, (
+            f"git in a task workspace is broken (exit {res.exit_code}): {(res.stderr or res.stdout)[-800:]}")
+        print(f"check_git {instance_id}: submit_patch diff OK ({len(res.stdout)} bytes)", flush=True)
+    finally:
+        mgr.stop(sid)
+
+
 def check_canaries(data: Path, wheels: Path, out: Path, canaries: list[str]) -> None:
     """Run the gold patch on the canary tasks; raise if any fails (call after apply(), before a run)."""
     import asyncio
