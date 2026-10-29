@@ -1,0 +1,261 @@
+#!/usr/bin/env python3
+"""Run an agent bundle on a frozen split the way the scorer does, in scorer-like sandboxes. Kaggle L4x4 only.
+
+The serving config and Evaluator settings are copied from the official Getting Started notebook (cells 4 and 5),
+which mirrors setup_vllm_server in the scorer's scripts/inference.py: vLLM TP 4, max_model_len 32768, gemma4 tool
+and reasoning parsers, gpu_memory_utilization 0.90, LoRA flags derived from the bundle's adapters/, the bundle's own
+eval_config.yaml budgets, ADK compaction/caching, one task at a time. Sandboxes come from tools/scorer_env.py
+(canaries checked before the split). Every A/B run uses these settings; change them only as an experiment's one
+variable.
+
+The notebook starts the server once (serve()); each split runs in a subprocess that attaches to it (run it with
+CUDA_VISIBLE_DEVICES="" so it never opens a CUDA context next to vLLM; --server-info records the real command):
+
+    python agent_eval.py run --bundle B --data D --model-path M --ids eval/dev.txt --split dev --out OUT \
+        --deadline <epoch s> [--keep-text]
+
+Writes under OUT: the Evaluator's task_results.jsonl / summary.json, results.jsonl (instance_id, resolved,
+duration_min, n_calls, ended_by, patch_bytes, ...), durations.csv (instance_id, minutes = agent loop,
+setup_minutes = rest of phase 1, verify_minutes), drops.json (tool calls that look dropped: a thought containing
+tool-call markup followed by a continuation nudge), env.json. --keep-text (dev only) keeps the Evaluator's
+patches/, test_outputs/ and traces/ (ATIF) plus traces_legacy/ and agent_errors.jsonl; without it they are
+deleted after the run, so no task text leaves an eval run (scores only).
+"""
+import argparse
+import asyncio
+import json
+import os
+import re
+import shutil
+import sys
+import time
+from pathlib import Path
+
+ALLOWED_MODEL_NAMES = frozenset({
+    "gemma-4-31b-it-qat-w4a16-ct", "gemma-4-12b-it-qat-w4a16-ct",
+    "gemma-4-e4b-it-qat-w4a16-ct", "gemma-4-e2b-it-qat-w4a16-ct",
+})
+MODEL_VLLM_EXTRA_ARGS = {
+    "gemma-4-12b-it-qat-w4a16-ct": ("--hf-overrides", '{"architectures": ["Gemma4ForCausalLM"], "model_type": "gemma4"}'),
+}
+TOOL_NAMES = ("run_command", "read_file", "edit_file", "write_file", "get_status", "submit_patch",
+              "get_code_neighbors", "search_similar_code", "get_code_subgraph", "code_analyzer_agent")
+CALL_MARKUP = re.compile(r"<\|tool_call>|<tool_call\|>|\bcall:\s*(?:%s)\b" % "|".join(TOOL_NAMES))
+
+
+def vllm_server(bundle: Path, model_path: Path):
+    """The Getting Started notebook's VllmServer for this bundle (not started)."""
+    import torch
+    from adk_submission import VllmConfig, VllmServer, discover_adapters
+    from adk_submission.discovery import discover_declared_models
+    from swegemma.config import ALLOWED_ADAPTER_EXTENSIONS
+
+    declared = discover_declared_models(bundle)
+    assert len(declared) == 1, f"expected exactly 1 declared model, got {sorted(declared)}"
+    model = next(iter(declared))
+    assert model in ALLOWED_MODEL_NAMES, model
+    adapters = discover_adapters(str(bundle), adapter_extensions=ALLOWED_ADAPTER_EXTENSIONS)
+    adapter_map = getattr(adapters, "adapters", None) or {}
+    ranks = [r for info in adapter_map.values() if (r := getattr(info, "rank", None)) is not None and r > 0]
+    gpus = torch.cuda.device_count() if torch.cuda.is_available() else 1
+    cfg = VllmConfig(
+        model=str(model_path), port=8000, host="127.0.0.1", tool_call_parser="gemma4", reasoning_parser="gemma4",
+        max_model_len=32768,
+        dtype="bfloat16" if (torch.cuda.is_available() and torch.cuda.is_bf16_supported()) else "auto",
+        gpu_memory_utilization=0.90, enable_auto_tool_choice=True, enable_lora=bool(adapter_map),
+        max_loras=max(1, len(adapter_map)), max_lora_rank=max(ranks) if ranks else 128,
+        scheduler_reserve_full_isl=False, tensor_parallel_size=4 if gpus >= 4 else (2 if gpus >= 2 else 1),
+        startup_timeout=60 * 20, extra_args=MODEL_VLLM_EXTRA_ARGS.get(model, ()),
+    )
+    return VllmServer(cfg, adapter_manifest=adapters), model, adapters
+
+
+def serve(bundle: Path, model_path: Path):
+    """Start the server for this bundle; returns (server, startup seconds, command line)."""
+    import litellm
+
+    litellm.drop_params = True
+    server, _, _ = vllm_server(bundle, model_path)
+    t0 = time.time()
+    server.start()
+    return server, time.time() - t0, server.build_cmd()
+
+
+def scan_trace(trace) -> dict:
+    """Thoughts or texts with tool-call markup, nudges, and which nudges followed a thought with markup."""
+    entries = list(getattr(trace, "entries", []) or [])
+    out = {"thinking": 0, "thinking_with_call": 0, "text_with_call": 0, "tool_calls": 0, "nudges": 0,
+           "dropped": 0, "drop_at": []}
+    pending = None  # (tool calls so far, elapsed s) of the last thought with markup, until a tool call clears it
+    for e in entries:
+        t, content = e.event_type, e.content or ""
+        if t == "thinking":
+            out["thinking"] += 1
+            if CALL_MARKUP.search(content):
+                out["thinking_with_call"] += 1
+                pending = (out["tool_calls"], round(e.elapsed, 1))
+        elif t in ("text", "final") and CALL_MARKUP.search(content):
+            out["text_with_call"] += 1
+        elif t == "tool_call":
+            out["tool_calls"] += 1
+            pending = None
+        elif t == "continuation_nudge":
+            out["nudges"] += 1
+            if pending is not None:
+                out["dropped"] += 1
+                out["drop_at"].append({"after_tool_calls": pending[0], "elapsed_s": pending[1]})
+                pending = None
+    return out
+
+
+def ended_by(context, agent_error: str | None) -> str:
+    if context is not None and getattr(context, "patch_submitted", False):
+        return "submitted"
+    err = (agent_error or "").lower()
+    for key, label in (("session timeout", "time_cap"), ("tool call budget", "call_cap"), ("turns", "turn_cap"),
+                       ("timed out", "time_cap"), ("sandbox execution error", "sandbox_error"),
+                       ("without calling submit_patch", "no_submit")):
+        if key in err:
+            return label
+    return "unsubmitted_diff" if not err else "other"
+
+
+def run_split(args) -> int:
+    sys.path.insert(0, str(Path(__file__).parent))
+    import scorer_env
+    from google.adk.agents.context_cache_config import ContextCacheConfig
+    from google.adk.apps._configs import EventsCompactionConfig
+    from swegemma.config import EvalConfig, build_submission_limits
+    from swegemma.evaluate import Evaluator
+    import litellm
+    import yaml
+
+    litellm.drop_params = True
+    out = args.out
+    out.mkdir(parents=True, exist_ok=False)
+    ids = [l.strip() for l in args.ids.read_text().splitlines() if l.strip() and not l.startswith("#")]
+
+    wheels = scorer_env.apply(args.data)
+    scorer_env.prepare(args.data, sorted(set(ids) | set(scorer_env.CANARIES)))
+    env = scorer_env.run_env()
+    scorer_env.check_canaries(args.data, wheels, out / "canaries", scorer_env.CANARIES)
+
+    server, model, adapters = vllm_server(args.bundle, args.model_path)
+    models = server.create_model_registry(aliases=[model], model_prefix="openai/",
+                                          api_key=os.environ.get("LOCAL_API_KEY", "EMPTY"))
+    ec_file = next((c for n in ("eval_config.yaml", "eval_config.yml") if (c := args.bundle / n).is_file()), None)
+    raw = (yaml.safe_load(ec_file.read_text()) or {}) if ec_file else {}
+    ev = raw.get("evaluation", raw)
+    turns_raw = ev.get("max_turns", ev.get("max_llm_calls"))
+    budget = {"timeout_seconds": int(ev.get("timeout_seconds", 300)),
+              "verification_timeout_seconds": int(ev.get("verification_timeout_seconds", 300)),
+              "max_tool_calls": int(ev.get("max_tool_calls", 100)),
+              "max_time_minutes": float(ev.get("max_time_minutes", 60.0)),
+              "max_turns": int(turns_raw) if turns_raw is not None else None}
+    limits, gen = build_submission_limits()
+    config = EvalConfig(
+        tasks_path=args.data / "tasks.jsonl", snapshots_dir=args.data / "snapshots", results_dir=out,
+        submission_dir=args.bundle, models=models, sandbox="subprocess", **budget,
+        limits=limits, generation_constraints=gen, adapter_manifest=adapters,
+        context_cache_config=ContextCacheConfig(min_tokens=2048, ttl_seconds=1800, cache_intervals=10),
+        events_compaction_config=EventsCompactionConfig(compaction_interval=15, overlap_size=2,
+                                                        token_threshold=14336, event_retention_size=5),
+        graph_dir=str(args.data / "graphs"), embeddings_dir=str(args.data / "embeddings"), wheels_dir=wheels,
+        task_ids=ids, concurrency=1, verbose=False, display_mode="quiet",
+    )
+    (out / "env.json").write_text(json.dumps({
+        **env, "split": args.split, "n_tasks": len(ids), "bundle": str(args.bundle), "model": model,
+        "model_path": str(args.model_path), "budget": budget,
+        "server": json.loads(args.server_info.read_text()) if args.server_info else {"vllm_cmd": server.build_cmd()},
+        "concurrency": 1, "deadline_epoch": args.deadline, "argv": sys.argv,
+    }, indent=1))
+
+    evaluator = Evaluator(config)
+    rows, drops = {}, {}
+    run_agent, evaluate_task = evaluator._run_agent_sandbox, evaluator.evaluate_task
+
+    async def timed_agent(task, snapshot_path, task_index, total_tasks, **kwargs):
+        t0 = time.time()
+        patch, err, trace = await run_agent(task, snapshot_path, task_index, total_tasks, **kwargs)
+        ctx = kwargs.get("context")
+        row = rows.setdefault(task.instance_id, {})
+        row.update(phase1_s=time.time() - t0, agent_s=getattr(ctx, "agent_elapsed_seconds", None) or 0.0,
+                   llm_calls=getattr(ctx, "llm_calls_used", 0), ended_by=ended_by(ctx, err),
+                   patch_bytes=len((patch or "").encode()))
+        drops[task.instance_id] = scan_trace(trace)
+        if args.keep_text:  # the Evaluator itself writes patches/ and test_outputs/
+            with open(out / "agent_errors.jsonl", "a") as f:
+                f.write(json.dumps({"instance_id": task.instance_id, "error": err}) + "\n")
+            if trace is not None:
+                trace.save(out / "traces_legacy" / f"{task.instance_id}.json", format="legacy")
+        return patch, err, trace
+
+    async def guarded_task(task, task_index=1, total_tasks=1, **kwargs):
+        from swegemma.models import TaskResult
+
+        if time.time() > args.deadline:
+            rows.setdefault(task.instance_id, {}).update(skipped=True)
+            return TaskResult(instance_id=task.instance_id, repo=task.repo, resolved=False, agent_patch="",
+                              test_output="", test_exit_code=-1, duration_seconds=0.0,
+                              error="skipped: session time guard", task_index=task_index)
+        t0 = time.time()
+        res = await evaluate_task(task, task_index=task_index, total_tasks=total_tasks, **kwargs)
+        row = rows.setdefault(task.instance_id, {})
+        row.update(total_s=time.time() - t0, resolved=bool(res.resolved), n_calls=res.tool_calls or 0)
+        print(f"[{task_index}/{total_tasks}] {task.instance_id} resolved={res.resolved} "
+              f"{row['total_s'] / 60:.1f} min {row.get('ended_by')}", flush=True)
+        return res
+
+    evaluator._run_agent_sandbox = timed_agent
+    evaluator.evaluate_task = guarded_task
+    t0 = time.time()
+    result = asyncio.run(evaluator.run())
+
+    with open(out / "results.jsonl", "w") as f, open(out / "durations.csv", "w") as d:
+        d.write("instance_id,minutes,setup_minutes,verify_minutes\n")
+        for iid in ids:
+            r = rows.get(iid, {})
+            if r.get("skipped") or "total_s" not in r:
+                f.write(json.dumps({"instance_id": iid, "resolved": False, "skipped": True}) + "\n")
+                continue
+            p1, ag, tot = r.get("phase1_s", 0.0), r.get("agent_s", 0.0), r["total_s"]
+            f.write(json.dumps({"instance_id": iid, "resolved": r["resolved"], "duration_min": round(tot / 60, 3),
+                                "agent_min": round(ag / 60, 3), "setup_min": round((p1 - ag) / 60, 3),
+                                "verify_min": round((tot - p1) / 60, 3), "n_calls": r["n_calls"],
+                                "llm_calls": r.get("llm_calls", 0), "ended_by": r.get("ended_by"),
+                                "patch_bytes": r.get("patch_bytes", 0)}) + "\n")
+            d.write(f"{iid},{ag / 60:.3f},{(p1 - ag) / 60:.3f},{(tot - p1) / 60:.3f}\n")
+
+    totals = {k: sum(v[k] for v in drops.values()) for k in
+              ("thinking", "thinking_with_call", "text_with_call", "tool_calls", "nudges", "dropped")}
+    totals["tasks_with_drop"] = sum(1 for v in drops.values() if v["dropped"])
+    (out / "drops.json").write_text(json.dumps(
+        {"totals": totals, "per_task": drops} if args.keep_text else {"totals": totals}, indent=1))
+    if not args.keep_text:  # eval: scores only, no task text leaves the run
+        for d in ("traces", "patches", "test_outputs"):
+            shutil.rmtree(out / d, ignore_errors=True)
+    skipped = sum(1 for r in rows.values() if r.get("skipped"))
+    print(f"{args.split}: resolved {result.resolved}/{len(ids)} in {(time.time() - t0) / 60:.0f} min, "
+          f"skipped by time guard {skipped}; drops {totals}", flush=True)
+    return 0
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser()
+    sub = ap.add_subparsers(dest="cmd", required=True)
+    r = sub.add_parser("run")
+    r.add_argument("--bundle", type=Path, required=True)
+    r.add_argument("--data", type=Path, required=True)
+    r.add_argument("--model-path", type=Path, required=True)
+    r.add_argument("--ids", type=Path, required=True, help="eval/dev.txt or eval/eval.txt")
+    r.add_argument("--split", required=True)
+    r.add_argument("--out", type=Path, required=True)
+    r.add_argument("--deadline", type=float, default=float("inf"), help="epoch s; later tasks are skipped")
+    r.add_argument("--keep-text", action="store_true", help="dev only: keep patches and traces")
+    r.add_argument("--server-info", type=Path, help="json from the notebook that started vLLM (cmd, startup, versions)")
+    args = ap.parse_args()
+    return run_split(args)
+
+
+if __name__ == "__main__":
+    sys.exit(main())

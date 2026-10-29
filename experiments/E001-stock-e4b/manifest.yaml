@@ -4,9 +4,9 @@ parent: official sample_submission (31B default)
 variable: "model -> gemma-4-e4b-it-qat-w4a16-ct (sample adapters removed: 31B-shaped, cannot load on E4B); budget 4 min / 40 calls"
 hypothesis: "Stock E4B baseline on the hidden set; expect near the small-model pack (0.03-0.06 public). Probe, not a judged experiment."
 stop_rule: "n/a (probe)"
-target: kaggle
-splits: [hidden-public]
-seeds: []
+target: kaggle   # baseline run: tools/agent_eval.py settings (scorer serving config, concurrency 1)
+splits: [hidden-public, dev, eval]   # dev/eval: Kaggle 4xL4 baseline run, kernel ozdogant/e001-stock-e4b-baseline
+seeds: [0]
 
 environment:
   git_sha: ""
