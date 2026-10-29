@@ -18,11 +18,11 @@ kernel-metadata.json essentials (verify field names against `kaggle kernels init
 - `enable_internet`: false; `enable_gpu`: true
 - `kernel_sources`: the previous session's notebook when chaining long jobs
 
-## Open item: L4x4 accelerator ID
+## L4x4 accelerator (resolved 2026-10-29)
 
-The CLI accepts `--accelerator <ID>`. One public list includes `NvidiaL4`, `NvidiaL4X1`, `NvidiaTeslaT4`,
-`NvidiaTeslaP100`, `NvidiaH100`, `TpuV5E8` and others, but not `NvidiaL4X4`. Find the right value from the
-Getting Started notebook's settings or `kaggle kernels push --help`, record it here and in `docs/facts.md`.
+`"machine_shape": "NvidiaL4"` in kernel-metadata.json gives a 4×L4 session. Internet is refused on L4 in this
+competition: build environments in a CPU kernel (kaggle/scorer-env-pack) and attach it via `kernel_sources`.
+Follow a running session with `kaggle kernels logs -f <owner>/<kernel>`.
 
 ## Quota reminders
 

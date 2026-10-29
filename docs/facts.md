@@ -75,6 +75,10 @@ forum post: re-verify against the official pages or the wheelhouse source before
 | GPU quota | ~30 h/week (P100 or 2×T4); L4x4 at 2× in competition notebooks | https://agentdeals.dev/vendor/kaggle; Utsav-X-bit | 2026-10-27 |
 | Sessions | 12 h CPU/GPU, 9 h TPU; TPU up to 20 h/week | AgentDeals | 2026-10-27 |
 | Storage | 20 GB /kaggle/working; datasets ≤ 200 GB each, 200 GB private total | AgentDeals | 2026-10-27 |
+| L4 sessions | Internet cannot be enabled for this competition on L4 ("Internet cannot be enabled for this competition with the current accelerator"); prebuild envs in a CPU kernel and attach as kernel_sources | our push of e001-stock-e4b-baseline | 2026-10-29 |
+| 4×L4 | `machine_shape: NvidiaL4` in kernel-metadata gave a 4×L4 session (nvidia-smi: 4 L4) | our kernel e001-stock-e4b-baseline | 2026-10-29 |
+| Live logs | `kaggle kernels logs -f <kernel>` (CLI 2.2.5) streams a running session's output; plain `logs` is empty until it ends | our runs | 2026-10-29 |
+| E4B LoRA serving | rank-16 PEFT LoRA on text-model q/k/v/o/gate/up/down (regex target, 258 modules; list form also matches 148 vision/audio ClippableLinear) loads in vLLM 0.19.1 with the scorer's LoRA flags; 90 vs 116 tok/s decode | eval/results/E001-stock-e4b/serving-run1 | 2026-10-29 |
 | Zip notebook | public zip-building notebook ran in 26 s (no GPU) | https://www.kaggle.com/code/chaitanyajamble/google-the-gemma-4-developer-11/log | 2026-10-27 |
 
 ## Gemma 4 E4B

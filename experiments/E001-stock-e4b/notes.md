@@ -19,6 +19,22 @@ sandboxes, canaries before each split). No hypothesis: this is the parent every 
 
 ## Results
 
+### Run 2 (kernel ozdogant/e001-stock-e4b-baseline v2, 2026-10-29 17:17–21:20 UTC, git 8b85b32): the baseline
+
+Step 1 not repeated (passed in run 1). check_git preflight OK; canaries 2/2 on both splits.
+
+| split | resolved | submitted | time cap | call cap | context overflow | patch > 0 | mean min (agent/total) | calls |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| dev (31) | 5 (16.1%) | 28 | 2 | 0 | 1 | 27 | 1.89 / 2.24 | 16.1 |
+| eval (87) | 9 (10.3%) | 79 | 0 | 2 | 6 | 76 | 1.48 / 1.84 | 13.2 |
+
+- Dropped tool calls: none. 0 thoughts with call markup on dev (593 thoughts, 552 calls) and eval (1382, 1275);
+  0 failed submits.
+- /budget-check on eval: agent loop only 3.70 h median, p99 4.18 h; agent + setup + verification 5.18 h median,
+  p99 5.64 h (120 tasks, x1.2, cap 4 min). SAFE; about 6 h of the 12 h unused.
+- Context overflow (max_output_tokens 16384 caps input at 16k): 7/118 tasks.
+- Results: eval/results/E001-stock-e4b/{dev-s0,eval-s0}; dev traces and patches kept, eval aggregates only.
+
 ### Run 1 (kernel ozdogant/e001-stock-e4b-baseline v1, 2026-10-29 10:30–16:30 UTC): steps 2–3 INVALID
 
 - Step 1 PASS (eval/results/E001-stock-e4b-run1-invalid/serving/serving_check.json): rank-16 probe on 258

@@ -239,7 +239,7 @@ def run_split(args) -> int:
     (out / "drops.json").write_text(json.dumps(
         {"totals": totals, "per_task": drops} if args.keep_text else {"totals": totals}, indent=1))
     if not args.keep_text:  # eval: scores only, no task text leaves the run
-        for d in ("traces", "patches", "test_outputs"):
+        for d in ("traces", "patches", "test_outputs", "logs"):
             shutil.rmtree(out / d, ignore_errors=True)
     skipped = sum(1 for r in rows.values() if r.get("skipped"))
     print(f"{args.split}: resolved {result.resolved}/{len(ids)} in {(time.time() - t0) / 60:.0f} min, "

@@ -11,6 +11,15 @@ One dated entry per experiment or decision, newest first. Numbers always carry t
 - Decision: keep as parent for E002
 -->
 
+## 2026-10-29 — E001-stock-e4b baseline run 2: eval 9/87, dev 5/31
+
+- Run: kernel ozdogant/e001-stock-e4b-baseline v2 (git 8b85b32), 4xL4, stock E001 bundle, seed 0, 4.05 h session.
+- Eval 9/87 (10.3%), dev 5/31 (16.1%). Endings on eval: 79 submitted, 6 context overflow, 2 call cap.
+- No dropped tool calls (0 thoughts with call markup across 1975 thoughts); 0 failed submits.
+- Budget (eval, agent + setup + verify): 5.18 h median, p99 5.64 h for 120 tasks: SAFE, ~6 h unused.
+- Decision: parent for all E4B A/B runs. Candidates surfaced: max_output_tokens 16384 -> smaller (7 overflows),
+  larger time/call budget (6 h headroom). One variable each.
+
 ## 2026-10-29 — E001-stock-e4b baseline run 1: serving PASS, dev/eval invalid (sandbox git bug)
 
 - Serving check PASS: rank-16 LoRA on text-model attention + MLP (regex targets) loads in vLLM 0.19.1 with the

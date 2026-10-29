@@ -9,17 +9,21 @@ splits: [hidden-public, dev, eval]   # dev/eval: Kaggle 4xL4 baseline run, kerne
 seeds: [0]
 
 environment:
-  git_sha: ""
+  git_sha: "8b85b32"
   bundle_sha256: ea6450c6b2658fb70b32d3e977fdddf0cd90fdc2ea4237c81b419b2ccfc01d8e
   model: gemma-4-e4b-it-qat-w4a16-ct
   model_revision: "kaggle models google/gemma-4/other/gemma-4-e4b-it-qat-w4a16-ct/2"
   adapter_sha256: ""
   wheelhouse_version: "swegemma 0.2.11, adk-submission 0.2.13, google-adk 1.36.1"
-  vllm_version: ""
+  vllm_version: "0.19.1"
   eval_config: {timeout_seconds: 60, max_tool_calls: 40, max_time_minutes: 4, max_turns: 50}
   sampling: {temperature: 0.2, top_p: 0.95, max_output_tokens: 16384, thinking_budget: 4096, include_thoughts: true}
   hardware: kaggle-scorer
 
-results: {}
+results:
+  hidden-public: {score: 0.03, ref: 57705122}
+  dev-s0: {resolved: 5, of: 31, run: "kernel e001-stock-e4b-baseline v2"}
+  eval-s0: {resolved: 9, of: 87, run: "kernel e001-stock-e4b-baseline v2"}
+  budget_eval: {median_h: 5.18, p99_h: 5.64, verdict: SAFE}
 verdict: ""
-decision: ""
+decision: "parent for E4B A/B runs (settings: tools/agent_eval.py, notebook kaggle/e001-baseline)"
