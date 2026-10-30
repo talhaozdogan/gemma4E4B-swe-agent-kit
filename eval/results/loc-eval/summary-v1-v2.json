@@ -1,0 +1,42 @@
+{
+ "v1--localize-full": {
+  "hit1": 13,
+  "hit3": 16,
+  "hit5": 18,
+  "fn_hit5": 14,
+  "fn_hit10": 16,
+  "n": 31,
+  "errors": 0,
+  "max_output_lines": 38
+ },
+ "v1--localize-idents": {
+  "hit1": 12,
+  "hit3": 18,
+  "hit5": 19,
+  "fn_hit5": 17,
+  "fn_hit10": 18,
+  "n": 31,
+  "errors": 0,
+  "max_output_lines": 37
+ },
+ "localize--localize-full": {
+  "hit1": 13,
+  "hit3": 18,
+  "hit5": 20,
+  "fn_hit5": 15,
+  "fn_hit10": 17,
+  "n": 31,
+  "errors": 0,
+  "max_output_lines": 38
+ },
+ "localize--localize-idents": {
+  "hit1": 12,
+  "hit3": 19,
+  "hit5": 20,
+  "fn_hit5": 17,
+  "fn_hit10": 18,
+  "n": 31,
+  "errors": 1,
+  "max_output_lines": 38
+ }
+}

@@ -154,12 +154,12 @@ def main():
     print(f"ISSUE TERMS: {', '.join(t for t, _ in query.most_common(12))}")
     if idents:
         print(f"CODE IDENTIFIERS: {', '.join(sorted(idents)[:15])}")
-    # At most 2 files per directory: near-duplicate example trees (docs_src/x/tutorial001..9) must not fill the list
+    # At most 2 near-duplicates (same directory and name stem before the first digit, e.g. tutorial001..009)
     per_dir, shown_files = Counter(), []
     for s, f in fscores:
         if s <= 0 or len(shown_files) >= args.top_files:
             break
-        d = os.path.dirname(f)
+        d = os.path.join(os.path.dirname(f), re.split(r"\d", os.path.basename(f))[0])
         if per_dir[d] < 2:
             per_dir[d] += 1
             shown_files.append((s, f))

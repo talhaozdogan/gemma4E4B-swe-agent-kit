@@ -28,7 +28,7 @@ Started 2026-10-30 from E001 (eval 9/87, dev 5/31; experiments/E001-stock-e4b/de
 | E003-no-analyzer | remove the code_analyzer agent_tool | subagent_calls 0; time caps, overflows | +1–2 | running |
 | E004-presubmit-check | prompt rule: py_compile + import the package before submit_patch; revert on failure | patches that fail at import or collection (E001 dev: 7) | +1–2 | built |
 | E005-max-out-8k | sampling max_output_tokens 16384 → 8192 | context overflows (E001: 7/118) | +0–2 | built |
-| E006-localize-skill | BM25 localize skill (agent/skills/localize) | wrong-file rate (E001 dev: 7/26) | +1–3 | needs prereqs |
+| E006-localize-skill | BM25 localize skill v2 (agent/skills/localize) | wrong-file rate (E001 dev: 7/26) | +0–2 | prereqs done; lower priority (see log) |
 | E007-docs-src-rule | prompt rule: create a missing module that the task's tests import (docs_src) | E001 dev: fastapi_14953, 15280 | +0–1 | idea |
 
 Prerequisites for skill experiments (E006 and later):
@@ -51,3 +51,17 @@ and a write-up of the docs_src pattern.
   /workspace symlink (pack v4), which affects only skill scripts, so they stay comparable with E001.
 - Localization benchmark (tools/loc_eval.py, kernel ozdogant/loc-eval, CPU) on dev: E001's agent touched a gold
   file in 19/31 tasks (61%) and covered all gold files in 12/31; the localize skill must beat that at top 3.
+- Localize skill benchmark (eval/results/loc-eval/, kernel ozdogant/loc-eval v6, dev 31):
+  | variant | query | hit@1 | hit@3 | hit@5 | fn hit@5 |
+  |---|---|---|---|---|---|
+  | v1 | full issue | 13 | 16 | 18 | 14 |
+  | v1 | identifiers | 12 | 18 | 19 | 17 |
+  | v2 | full issue | 13 | 18 | 20 | 15 |
+  | v2 | identifiers | 12 | 19 | 20 | 17 |
+  v2 skips scripts/ and demo files and caps near-duplicate names (tutorial001..009) at 2; per task it is better
+  on 8 comparisons and worse on 1. Short identifier queries beat the full issue at top 3. The skill alone
+  (19/31 at top 3) is no better than the agent's own localization (19/31), but the two miss different tasks
+  (union 24/31), so E006 tests the skill as an extra signal, after the prompt-only screens. Many fastapi issues
+  are bare PR titles; no lexical method finds `_compat/v2.py` from them.
+- Skill prerequisites done: /workspace symlink in scorer_env (pack v4, preflight asserts it); skills take
+  key-value args (localize --query, run-tests --targets as one string), never lists.
