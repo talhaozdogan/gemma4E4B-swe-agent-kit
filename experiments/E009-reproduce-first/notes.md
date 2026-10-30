@@ -13,7 +13,7 @@ inside /workspace (swegemma tools/workspace.py `_resolve_workspace_path`) and ne
 The "under 8–10 turns" line stays (one variable). No braces.
 
 **Mechanism metrics (dev).** Tasks that run a /tmp script before the first edit; resolved among tasks that touch
-a gold file (E002: 6 of 19); time and call caps.
+a gold file (E002: 6 of 21); time and call caps.
 
 **Run.** As an arm of `python kaggle/ab-run/build.py ...` (dev then eval, seed 0).
 
