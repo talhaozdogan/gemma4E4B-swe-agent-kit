@@ -1,0 +1,29 @@
+id: E005-max-out-8k
+created: 2026-10-30
+parent: E001-stock-e4b
+variable: "configs/sampling.yaml: max_output_tokens 16384 -> 8192"
+hypothesis: "Eval +0 to +2 over E001. vLLM reserves max_output_tokens from the 32,768-token context, so 16384 caps the prompt at 16k; 7 of 118 E001 tasks (6 eval, 1 dev) died with ContextWindowExceededError. The largest E001 dev completion was 2,367 tokens plus a 4,096 thinking budget, so 8192 leaves room while allowing ~24k of input."
+stop_rule: "Drop if eval resolved < 9 or any finish_reason=length truncation breaks tool calls (sandbox errors rise)."
+target: kaggle
+splits: [dev, eval]
+seeds: [0]          # screening; see docs/context/tuning-campaign.md
+
+environment:
+  git_sha: ""
+  bundle_sha256: ""
+  model: gemma-4-e4b-it-qat-w4a16-ct
+  model_revision: "kaggle models google/gemma-4/other/gemma-4-e4b-it-qat-w4a16-ct/2"
+  adapter_sha256: ""
+  wheelhouse_version: "swegemma 0.2.11, adk-submission 0.2.13, google-adk 1.36.1"
+  sandbox_python: "3.13.13"
+  scorer_env_sha: "f15c0962081bbd346766611a33a969f94a5bd887"
+  deps_envs: []
+  canaries_passed: false
+  vllm_version: "0.19.1"
+  eval_config: {timeout_seconds: 60, max_tool_calls: 40, max_time_minutes: 4, max_turns: 50}
+  sampling: {temperature: 0.2, top_p: 0.95, max_output_tokens: 16384, thinking_budget: 4096, include_thoughts: true}
+  hardware: kaggle-L4x4
+
+results: {}
+verdict: ""
+decision: ""
