@@ -34,6 +34,23 @@ def gold_hunks(patch: str) -> dict[str, list[tuple[int, int]]]:
     return out
 
 
+def make_query(issue: str, mode: str) -> str:
+    """full: the whole issue. idents: what a careful agent would pass as a short query, i.e. backticked spans,
+    dotted names, snake_case / CamelCase identifiers and quoted strings (error messages), deduplicated."""
+    if mode == "full":
+        return issue
+    found = re.findall(r"`([^`\n]+)`", issue)
+    found += re.findall(r"\b[A-Za-z_]+(?:\.[A-Za-z_]+)+\b", issue)
+    found += re.findall(r"\b[a-z]+_[a-z0-9_]+\b", issue)
+    found += re.findall(r"\b[A-Z][a-z]+[A-Z][A-Za-z]+\b", issue)
+    found += re.findall(r"[\"']([^\"'\n]{8,80})[\"']", issue)
+    seen, out = set(), []
+    for f in found:
+        if f not in seen:
+            seen.add(f); out.append(f)
+    return " ".join(out)[:1000]
+
+
 def workspace(data: Path, task: dict, dest: Path) -> None:
     from swegemma.deduplication import extract_tar_archive, reconstruct_snapshot, resolve_task_snapshot_paths
 
@@ -74,7 +91,7 @@ def main() -> int:
     ap.add_argument("--ids", type=Path, required=True)
     ap.add_argument("--script", type=Path, required=True)
     ap.add_argument("--out", type=Path, required=True)
-    ap.add_argument("--query-field", default="problem_statement")
+    ap.add_argument("--query-mode", choices=["full", "idents"], default="full")
     args = ap.parse_args()
     ids = [l.strip() for l in args.ids.read_text().splitlines() if l.strip() and not l.startswith("#")]
     tasks = {t["instance_id"]: t for t in map(json.loads, open(args.data / "tasks.jsonl")) if t["instance_id"] in ids}
@@ -85,11 +102,17 @@ def main() -> int:
             ws = Path(td) / "workspace"
             ws.mkdir()
             workspace(args.data, t, ws)
-            issue = Path(td) / "issue.txt"
-            issue.write_text(t[args.query_field])
-            p = subprocess.run([sys.executable, str(args.script.resolve()), "--repo", str(ws), "--issue-file", str(issue)],
-                               capture_output=True, text=True, timeout=300)
-            rows[iid] = score(p.stdout, gold_hunks(t["patch"])) | {"exit": p.returncode, "lines": p.stdout.count("\n")}
+            query = make_query(t["problem_statement"], args.query_mode)
+            cmd = [sys.executable, str(args.script.resolve()), "--repo", str(ws)]
+            if "--query" in args.script.read_text():  # v2 takes the query as an argument, as the agent passes it
+                cmd += ["--query", query]
+            else:
+                issue = Path(td) / "issue.txt"
+                issue.write_text(query)
+                cmd += ["--issue-file", str(issue)]
+            p = subprocess.run(cmd, capture_output=True, text=True, timeout=300)
+            rows[iid] = score(p.stdout, gold_hunks(t["patch"])) | {"exit": p.returncode, "lines": p.stdout.count("\n"),
+                                                                   "query_chars": len(query)}
         print(iid, rows[iid], flush=True)
     n = len(rows)
     summary = {k: sum(r[k] for r in rows.values()) for k in ("hit1", "hit3", "hit5", "fn_hit5", "fn_hit10")}

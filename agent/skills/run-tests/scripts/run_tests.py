@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Run targeted pytest and print a short report. Stdlib only.
 
-Usage: python run_tests.py TARGET [TARGET ...] [--timeout SECONDS] [--repo /workspace]
+Usage: python run_tests.py --targets "tests/test_a.py tests/test_b.py::test_x" [--timeout SECONDS] [--repo /workspace]
 """
 import argparse
 import os
@@ -13,10 +13,12 @@ import sys
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("targets", nargs="*")
+    ap.add_argument("--targets", dest="targets_str", default="", help="space-separated test files or node IDs")
     ap.add_argument("--timeout", type=int, default=180)
     ap.add_argument("--repo", default="/workspace")
     ap.add_argument("--tail", type=int, default=30)
     args = ap.parse_args()
+    args.targets = [*args.targets, *args.targets_str.split()]
 
     if not args.targets:
         print("REFUSED: give test files or node IDs; full-suite runs waste the task budget.")

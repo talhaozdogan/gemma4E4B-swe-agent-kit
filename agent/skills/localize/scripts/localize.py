@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """BM25 + identifier localizer for an issue in a Python repo. Stdlib only (offline sandbox).
 
-Usage: python localize.py --repo /workspace --issue-file /tmp/issue.txt [--top-files 10] [--top-funcs 15]
+Usage: python localize.py --query "identifiers, error messages, option names from the issue" [--repo /workspace]
+       python localize.py --issue-file FILE      (offline benchmarks; the agent passes --query)
 """
 import argparse
 import ast
@@ -12,7 +13,8 @@ import sys
 from collections import Counter
 
 SKIP_DIRS = {".git", ".hg", ".tox", ".nox", ".venv", "venv", "env", "node_modules", "build", "dist",
-             "__pycache__", "site-packages", "docs", "doc", "examples", "benchmarks", ".eggs"}
+             "__pycache__", "site-packages", "docs", "doc", "examples", "benchmarks", ".eggs", "scripts"}
+SKIP_FILES = {"__main__.py", "setup.py", "noxfile.py", "conftest.py"}  # demos and tooling, rarely the fix
 TEST_DIR_NAMES = {"tests", "test", "testing"}
 STOP = set("""a an the and or not no of to in on for with by from at as is are was were be been being this that these
 those it its if then else when while do does did done can could should would will shall may might must have has had
@@ -52,7 +54,7 @@ def walk(repo):
     for root, dirs, files in os.walk(repo):
         dirs[:] = [d for d in dirs if d not in SKIP_DIRS and not d.startswith(".")]
         for f in files:
-            if f.endswith(".py"):
+            if f.endswith(".py") and f not in SKIP_FILES:
                 rel = os.path.relpath(os.path.join(root, f), repo)
                 (tests if is_test_path(rel) else src).append(rel)
     return src, tests
@@ -96,12 +98,19 @@ def code_identifiers(issue):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--repo", default="/workspace")
+    ap.add_argument("--query")
     ap.add_argument("--issue-file")
     ap.add_argument("--top-files", type=int, default=10)
     ap.add_argument("--top-funcs", type=int, default=15)
     args = ap.parse_args()
 
-    issue = open(args.issue_file, encoding="utf-8", errors="replace").read() if args.issue_file else sys.stdin.read()
+    if args.query:
+        issue = args.query
+    elif args.issue_file:
+        issue = open(args.issue_file, encoding="utf-8", errors="replace").read()
+    else:
+        print("pass --query with identifiers, error messages and option names from the issue")
+        return 2
     query = Counter(tokens(issue))
     idents = code_identifiers(issue)
     src, tests = walk(args.repo)
@@ -145,11 +154,19 @@ def main():
     print(f"ISSUE TERMS: {', '.join(t for t, _ in query.most_common(12))}")
     if idents:
         print(f"CODE IDENTIFIERS: {', '.join(sorted(idents)[:15])}")
+    # At most 2 files per directory: near-duplicate example trees (docs_src/x/tutorial001..9) must not fill the list
+    per_dir, shown_files = Counter(), []
+    for s, f in fscores:
+        if s <= 0 or len(shown_files) >= args.top_files:
+            break
+        d = os.path.dirname(f)
+        if per_dir[d] < 2:
+            per_dir[d] += 1
+            shown_files.append((s, f))
     print("\nTOP FILES (tests excluded)")
-    top_files = [f for s, f in fscores[:args.top_files] if s > 0]
-    for s, f in fscores[:args.top_files]:
-        if s > 0:
-            print(f"  {s:7.2f}  {f}")
+    top_files = [f for s, f in shown_files]
+    for s, f in shown_files:
+        print(f"  {s:7.2f}  {f}")
 
     if funcs:
         fdoc = [tokens(b) + tokens(n) * 3 for _, n, _, _, _, b in funcs]
