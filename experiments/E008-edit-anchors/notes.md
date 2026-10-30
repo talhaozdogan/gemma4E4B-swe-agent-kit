@@ -20,7 +20,7 @@ lines such as `openapi_url: Annotated[`) and anchoring on code next to docstring
 escape bullet now also covers new_string. No braces.
 
 **Mechanism metrics (dev).** "not found" count (E002: 26); edit args with backslash-quote or literal backslash-n
-(E002: 22 fields); patches that fail collection with a SyntaxError (E002: 3).
+(E002: 28 fields); patches that fail collection with a SyntaxError (E002: 3).
 
 **Run.** As an arm of `python kaggle/ab-run/build.py ...` (dev then eval, seed 0).
 
