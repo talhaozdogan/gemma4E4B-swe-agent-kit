@@ -25,7 +25,7 @@ Started 2026-10-30 from E001 (eval 9/87, dev 5/31; experiments/E001-stock-e4b/de
 | ID | Variable (one) | Mechanism metric | Expected | Status |
 |---|---|---|---|---|
 | E002-edit-protocol | Editing Protocol section in system.md | edit_errors/edits < 25% (E001: 49%) | +2–4 | built |
-| E003-no-analyzer | remove the code_analyzer agent_tool | subagent_calls 0; time caps, overflows | +1–2 | next |
+| E003-no-analyzer | remove the code_analyzer agent_tool | subagent_calls 0; time caps, overflows | +1–2 | built |
 | E004-presubmit-check | prompt rule: py_compile + import the package before submit_patch; revert on failure | patches that fail at import or collection (E001 dev: 7) | +1–2 | queued |
 | E005-max-out-8k | sampling max_output_tokens 16384 → 8192 | context overflows (E001: 7/118) | +0–2 | queued |
 | E006-localize-skill | BM25 localize skill (agent/skills/localize) | wrong-file rate (E001 dev: 7/26) | +1–3 | needs prereqs |

@@ -1,0 +1,29 @@
+id: E003-no-analyzer
+created: 2026-10-30
+parent: E001-stock-e4b
+variable: "agent.yaml: remove the code_analyzer agent_tool (sub-agent); its files stay in the bundle, unreferenced"
+hypothesis: "Eval +1 to +2 over E001. In E001 dev the sub-agent ran in 8 of 26 failed runs (92 inner calls, 17 calls from the main agent) and in none of the 5 resolved runs; it paged files 150 lines at a time, used 23% of the time budget in rich_3480, and overflowed context twice. Without it, time caps and overflows should fall, and the time should go to edits and tests."
+stop_rule: "Drop if eval resolved < 9, or if eval overflows plus time caps do not fall."
+target: kaggle
+splits: [dev, eval]
+seeds: [0]          # screening; see docs/context/tuning-campaign.md
+
+environment:
+  git_sha: ""
+  bundle_sha256: ""
+  model: gemma-4-e4b-it-qat-w4a16-ct
+  model_revision: "kaggle models google/gemma-4/other/gemma-4-e4b-it-qat-w4a16-ct/2"
+  adapter_sha256: ""
+  wheelhouse_version: "swegemma 0.2.11, adk-submission 0.2.13, google-adk 1.36.1"
+  sandbox_python: "3.13.13"
+  scorer_env_sha: "f15c0962081bbd346766611a33a969f94a5bd887"
+  deps_envs: []
+  canaries_passed: false
+  vllm_version: "0.19.1"
+  eval_config: {timeout_seconds: 60, max_tool_calls: 40, max_time_minutes: 4, max_turns: 50}
+  sampling: {temperature: 0.2, top_p: 0.95, max_output_tokens: 16384, thinking_budget: 4096, include_thoughts: true}
+  hardware: kaggle-L4x4
+
+results: {}
+verdict: ""
+decision: ""
