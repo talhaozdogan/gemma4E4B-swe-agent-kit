@@ -24,6 +24,8 @@ environment:
   sampling: {temperature: 0.2, top_p: 0.95, max_output_tokens: 16384, thinking_budget: 4096, include_thoughts: true}
   hardware: kaggle-L4x4
 
-results: {}
+results:
+  dev-s0: {resolved: 4, of: 31, overflow: 5, edit_error_rate: 0.47, run: "kernel e003-no-analyzer v1 (live log)"}
+  eval-s0-partial: {resolved: 2, of: 13, e001_same_tasks: 1, note: "cancelled for quota"}
 verdict: ""
-decision: ""
+decision: "drop for now; revisit stacked with E005"
