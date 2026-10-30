@@ -85,7 +85,7 @@ def scan_trace(trace) -> dict:
     """Thoughts or texts with tool-call markup, nudges, and which nudges followed a thought with markup."""
     entries = list(getattr(trace, "entries", []) or [])
     out = {"thinking": 0, "thinking_with_call": 0, "text_with_call": 0, "tool_calls": 0, "nudges": 0,
-           "dropped": 0, "drop_at": [], "submit_errors": 0}
+           "dropped": 0, "drop_at": [], "submit_errors": 0, "edits": 0, "edit_errors": 0, "subagent_calls": 0}
     pending = None  # (tool calls so far, elapsed s) of the last thought with markup, until a tool call clears it
     for e in entries:
         t, content = e.event_type, e.content or ""
@@ -99,8 +99,14 @@ def scan_trace(trace) -> dict:
         elif t == "tool_call":
             out["tool_calls"] += 1
             pending = None
+            if e.tool_name == "edit_file":
+                out["edits"] += 1
+            elif "agent" in (e.tool_name or ""):
+                out["subagent_calls"] += 1
         elif t == "tool_response" and e.tool_name == "submit_patch" and '"status": "error"' in (e.tool_result or ""):
             out["submit_errors"] += 1
+        elif t == "tool_response" and e.tool_name == "edit_file" and '"status": "error"' in (e.tool_result or ""):
+            out["edit_errors"] += 1
         elif t == "continuation_nudge":
             out["nudges"] += 1
             if pending is not None:
@@ -234,7 +240,8 @@ def run_split(args) -> int:
             d.write(f"{iid},{ag / 60:.3f},{(p1 - ag) / 60:.3f},{(tot - p1) / 60:.3f}\n")
 
     totals = {k: sum(v[k] for v in drops.values()) for k in
-              ("thinking", "thinking_with_call", "text_with_call", "tool_calls", "nudges", "dropped", "submit_errors")}
+              ("thinking", "thinking_with_call", "text_with_call", "tool_calls", "nudges", "dropped", "submit_errors", "edits",
+               "edit_errors", "subagent_calls")}
     totals["tasks_with_drop"] = sum(1 for v in drops.values() if v["dropped"])
     (out / "drops.json").write_text(json.dumps(
         {"totals": totals, "per_task": drops} if args.keep_text else {"totals": totals}, indent=1))

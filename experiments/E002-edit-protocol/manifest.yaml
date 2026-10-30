@@ -1,0 +1,29 @@
+id: E002-edit-protocol
+created: 2026-10-30
+parent: E001-stock-e4b
+variable: "prompts/system.md: Editing Protocol section (read the region right before each edit, short unique old_string, exact quoting, retry rules, write_file only for new files); the step-2 bullet now points to it"
+hypothesis: "Eval +2 to +4 tasks over E001 (9/87 -> 11-13). Mechanism: in E001 dev, 52/107 edit_file calls failed; 19/29 'not found' used 6+ line old_strings and 17/29 came more than 2 calls after the last read of the file, while 46/55 successful edits came within 2 calls of a read. Expect the dev edit failure rate to fall from 49% to under 25%."
+stop_rule: "Drop if eval resolved <= 9 AND dev edit failure rate stays above 35%. If the failure rate falls but resolved does not move, keep it as a mechanism win and re-test inside the stacked bundle."
+target: kaggle
+splits: [dev, eval]
+seeds: [0]          # screening; winners are stacked and confirmed with seeds 0 1 2 against E001 (see docs/context/tuning-campaign.md)
+
+environment:
+  git_sha: ""
+  bundle_sha256: ""
+  model: gemma-4-e4b-it-qat-w4a16-ct
+  model_revision: "kaggle models google/gemma-4/other/gemma-4-e4b-it-qat-w4a16-ct/2"
+  adapter_sha256: ""
+  wheelhouse_version: "swegemma 0.2.11, adk-submission 0.2.13, google-adk 1.36.1"
+  sandbox_python: "3.13.13"
+  scorer_env_sha: "f15c0962081bbd346766611a33a969f94a5bd887"
+  deps_envs: []
+  canaries_passed: false
+  vllm_version: "0.19.1"
+  eval_config: {timeout_seconds: 60, max_tool_calls: 40, max_time_minutes: 4, max_turns: 50}
+  sampling: {temperature: 0.2, top_p: 0.95, max_output_tokens: 16384, thinking_budget: 4096, include_thoughts: true}
+  hardware: kaggle-L4x4
+
+results: {}
+verdict: ""
+decision: ""
