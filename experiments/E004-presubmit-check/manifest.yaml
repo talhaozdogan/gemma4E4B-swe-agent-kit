@@ -1,0 +1,29 @@
+id: E004-presubmit-check
+created: 2026-10-30
+parent: E001-stock-e4b
+variable: "prompts/system.md: step 4 becomes a pre-submit check (py_compile and import each edited module; fix or git checkout on failure; never submit a broken patch; redo edits when patch_size is 0)"
+hypothesis: "Eval +1 to +2 over E001. In E001 dev, 7 submitted patches failed at import or test collection (SyntaxError, IndentationError, NameError, ImportError), and fastapi_13713 claimed a fix with patch_size 0. A compile-and-import gate before submit_patch turns some of these into working patches or smaller safe ones."
+stop_rule: "Drop if eval resolved < 9 or the eval call-cap count rises above 5 (E001: 2)."
+target: kaggle
+splits: [dev, eval]
+seeds: [0]          # screening; see docs/context/tuning-campaign.md
+
+environment:
+  git_sha: ""
+  bundle_sha256: ""
+  model: gemma-4-e4b-it-qat-w4a16-ct
+  model_revision: "kaggle models google/gemma-4/other/gemma-4-e4b-it-qat-w4a16-ct/2"
+  adapter_sha256: ""
+  wheelhouse_version: "swegemma 0.2.11, adk-submission 0.2.13, google-adk 1.36.1"
+  sandbox_python: "3.13.13"
+  scorer_env_sha: "f15c0962081bbd346766611a33a969f94a5bd887"
+  deps_envs: []
+  canaries_passed: false
+  vllm_version: "0.19.1"
+  eval_config: {timeout_seconds: 60, max_tool_calls: 40, max_time_minutes: 4, max_turns: 50}
+  sampling: {temperature: 0.2, top_p: 0.95, max_output_tokens: 16384, thinking_budget: 4096, include_thoughts: true}
+  hardware: kaggle-L4x4
+
+results: {}
+verdict: ""
+decision: ""

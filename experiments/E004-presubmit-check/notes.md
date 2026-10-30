@@ -1,0 +1,19 @@
+# E004-presubmit-check
+
+**Hypothesis.** Seven E001 dev patches broke at import or test collection (rich_3480, rich_3777, rich_3105,
+fastapi_13786, rich_4070, fastapi_15800, fastapi_14430), and fastapi_13713 announced a fix with an empty patch.
+A gate that compiles and imports each edited module before submit_patch, and redoes edits when patch_size is 0,
+should recover 1 to 2 eval tasks. Risk: 2 to 3 extra calls per task, which the 40-call cap and the ~6 h of
+headroom absorb (E001 eval: 13.2 calls per task on average, 2 call caps).
+
+**Diff.** Only `bundle/prompts/system.md`: section 4 becomes "Pre-Submit Check, Then Submission" (4 check steps;
+submission steps keep their order; the patch_size line now says to redo edits when it is 0). No braces.
+
+**Mechanism metric.** Dev: submitted patches that fail at import or collection (test_outputs) vs E001's 7.
+Eval: ended_by and resolved only.
+
+**Run.** `python kaggle/ab-run/build.py E004-presubmit-check`, push kaggle/ab-run/E004-presubmit-check.
+
+## Results
+
+(pending)
