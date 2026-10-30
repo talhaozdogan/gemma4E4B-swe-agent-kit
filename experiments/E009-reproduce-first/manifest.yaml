@@ -1,0 +1,28 @@
+id: E009-reproduce-first
+created: 2026-10-30
+parent: E002-edit-protocol
+variable: "prompts/system.md: new step 1b, reproduce first (a /tmp script made with run_command that shows the bug or calls the missing feature; run before and after the fix; submit only when it passes)"
+hypothesis: "Eval +1 to +3 over E002 (10/87). Of E002's 25 dev failures, 9 touched a gold file and still failed the tests, and 9 never executed any code before submitting; every resolved task ran code. Several rich runs submitted after 5 to 8 calls while the median run uses 14 of 40 calls and 1.5 of 4 minutes, so there is room for 2 to 4 more calls. A failing reproduction gives the model a concrete target and a check that the fix works."
+stop_rule: "Drop if eval resolved < 9, or time caps plus call caps on eval exceed 8 (E002: 5)."
+target: kaggle
+splits: [dev, eval]
+seeds: [0]          # screening; see docs/context/tuning-campaign.md
+
+environment:
+  git_sha: ""
+  bundle_sha256: ""
+  model: gemma-4-e4b-it-qat-w4a16-ct
+  model_revision: "kaggle models google/gemma-4/other/gemma-4-e4b-it-qat-w4a16-ct/2"
+  adapter_sha256: ""
+  wheelhouse_version: "swegemma 0.2.11, adk-submission 0.2.13, google-adk 1.36.1"
+  sandbox_python: "3.13.13"
+  scorer_env_sha: "f15c0962081bbd346766611a33a969f94a5bd887"
+  deps_envs: []
+  canaries_passed: false
+  vllm_version: "0.19.1"
+  eval_config: {timeout_seconds: 60, max_tool_calls: 40, max_time_minutes: 4, max_turns: 50}
+  sampling: {temperature: 0.2, top_p: 0.95, max_output_tokens: 16384, thinking_budget: 4096, include_thoughts: true}
+  hardware: kaggle-L4x4
+results: {}
+verdict: ""
+decision: ""

@@ -1,0 +1,28 @@
+id: E008-edit-anchors
+created: 2026-10-30
+parent: E002-edit-protocol
+variable: "prompts/system.md: Editing Protocol v2 anchor rules (old_string only from lines visible in the latest read; grep -n then read when the target is outside it; prefer anchor lines without quotes or backslashes, anchor on code next to docstrings and Doc(...) blocks; no escapes in new_string either)"
+hypothesis: "Eval +0 to +2 over E002 (10/87). In E002 dev, 26 edits failed with 'not found'; in 22 the old_string was not in the agent's last read of the file (10 shared no line with it), and half came from long Doc(...) blocks with backslash-escaped quotes. One of those escapes reached the code as a SyntaxError (fastapi_13713). Expect dev 'not found' to fall from 26 to under 13 and escape artefacts in edit args (old_string and new_string fields) to fall from 28 to under 10."
+stop_rule: "Drop if eval resolved < 9 or the dev 'not found' count stays above 20."
+target: kaggle
+splits: [dev, eval]
+seeds: [0]          # screening; see docs/context/tuning-campaign.md
+
+environment:
+  git_sha: ""
+  bundle_sha256: ""
+  model: gemma-4-e4b-it-qat-w4a16-ct
+  model_revision: "kaggle models google/gemma-4/other/gemma-4-e4b-it-qat-w4a16-ct/2"
+  adapter_sha256: ""
+  wheelhouse_version: "swegemma 0.2.11, adk-submission 0.2.13, google-adk 1.36.1"
+  sandbox_python: "3.13.13"
+  scorer_env_sha: "f15c0962081bbd346766611a33a969f94a5bd887"
+  deps_envs: []
+  canaries_passed: false
+  vllm_version: "0.19.1"
+  eval_config: {timeout_seconds: 60, max_tool_calls: 40, max_time_minutes: 4, max_turns: 50}
+  sampling: {temperature: 0.2, top_p: 0.95, max_output_tokens: 16384, thinking_budget: 4096, include_thoughts: true}
+  hardware: kaggle-L4x4
+results: {}
+verdict: ""
+decision: ""
