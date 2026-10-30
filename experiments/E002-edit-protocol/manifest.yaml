@@ -9,7 +9,7 @@ splits: [dev, eval]
 seeds: [0]          # screening; winners are stacked and confirmed with seeds 0 1 2 against E001 (see docs/context/tuning-campaign.md)
 
 environment:
-  git_sha: ""
+  git_sha: "a3fbba9"
   bundle_sha256: ""
   model: gemma-4-e4b-it-qat-w4a16-ct
   model_revision: "kaggle models google/gemma-4/other/gemma-4-e4b-it-qat-w4a16-ct/2"

@@ -11,7 +11,7 @@ Nov 28 – Dec 2 is validation and final selection only.
 - [x] Tokenizer check: E4B and 31B tokenizer.json identical; chat templates differ (2026-10-27)
 - [x] Task-format spec: docs/task-format.md (2026-10-27)
 - [x] Official harness installed on the Mac; gold/empty smoke on 3 tasks (rich valid; requests/httpx fail from host env)
-- [ ] Teacher smoke: DeepSeek over API in the harness on 3 rich tasks (needs DEEPSEEK_API_KEY in .env)
+- [ ] Teacher smoke: DeepSeek over API in the harness on 3 rich tasks (key is in .env as DEEP_SEEK_API_KEY; map it to DEEPSEEK_API_KEY, the name LiteLLM reads)
 - [ ] Local E4B server on the Mac (Oct 28)
 - [ ] Prove skill scripts can read /workspace in the official sandbox
 - [x] Submit a stock E4B probe (E001-stock-e4b, ref 57705122, 2026-10-27 15:09 UTC; public 0.03, same as the 31B probe)
