@@ -24,10 +24,10 @@ Started 2026-10-30 from E001 (eval 9/87, dev 5/31; experiments/E001-stock-e4b/de
 
 | ID | Variable (one) | Mechanism metric | Expected | Status |
 |---|---|---|---|---|
-| E002-edit-protocol | Editing Protocol section in system.md | edit_errors/edits < 25% (E001: 49%) | +2–4 | built |
-| E003-no-analyzer | remove the code_analyzer agent_tool | subagent_calls 0; time caps, overflows | +1–2 | built |
-| E004-presubmit-check | prompt rule: py_compile + import the package before submit_patch; revert on failure | patches that fail at import or collection (E001 dev: 7) | +1–2 | queued |
-| E005-max-out-8k | sampling max_output_tokens 16384 → 8192 | context overflows (E001: 7/118) | +0–2 | queued |
+| E002-edit-protocol | Editing Protocol section in system.md | edit_errors/edits < 25% (E001: 49%) | +2–4 | running |
+| E003-no-analyzer | remove the code_analyzer agent_tool | subagent_calls 0; time caps, overflows | +1–2 | running |
+| E004-presubmit-check | prompt rule: py_compile + import the package before submit_patch; revert on failure | patches that fail at import or collection (E001 dev: 7) | +1–2 | built |
+| E005-max-out-8k | sampling max_output_tokens 16384 → 8192 | context overflows (E001: 7/118) | +0–2 | built |
 | E006-localize-skill | BM25 localize skill (agent/skills/localize) | wrong-file rate (E001 dev: 7/26) | +1–3 | needs prereqs |
 | E007-docs-src-rule | prompt rule: create a missing module that the task's tests import (docs_src) | E001 dev: fastapi_14953, 15280 | +0–1 | idea |
 
@@ -46,4 +46,8 @@ and a write-up of the docs_src pattern.
 
 ## Log
 
-- 2026-10-30: campaign opened; E002 built (kernel ozdogant/e002-edit-protocol).
+- 2026-10-30: campaign opened. E002 and E003 running in parallel (kernels ozdogant/e002-edit-protocol,
+  ozdogant/e003-no-analyzer, pushed 09:57 UTC, pack v3). E004 and E005 built; they embed scorer_env with the
+  /workspace symlink (pack v4), which affects only skill scripts, so they stay comparable with E001.
+- Localization benchmark (tools/loc_eval.py, kernel ozdogant/loc-eval, CPU) on dev: E001's agent touched a gold
+  file in 19/31 tasks (61%) and covered all gold files in 12/31; the localize skill must beat that at top 3.
