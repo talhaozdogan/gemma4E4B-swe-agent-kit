@@ -4,3 +4,4 @@
 | --- | --- | --- | --- | --- | --- | --- |
 | 2026-10-26 16:15 | baseline-probe (Kaggle 57672077) | — | gemma-4-31b-it-qat-w4a16-ct (confirmed by user 2026-10-27) | — | 0.03 | Official Getting Started notebook, unchanged |
 | 2026-10-27 | E001-stock-e4b | ea6450c6b265 | gemma-4-e4b-it-qat-w4a16-ct, no adapter, 4 min / 40 calls | — | 0.03 (ref 57705122, submitted 15:09 UTC; checked 2026-10-29) | Probe: official sample, model + budget only; built by notebook ozdogant/e001-stock-e4b-submission v1 (sha matches) |
+| 2026-10-30 16:47 | E002-edit-protocol | a4e95e7bc862 | gemma-4-e4b-it-qat-w4a16-ct, no adapter, 4 min / 40 calls | 10/87 (dev 6/31) | pending (ref 57811776) | Probe requested by the user: E001 + Editing Protocol in system.md; zip built by notebook ozdogant/e002-edit-protocol-submission v1 (sha matches) |
