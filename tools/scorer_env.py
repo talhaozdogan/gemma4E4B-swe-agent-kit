@@ -132,6 +132,25 @@ def run_env(base: Path = BASE) -> dict:
     }
 
 
+def _point_workspace(ws: Path) -> None:
+    """Point a /workspace symlink at the sandbox about to run a command. Skill scripts run from a temporary
+    directory and open /workspace literally; the scorer's container has that path, the subprocess sandbox only
+    rewrites it inside command strings. Safe with concurrency 1 (one live sandbox at a time); never replaces a
+    real /workspace directory."""
+    link = Path("/workspace")
+    try:
+        if link.exists() and not link.is_symlink():
+            return
+        if link.is_symlink() and os.readlink(link) == str(ws):
+            return
+        tmp = Path(f"/.workspace-{os.getpid()}")
+        tmp.unlink(missing_ok=True)
+        tmp.symlink_to(ws)
+        os.replace(tmp, link)
+    except OSError:
+        pass  # not root (Mac smoke runs): skills that open /workspace fail there, as before
+
+
 def _make_sandbox_class():
     from swegemma.sandbox.subprocess import SubprocessManager
 
@@ -175,6 +194,9 @@ def _make_sandbox_class():
 
         def exec(self, sandbox_id, command, *, timeout=None):
             command = command.replace(SITE, self._site(sandbox_id)).replace("/var/tmp/", "/tmp/")
+            with self._lock:
+                ws = self._sandboxes[sandbox_id]["workspace"]
+            _point_workspace(ws)
             return super().exec(sandbox_id, command, timeout=timeout)
 
         def extract_archive_to_container(self, sandbox_id, tar_path, dest: str) -> bool:
@@ -453,6 +475,16 @@ def check_git(data: Path, instance_id: str = CANARIES[1]) -> None:
         assert res.exit_code == 0 and "+# check_git" in res.stdout, (
             f"git in a task workspace is broken (exit {res.exit_code}): {(res.stderr or res.stdout)[-800:]}")
         print(f"check_git {instance_id}: submit_patch diff OK ({len(res.stdout)} bytes)", flush=True)
+        # Skill scripts: a script file that opens /workspace literally (not rewritten, as in ADK's wrapper)
+        with mgr._lock:
+            ws = mgr._sandboxes[sid]["workspace"]
+        (ws / ".check_skill.py").write_text("import os; os.chdir('/'); print(os.path.isdir('/workspace/.git'))\n")
+        res = mgr.exec(sid, "python3 /workspace/.check_skill.py")
+        (ws / ".check_skill.py").unlink()
+        ok = res.exit_code == 0 and res.stdout.strip() == "True"
+        if os.geteuid() == 0:
+            assert ok, f"skill scripts cannot see /workspace: {(res.stderr or res.stdout)[-400:]}"
+        print(f"check_git {instance_id}: skill scripts see /workspace: {ok}", flush=True)
     finally:
         mgr.stop(sid)
 
