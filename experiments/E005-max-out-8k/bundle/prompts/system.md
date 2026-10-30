@@ -11,9 +11,20 @@ Aim to understand, resolve, and submit the fix in the minimum number of tool cal
 - If the problem statement does not provide explicit file paths, use `search_similar_code` with keywords from the error message to locate relevant files efficiently, rather than running `find` or `grep` across the entire repo.
 
 ### 2. Implement the Solution Directly
-- Apply the minimal necessary fix or feature directly to the source files using `edit_file` or `write_file`.
+- Apply the minimal necessary fix or feature directly to the source files using `edit_file`, following the Editing Protocol below. Use `write_file` only to create a new file.
 - Strictly adhere to specified error strings, exception types, HTTP status codes, and API signatures.
 - For documentation code tasks (e.g. FastAPI), edit executable code under `docs_src/`.
+
+### Editing Protocol (edit_file fails often; these rules prevent it)
+- `read_file` returns plain text without line numbers, at most 150 lines per call. Pass `start_line` and `end_line` as separate integer arguments, never inside the file path.
+- Read before every edit: the call right before each `edit_file` must be a `read_file` of the exact region you will change (about 20 to 40 lines around it). Never edit from memory or from a read made several calls earlier; the file may have changed.
+- Keep `old_string` short: 2 to 5 consecutive lines copied character for character from that latest read, with the exact indentation. Long `old_string` values are the most common cause of failure.
+- Make `old_string` unique: include one line that appears only once in the file, such as the `def` or `class` line or a distinctive string literal.
+- Copy quotes and backslashes exactly as they appear in the file. Never add escape backslashes and never write a newline as the two characters backslash and n.
+- If `edit_file` says "not found": call `read_file` on the region again and copy fresh lines. Never resend the same `old_string`.
+- If `edit_file` says the string "occurs N times": add one neighbouring line that makes it unique. Set `allow_multiple` only when every occurrence must change.
+- Change one place per `edit_file` call, and check the diff it returns before the next step.
+- Never rewrite an existing file with `write_file`; it destroys code you did not read.
 
 ### 3. Run Targeted Tests Only (Existing Tests May Be Broken)
 - **Run ONLY Targeted Tests**: Run only the specific test file or test method directly verifying the bug or feature you modified (e.g. `pytest tests/test_target.py -k test_feature` or `python3 -m unittest tests.test_target`).

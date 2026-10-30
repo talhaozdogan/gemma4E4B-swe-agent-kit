@@ -20,14 +20,21 @@ Started 2026-10-30 from E001 (eval 9/87, dev 5/31; experiments/E001-stock-e4b/de
 4. **Re-fit the budget** (time and call caps) on the stacked bundle, since new rules add calls. The 12 h limit
    has about 6 h of headroom. Then run /budget-check.
 
-## Queue (ordered by expected eval gain per run; mechanisms from the E001 dev analysis)
+**Method change (2026-10-30, after E002): greedy forward selection.** Each screen now changes one variable
+against the current best bundle (E002) instead of E001, so a kept change is tested in the context it will ship in
+and the stack builds as we go. A screen can still be judged against E001 too, since all runs share the eval set.
+The confirmation step (3 seeds against E001's 3 seeds) is unchanged.
+
+## Queue (ordered by expected eval gain per run; mechanisms from the E001 and E002 dev analyses)
 
 | ID | Variable (one) | Mechanism metric | Expected | Status |
 |---|---|---|---|---|
-| E002-edit-protocol | Editing Protocol section in system.md | edit_errors/edits < 25% (E001: 49%) | +2–4 | running |
-| E003-no-analyzer | remove the code_analyzer agent_tool | subagent_calls 0; time caps, overflows | +1–2 | running |
-| E004-presubmit-check | prompt rule: py_compile + import the package before submit_patch; revert on failure | patches that fail at import or collection (E001 dev: 7) | +1–2 | built |
-| E005-max-out-8k | sampling max_output_tokens 16384 → 8192 | context overflows (E001: 7/118) | +0–2 | built |
+| E002-edit-protocol | Editing Protocol section in system.md | edit_errors/edits < 25% (E001: 49%) | +2–4 | **kept**: eval 10/87, dev 6/31, dev edit errors 32% |
+| E003-no-analyzer | remove the code_analyzer agent_tool | subagent_calls 0; time caps, overflows | +1–2 | dropped for now (dev 4/31) |
+| E004-presubmit-check | prompt rule: py_compile + import the package before submit_patch; revert on failure | broken patches (E002 dev: 4) | +1–2 | built on E002 |
+| E005-max-out-8k | sampling max_output_tokens 16384 → 8192 | context overflows (E002 dev: 4) | +0–2 | built on E002 |
+| E008-edit-anchors | Editing Protocol v2: anchors from the latest read, no quote or backslash lines, no escapes | dev "not found" (E002: 26) | +0–2 | built on E002 |
+| E009-reproduce-first | step 1b: /tmp repro script before and after the fix | right file, wrong fix (E002 dev: 9 of 25) | +1–3 | built on E002 |
 | E006-localize-skill | BM25 localize skill v2 (agent/skills/localize) | wrong-file rate (E001 dev: 7/26) | +0–2 | prereqs done; lower priority (see log) |
 | E007-docs-src-rule | prompt rule: create a missing module that the task's tests import (docs_src) | E001 dev: fastapi_14953, 15280 | +0–1 | idea |
 
@@ -41,8 +48,8 @@ Prerequisites for skill experiments (E006 and later):
   vLLM 0.19.1's gemma4 parser hangs on unquoted arrays containing `]`. Skill instructions should pass
   object (key-value) args, and the scripts should take long options.
 
-Later candidates, not yet backed by data: temperature, thinking_budget, the "under 8–10 turns" line in system.md,
-and a write-up of the docs_src pattern.
+Later candidates, not yet backed by data: temperature, thinking_budget, the "under 8–10 turns" line in system.md
+(E009 may show whether it holds runs back), and a write-up of the docs_src pattern.
 
 ## Log
 
@@ -65,3 +72,12 @@ and a write-up of the docs_src pattern.
   are bare PR titles; no lexical method finds `_compat/v2.py` from them.
 - Skill prerequisites done: /workspace symlink in scorer_env (pack v4, preflight asserts it); skills take
   key-value args (localize --query, run-tests --targets as one string), never lists.
+- E002 done (kernel ozdogant/e002-edit-protocol, 4.2 h, concurrency 1): eval 10/87 vs 9/87, dev 6/31 vs 5/31
+  (both NOISE). Mechanism moved: dev edit errors 49% -> 32%, "occurs N times" 20 -> 0, identical retries 14 -> 3.
+  Costs: median eval calls 9 -> 14, dev overflows 1 -> 4. Kept; parent of the next screens.
+- E002 dev failures (25): right file, wrong fix 9; wrong file 5 (+1); broken patch 4 (3 SyntaxError, 1 circular
+  import); missing docs_src module 1; no patch 4. 22 of 26 remaining "not found" edits use text that is not in the
+  last read (half in fastapi `Doc(...)` blocks with escapes). 9 of 25 failures never ran any code; all 6 resolved
+  tasks ran pytest. These give E008 (anchors) and E009 (reproduce first); E004 and E005 re-parented onto E002.
+- Run order note: compare partial eval counts in execution order (task_results.jsonl task_index), not eval.txt
+  order. E001 first-N: 5/41, 7/69.

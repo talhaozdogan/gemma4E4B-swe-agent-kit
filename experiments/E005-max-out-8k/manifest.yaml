@@ -1,9 +1,9 @@
 id: E005-max-out-8k
 created: 2026-10-30
-parent: E001-stock-e4b
+parent: E002-edit-protocol   # re-parented 2026-10-30 before any run (greedy forward selection)
 variable: "configs/sampling.yaml: max_output_tokens 16384 -> 8192"
-hypothesis: "Eval +0 to +2 over E001. vLLM reserves max_output_tokens from the 32,768-token context, so 16384 caps the prompt at 16k; 7 of 118 E001 tasks (6 eval, 1 dev) died with ContextWindowExceededError. The largest E001 dev completion was 2,367 tokens plus a 4,096 thinking budget, so 8192 leaves room while allowing ~24k of input."
-stop_rule: "Drop if eval resolved < 9 or any finish_reason=length truncation breaks tool calls (sandbox errors rise)."
+hypothesis: "Eval +0 to +2 over E002 (10/87). E002 rereads raised dev overflows from 1 to 4 and median eval calls from 9 to 14, so the input cap now binds more often. Earlier evidence: vLLM reserves max_output_tokens from the 32,768-token context, so 16384 caps the prompt at 16k; 7 of 118 E001 tasks (6 eval, 1 dev) died with ContextWindowExceededError. The largest E001 dev completion was 2,367 tokens plus a 4,096 thinking budget, so 8192 leaves room while allowing ~24k of input."
+stop_rule: "Drop if eval resolved < 9 (parent 10) or any finish_reason=length truncation breaks tool calls (sandbox errors rise)."
 target: kaggle
 splits: [dev, eval]
 seeds: [0]          # screening; see docs/context/tuning-campaign.md

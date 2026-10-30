@@ -1,9 +1,9 @@
 id: E004-presubmit-check
 created: 2026-10-30
-parent: E001-stock-e4b
+parent: E002-edit-protocol   # re-parented 2026-10-30 before any run (greedy forward selection)
 variable: "prompts/system.md: step 4 becomes a pre-submit check (py_compile and import each edited module; fix or git checkout on failure; never submit a broken patch; redo edits when patch_size is 0)"
-hypothesis: "Eval +1 to +2 over E001. In E001 dev, 7 submitted patches failed at import or test collection (SyntaxError, IndentationError, NameError, ImportError), and fastapi_13713 claimed a fix with patch_size 0. A compile-and-import gate before submit_patch turns some of these into working patches or smaller safe ones."
-stop_rule: "Drop if eval resolved < 9 or the eval call-cap count rises above 5 (E001: 2)."
+hypothesis: "Eval +1 to +2 over E002 (10/87). E002 dev: 4 submitted patches break collection (3 SyntaxError incl. one from escaped quotes in new_string, 1 circular import). Earlier evidence: In E001 dev, 7 submitted patches failed at import or test collection (SyntaxError, IndentationError, NameError, ImportError), and fastapi_13713 claimed a fix with patch_size 0. A compile-and-import gate before submit_patch turns some of these into working patches or smaller safe ones."
+stop_rule: "Drop if eval resolved < 9 (parent 10) or the eval call-cap count rises above 5 (E002: 1)."
 target: kaggle
 splits: [dev, eval]
 seeds: [0]          # screening; see docs/context/tuning-campaign.md

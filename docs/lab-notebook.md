@@ -11,6 +11,19 @@ One dated entry per experiment or decision, newest first. Numbers always carry t
 - Decision: keep as parent for E002
 -->
 
+## 2026-10-30 — E002-edit-protocol: eval 10/87, dev 6/31 (NOISE); edit errors 49% -> 32%; kept
+
+- Run: kernel ozdogant/e002-edit-protocol (git a3fbba9, bundle a4e95e7b…), 4xL4, seed 0, concurrency 1, 4.2 h.
+- Variable: Editing Protocol section in system.md (one variable vs E001).
+- Eval 10/87 vs E001 9/87 (discordant 2 vs 3); dev 6/31 vs 5/31 (1 vs 2). Referee-style verdict: NOISE.
+- Mechanism (dev): edit errors 27/84 (32%) vs 52/107 (49%); "occurs N times" 0 vs 20; identical retries 3 vs 14.
+  Eval edit errors 98/235 (42%; E001 not counted). Costs: median eval calls 14 vs 9; dev overflows 4 vs 1;
+  1 dev and 2 eval tool calls dropped (a 7k-char edit_file call written inside the thought; E001: 0).
+- Budget: 120-task agent time median 4.02 h (E001 3.70 h), SAFE.
+- Decision: keep; parent of the next screens (greedy forward). E004/E005 re-parented onto E002 before running;
+  E008-edit-anchors and E009-reproduce-first built from the E002 dev analysis (tuning-campaign.md log).
+- E003-no-analyzer: dev 4/31, overflows 5; cancelled mid-eval for quota; dropped for now.
+
 ## 2026-10-29 — E001-stock-e4b baseline run 2: eval 9/87, dev 5/31
 
 - Run: kernel ozdogant/e001-stock-e4b-baseline v2 (git 8b85b32), 4xL4, stock E001 bundle, seed 0, 4.05 h session.

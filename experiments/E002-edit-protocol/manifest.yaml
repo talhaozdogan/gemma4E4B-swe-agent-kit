@@ -10,7 +10,7 @@ seeds: [0]          # screening; winners are stacked and confirmed with seeds 0 
 
 environment:
   git_sha: "a3fbba9"
-  bundle_sha256: ""
+  bundle_sha256: "a4e95e7bc8627945347008f7577437687238327c71061fb0f28df577f79e1005"
   model: gemma-4-e4b-it-qat-w4a16-ct
   model_revision: "kaggle models google/gemma-4/other/gemma-4-e4b-it-qat-w4a16-ct/2"
   adapter_sha256: ""
@@ -18,12 +18,20 @@ environment:
   sandbox_python: "3.13.13"
   scorer_env_sha: "f15c0962081bbd346766611a33a969f94a5bd887"
   deps_envs: []
-  canaries_passed: false
+  canaries_passed: true
   vllm_version: "0.19.1"
   eval_config: {timeout_seconds: 60, max_tool_calls: 40, max_time_minutes: 4, max_turns: 50}
   sampling: {temperature: 0.2, top_p: 0.95, max_output_tokens: 16384, thinking_budget: 4096, include_thoughts: true}
   hardware: kaggle-L4x4
 
-results: {}
-verdict: ""
-decision: ""
+results:
+  kernel: ozdogant/e002-edit-protocol
+  eval_s0: {resolved: 10, total: 87, vs_E001: "9/87; discordant 5 (2 vs 3); NOISE"}
+  dev_s0: {resolved: 6, total: 31, vs_E001: "5/31; discordant 3 (1 vs 2); NOISE"}
+  dev_edit_error_rate: "27/84 = 32% (E001 52/107 = 49%)"
+  eval_edit_error_rate: "98/235 = 42%"
+  dev_overflows: "4 (E001 1)"
+  budget_120_tasks: "median 4.02 h agent time, SAFE"
+  results_dir: eval/results/E002-edit-protocol/
+verdict: "NOISE on resolved (screen, seed 0); mechanism metric moved (49% -> 32%)"
+decision: "keep; parent of the next screens"

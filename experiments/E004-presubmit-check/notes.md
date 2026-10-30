@@ -1,5 +1,14 @@
 # E004-presubmit-check
 
+**Re-parented (2026-10-30, before any run).** The bundle is now E002's bundle plus this one change; the
+parent is E002-edit-protocol (eval 10/87, dev 6/31). Reason: greedy forward selection (campaign doc). The E001-based
+bundle that was built first is not used.
+
+**E002 dev evidence.** Of E002's 25 dev failures, 4 submitted a patch that breaks test collection:
+3 SyntaxError (fastapi_13713 from `\"` escapes written into code, fastapi_14479 unmatched paren, fastapi_15800)
+and 1 circular import (rich_3938). py_compile catches the first three, the import step the fourth.
+Mechanism metric is now compared with E002's 4.
+
 **Hypothesis.** Seven E001 dev patches broke at import or test collection (rich_3480, rich_3777, rich_3105,
 fastapi_13786, rich_4070, fastapi_15800, fastapi_14430), and fastapi_13713 announced a fix with an empty patch.
 A gate that compiles and imports each edited module before submit_patch, and redoes edits when patch_size is 0,
