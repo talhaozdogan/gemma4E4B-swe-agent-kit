@@ -143,6 +143,8 @@ def run_split(args) -> int:
     out.mkdir(parents=True, exist_ok=False)
     ids = [l.strip() for l in args.ids.read_text().splitlines() if l.strip() and not l.startswith("#")]
 
+    if args.concurrency > 1 and "skills:" in (args.bundle / "agent.yaml").read_text():
+        raise SystemExit("bundles with skills need --concurrency 1 (scorer_env points one /workspace link at the live sandbox)")
     wheels = scorer_env.apply(args.data)
     scorer_env.prepare(args.data, sorted(set(ids) | set(scorer_env.CANARIES)))
     env = scorer_env.run_env()
@@ -170,13 +172,13 @@ def run_split(args) -> int:
         events_compaction_config=EventsCompactionConfig(compaction_interval=15, overlap_size=2,
                                                         token_threshold=14336, event_retention_size=5),
         graph_dir=str(args.data / "graphs"), embeddings_dir=str(args.data / "embeddings"), wheels_dir=wheels,
-        task_ids=ids, concurrency=1, verbose=False, display_mode="quiet",
+        task_ids=ids, concurrency=args.concurrency, verbose=False, display_mode="quiet",
     )
     (out / "env.json").write_text(json.dumps({
         **env, "split": args.split, "n_tasks": len(ids), "bundle": str(args.bundle), "model": model,
         "model_path": str(args.model_path), "budget": budget,
         "server": json.loads(args.server_info.read_text()) if args.server_info else {"vllm_cmd": server.build_cmd()},
-        "concurrency": 1, "deadline_epoch": args.deadline, "argv": sys.argv,
+        "concurrency": args.concurrency, "deadline_epoch": args.deadline, "argv": sys.argv,
     }, indent=1))
 
     evaluator = Evaluator(config)
@@ -266,6 +268,8 @@ def main() -> int:
     r.add_argument("--out", type=Path, required=True)
     r.add_argument("--deadline", type=float, default=float("inf"), help="epoch s; later tasks are skipped")
     r.add_argument("--keep-text", action="store_true", help="dev only: keep patches and traces")
+    r.add_argument("--concurrency", type=int, default=1,
+                   help="1 = scorer-like (timings valid for /budget-check); >1 = screening only, no skills (one /workspace link)")
     r.add_argument("--server-info", type=Path, help="json from the notebook that started vLLM (cmd, startup, versions)")
     args = ap.parse_args()
     return run_split(args)

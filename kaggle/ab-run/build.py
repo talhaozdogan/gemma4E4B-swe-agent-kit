@@ -1,27 +1,39 @@
-"""Build an A/B run notebook for one experiment: `python kaggle/ab-run/build.py <experiment id>`.
-Same session and settings as the E001 baseline (kaggle/e001-baseline): Kaggle 4xL4, offline, scorer_env from the
-scorer-env-pack kernel, Getting Started serving config, concurrency 1, dev (traces kept) then eval (scores only).
-Only the bundle differs: experiments/<id>/bundle. Writes kaggle/ab-run/<id>/ (notebook + kernel-metadata.json,
-kernel ozdogant/<id lowercased>)."""
+"""Build an A/B session notebook: `python kaggle/ab-run/build.py ARM [ARM ...] [--concurrency N] [--hours H]
+[--splits dev,eval] [--name NAME]`. Each ARM is an experiment id with experiments/<id>/bundle.
+
+Kaggle 4xL4, offline, scorer_env from the scorer-env-pack kernel, Getting Started serving config. For each split,
+each arm runs in turn (dev keeps traces, eval keeps scores only); arms share the vLLM server when their serving
+commands match. Concurrency 1 reproduces the scorer (E001 baseline settings; timings valid for /budget-check).
+Concurrency > 1 is for screening only: put the parent (E001) in the same session as a control arm.
+--hours stops starting new tasks after H hours so the session ends cleanly and its output is saved (quota).
+Writes kaggle/ab-run/<name>/ (notebook + kernel-metadata.json, kernel ozdogant/<name lowercased>)."""
+import argparse
 import json
 from pathlib import Path
 
-import sys
-EXP = sys.argv[1]
+ap = argparse.ArgumentParser()
+ap.add_argument("arms", nargs="+")
+ap.add_argument("--concurrency", type=int, default=1)
+ap.add_argument("--hours", type=float, default=11 + 20 / 60)
+ap.add_argument("--splits", default="dev,eval")
+ap.add_argument("--name")
+A = ap.parse_args()
+NAME = A.name or A.arms[0]
 ROOT = Path(__file__).resolve().parent.parent.parent
-HERE = ROOT / "kaggle" / "ab-run" / EXP
+HERE = ROOT / "kaggle" / "ab-run" / NAME
 HERE.mkdir(parents=True, exist_ok=True)
 STEP1 = False
-BUNDLE = ROOT / "experiments" / EXP / "bundle"
-assert BUNDLE.is_dir(), BUNDLE
+for arm in A.arms:
+    assert (ROOT / "experiments" / arm / "bundle").is_dir(), arm
 TOOLS = {n: (ROOT / "tools" / n).read_text() for n in ("scorer_env.py", "agent_eval.py", "serving_check.py")}
 SPLITS = {n: (ROOT / "eval" / n).read_text() for n in ("dev.txt", "eval.txt")}
-BUNDLE_FILES = {str(p.relative_to(BUNDLE)): p.read_text() for p in sorted(BUNDLE.rglob("*")) if p.is_file()}
+ARMS = {arm: {str(p.relative_to(ROOT / "experiments" / arm / "bundle")): p.read_text()
+               for p in sorted((ROOT / "experiments" / arm / "bundle").rglob("*")) if p.is_file()} for arm in A.arms}
 
-setup = r'''import glob, hashlib, importlib, io, json, os, shutil, subprocess, sys, time, zipfile
+setup = f"HOURS = {A.hours!r}\nCONCURRENCY = {A.concurrency!r}\nSPLIT_ORDER = {A.splits.split(',')!r}\n" + r'''import glob, hashlib, importlib, io, json, os, shutil, subprocess, sys, time, zipfile
 from pathlib import Path
 T0 = time.time()
-DEADLINE = T0 + 11 * 3600 + 20 * 60  # no new task starts after 11 h 20 min (Kaggle stops sessions at 12 h)
+DEADLINE = T0 + HOURS * 3600  # no new task starts after this (Kaggle stops sessions at 12 h; quota may stop sooner)
 W = Path('/kaggle/working')
 gpus = subprocess.run(['nvidia-smi', '-L'], capture_output=True, text=True).stdout
 print(gpus)
@@ -57,23 +69,24 @@ print('data', DATA, '| model', MODEL_PATH, '| wheels', len(wheels), f'| setup {t
 write = "\n".join([
     "TOOLS = " + repr(TOOLS),
     "SPLITS = " + repr(SPLITS),
-    "BUNDLE_FILES = " + repr(BUNDLE_FILES),
-    f"EXP = {EXP!r}",
+    "ARMS = " + repr(ARMS),
     r'''for n, src in TOOLS.items(): (W / n).write_text(src)
 for n, src in SPLITS.items(): (W / n).write_text(src)
-BUNDLE = W / f'bundle-{EXP}'
-for rel, src in BUNDLE_FILES.items():
-    (BUNDLE / rel).parent.mkdir(parents=True, exist_ok=True); (BUNDLE / rel).write_text(src)
-buf = io.BytesIO()
-with zipfile.ZipFile(buf, 'w', zipfile.ZIP_STORED) as zf:
-    for path in sorted(BUNDLE.rglob('*')):
-        if path.is_file():
-            info = zipfile.ZipInfo(path.relative_to(BUNDLE).as_posix(), date_time=(1980, 1, 1, 0, 0, 0))
-            info.external_attr = 0o644 << 16
-            zf.writestr(info, path.read_bytes(), compress_type=zipfile.ZIP_STORED)
-sha = hashlib.sha256(buf.getvalue()).hexdigest()
-(W / 'bundle_sha256.txt').write_text(sha)
-print(EXP, 'bundle sha256', sha)
+BUNDLES = {}
+for arm, files in ARMS.items():
+    b = BUNDLES[arm] = W / f'bundle-{arm}'
+    for rel, src in files.items():
+        (b / rel).parent.mkdir(parents=True, exist_ok=True); (b / rel).write_text(src)
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, 'w', zipfile.ZIP_STORED) as zf:
+        for path in sorted(b.rglob('*')):
+            if path.is_file():
+                info = zipfile.ZipInfo(path.relative_to(b).as_posix(), date_time=(1980, 1, 1, 0, 0, 0))
+                info.external_attr = 0o644 << 16
+                zf.writestr(info, path.read_bytes(), compress_type=zipfile.ZIP_STORED)
+    sha = hashlib.sha256(buf.getvalue()).hexdigest()
+    (W / f'bundle_sha256-{arm}.txt').write_text(sha)
+    print(arm, 'bundle sha256', sha)
 sys.path.insert(0, str(W))
 ids = sorted({l.strip() for n in SPLITS for l in (W / n).read_text().splitlines() if l.strip() and not l.startswith('#')})
 # scorer_env base + deps envs come prebuilt from the scorer-env-pack kernel (GPU sessions have no internet here)
@@ -132,21 +145,31 @@ print(subprocess.run(['nvidia-smi', '--query-gpu=memory.used', '--format=csv'], 
 assert report['PASS'], 'STEP 1 FAILED (serving check); stopping before the baseline runs'
 print(f'STEP 1 PASSED at {(time.time() - T0) / 60:.0f} min')'''
 
-serve = r'''# Server: the bundle as the scorer would serve it (LoRA flags from its adapters/, if any)
+serve = r'''# Server: shared across arms whose serving command matches (LoRA flags come from each bundle's adapters/)
 import agent_eval as ae
-server, startup_s, cmd = ae.serve(BUNDLE, MODEL_PATH)
 from importlib.metadata import version
-SERVER_INFO = W / 'server_info.json'
-SERVER_INFO.write_text(json.dumps({'vllm_cmd': cmd, 'startup_s': round(startup_s), 'vllm_version': version('vllm'),
-                                   'log': server.log_path}, indent=1))
-print(SERVER_INFO.read_text())
+server, server_cmd = None, None
 
-def run_split(split, ids_file, keep_text):
-    out = W / EXP / f'{split}-s0'
-    log = W / f'run-{split}.log'
-    argv = [sys.executable, str(W / 'agent_eval.py'), 'run', '--bundle', str(BUNDLE), '--data', str(DATA),
+def ensure_server(arm):
+    global server, server_cmd
+    cmd = ae.vllm_server(BUNDLES[arm], MODEL_PATH)[0].build_cmd()
+    if server is not None and cmd == server_cmd:
+        return
+    if server is not None:
+        shutil.copy(server.log_path, W / f'vllm-before-{arm}.log'); server.stop(); time.sleep(20)
+    server, startup_s, server_cmd = ae.serve(BUNDLES[arm], MODEL_PATH)
+    (W / f'server_info-{arm}.json').write_text(json.dumps({'vllm_cmd': server_cmd, 'startup_s': round(startup_s),
+                                                           'vllm_version': version('vllm'), 'log': server.log_path}, indent=1))
+    print(arm, 'server up in', round(startup_s), 's', flush=True)
+
+def run_split(arm, split, ids_file, keep_text):
+    ensure_server(arm)
+    out = W / arm / f'{split}-s0'
+    log = W / f'run-{arm}-{split}.log'
+    argv = [sys.executable, str(W / 'agent_eval.py'), 'run', '--bundle', str(BUNDLES[arm]), '--data', str(DATA),
             '--model-path', str(MODEL_PATH), '--ids', str(W / ids_file), '--split', split, '--out', str(out),
-            '--deadline', str(DEADLINE), '--server-info', str(SERVER_INFO)] + (['--keep-text'] if keep_text else [])
+            '--deadline', str(DEADLINE), '--server-info', str(W / f'server_info-{arm}.json'),
+            '--concurrency', str(CONCURRENCY)] + (['--keep-text'] if keep_text else [])
     p = subprocess.Popen(argv, stdout=open(log, 'w'), stderr=subprocess.STDOUT, cwd=str(W),
                          env={**os.environ, 'CUDA_VISIBLE_DEVICES': ''})
     t = time.time()
@@ -157,41 +180,39 @@ def run_split(split, ids_file, keep_text):
         for r in tr:  # aggregate only: no task ids in the log
             e = (r.get('error') or 'none').split(':')[0][:40]
             errs[e] = errs.get(e, 0) + 1
-        print(f'HEALTH {split}: {len(tr)} done, resolved {sum(bool(r.get("resolved")) for r in tr)}, '
+        print(f'HEALTH {arm} {split}: {len(tr)} done, resolved {sum(bool(r.get("resolved")) for r in tr)}, '
               f'patch>0 {sum(1 for r in tr if (r.get("agent_patch_size") or 0) > 0)}, '
               f'llm {sum(r.get("total_llm_calls") or 0 for r in tr)}, endings {errs}, '
               f'{(time.time() - t) / 60:.0f} min, session {(time.time() - T0) / 3600:.2f} h', flush=True)
         for l in open(log).read().splitlines()[-200:]:
-            if 'FATAL' in l or 'Traceback' in l or 'check_git' in l: print('LOG', l[:300], flush=True)
+            if 'FATAL' in l or 'check_git' in l: print('LOG', l[:300], flush=True)
     print(open(log).read()[-2500:])
-    assert p.returncode == 0, f'{split} run exited {p.returncode}'
+    assert p.returncode == 0, f'{arm} {split} run exited {p.returncode}'
     rows = [json.loads(l) for l in open(out / 'results.jsonl')]
     ran = [r for r in rows if not r.get('skipped')]
-    print(f'{split}: resolved {sum(r["resolved"] for r in rows)}/{len(rows)}, ran {len(ran)}, '
+    print(f'{arm} {split}: resolved {sum(r["resolved"] for r in rows)}/{len(rows)}, ran {len(ran)}, '
           f'mean {sum(r["duration_min"] for r in ran) / max(1, len(ran)):.2f} min/task')
-    print(json.load(open(out / 'drops.json'))['totals'])
+    print(arm, split, json.load(open(out / 'drops.json'))['totals'])
     return out, rows, ran'''
 
-step2 = r'''# STEP 2: dev (31 tasks), traces kept
-out_dev, rows, ran = run_split('dev', 'dev.txt', keep_text=True)
-no_llm = sum(1 for r in ran if not r.get('llm_calls'))
-assert ran and no_llm <= len(ran) // 2, f'STEP 2 FAILED: {no_llm}/{len(ran)} dev tasks made no LLM call (serving or harness broken)'
+steps = r'''# Splits in order; within each split every arm in turn
 from collections import Counter
-print('ended_by', Counter(r['ended_by'] for r in ran))
-print(f'STEP 2 DONE at {(time.time() - T0) / 60:.0f} min')'''
+for split in SPLIT_ORDER:
+    for arm in BUNDLES:
+        out, rows, ran = run_split(arm, split, f'{split}.txt', keep_text=(split == 'dev'))
+        no_llm = sum(1 for r in ran if not r.get('llm_calls'))
+        assert not ran or no_llm <= len(ran) // 2, f'{arm} {split}: {no_llm}/{len(ran)} tasks made no LLM call'
+        print(arm, split, 'ended_by', Counter(r.get('ended_by') for r in ran), f'at {(time.time() - T0) / 60:.0f} min')
+    print(f'SPLIT {split} DONE at {(time.time() - T0) / 60:.0f} min', flush=True)'''
 
-step3 = r'''# STEP 3: eval (87 tasks), scores only
-out_eval, rows, ran = run_split('eval', 'eval.txt', keep_text=False)
-print(f'STEP 3 DONE at {(time.time() - T0) / 60:.0f} min')'''
-
-finish = r'''shutil.copy(server.log_path, W / 'vllm.log')
-server.stop()
+finish = r'''if server is not None:
+    shutil.copy(server.log_path, W / 'vllm.log'); server.stop()
 for d in [W / 'bundle-probe' / 'adapters']:
     shutil.rmtree(d, ignore_errors=True)  # 50+ MB of random weights, not needed after step 1
 print(f'session {(time.time() - T0) / 3600:.2f} h')'''
 
-cells = [f"# {EXP}: dev, eval\nBuilt by `kaggle/ab-run/build.py {EXP}`; settings as the E001 baseline.",
-         setup, write, *([step1] if STEP1 else []), serve, step2, step3, finish]
+cells = [f"# {NAME}: arms {', '.join(A.arms)}; splits {A.splits}; concurrency {A.concurrency}\nBuilt by `kaggle/ab-run/build.py`.",
+         setup, write, *([step1] if STEP1 else []), serve, steps, finish]
 nb = {"nbformat": 4, "nbformat_minor": 5,
       "metadata": {"kernelspec": {"name": "python3", "display_name": "Python 3", "language": "python"},
                    "language_info": {"name": "python"}},
@@ -199,7 +220,7 @@ nb = {"nbformat": 4, "nbformat_minor": 5,
                  **({} if i == 0 else {"outputs": [], "execution_count": None})} for i, c in enumerate(cells)]}
 (HERE / "notebook.ipynb").write_text(json.dumps(nb, indent=1))
 (HERE / "kernel-metadata.json").write_text(json.dumps({
-    "id": f"ozdogant/{EXP.lower()}", "title": EXP.lower(),
+    "id": f"ozdogant/{NAME.lower()}", "title": NAME.lower(),
     "code_file": "notebook.ipynb", "language": "python", "kernel_type": "notebook", "is_private": True,
     "enable_gpu": True, "enable_tpu": False, "enable_internet": False,
     "dataset_sources": ["metric/gemma-4-developer-agent-wheelhouse"],
