@@ -41,3 +41,22 @@ mixing in Gemma's own resolved runs) before trying distillation or RL.
   rented H100.
 - RL: GRPO-style with an execution reward, timeouts penalised like failures; rollouts are minutes long, so keep
   the task set small and start from the fine-tuned adapter.
+
+## 6. Training pool build (proposed 2026-10-31; needs the user's OK before any spend)
+
+Source: SWE-rebench (https://huggingface.co/datasets/nebius/SWE-rebench, cc-by-4.0, checked 2026-10-31): ~21k
+task instances from 3,400+ Python repos (2014 to 2025-04), `filtered` split ~6.5k. Fields match our tasks.jsonl
+(instance_id, repo, base_commit, patch, test_patch, problem_statement, hints_text, created_at) plus FAIL_TO_PASS,
+PASS_TO_PASS, install_config (python version, install and test commands), requirements (pip freeze), docker image.
+
+1. Select: filtered split; exclude fastapi, rich, requests, httpx entirely (no dev/eval leakage); gold patch of 1-2
+   source files and at most ~60 changed lines (E4B's reach and the 40-call budget); test_patch present.
+2. Convert: git archive at base_commit -> snapshots/<id>.tgz; tasks.jsonl row in the competition schema.
+3. Environment: per-task venv from `requirements` with uv, on install_config's Python (uv can install it); no
+   Docker needed. Validate like calibration: gold patch resolves, empty patch fails, through swegemma's own
+   verification. Keep only valid tasks.
+4. Run: Kaggle CPU notebooks (internet on, no GPU quota): the teacher over API, ~8 tasks in parallel per session.
+   Rough estimate: 10k attempts x ~2 min / 8 = ~40 h, i.e. 4 sessions; API cost per the smoke test ~$0.01 per
+   flash attempt (~$100 for 10k; check with tools/teacher_cost.py first).
+Open: does a uv venv on the task's Python reproduce SWE-rebench's environment often enough? Measure the gold/empty
+validity rate on 50 tasks before scaling.
