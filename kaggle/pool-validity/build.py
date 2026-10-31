@@ -1,5 +1,6 @@
 """Build the training-pool validity notebook (CPU, internet on, no GPU quota):
-`python kaggle/pool-validity/build.py [N] [MIN_YEAR] [SEED] [FALLBACK] [SOURCE]` (defaults 50 2016 0 0 v1).
+`python kaggle/pool-validity/build.py [N] [MIN_YEAR] [SEED] [FALLBACK] [SOURCE] [BUILD_REQ]` (defaults 50 2016 0 0 v1 0).
+BUILD_REQ 1 = scorer_env SCORER_BUILD_REQUIRES (repo build backends in the deps env, editable install redone).
 SOURCE v2 = SWE-rebench-V2 Python rows with clean labels (code A, intent complete); their statement is the raw PR
 title + body (`pr_description`), like the competition's, and hints are empty (training/PLAN.md 6b).
 
@@ -16,7 +17,8 @@ from pathlib import Path
 
 HERE = Path(__file__).parent
 ROOT = HERE.parent.parent
-ARGS = sys.argv[1:] + ["50", "2016", "0", "0", "v1"][len(sys.argv) - 1:]
+ARGS = sys.argv[1:] + ["50", "2016", "0", "0", "v1", "0"][len(sys.argv) - 1:]
+BUILD_REQ = int(ARGS[5])
 N, MIN_YEAR, SEED, FALLBACK = [int(x) for x in ARGS[:4]]
 SOURCE = ARGS[4]
 assert SOURCE in ("v1", "v2"), SOURCE
@@ -106,6 +108,7 @@ envs = "\n".join([
     "Path('/kaggle/working/scorer_env.py').write_text(" + repr(SCORER_ENV) + ")",
     "sys.path.insert(0, '/kaggle/working')",
     f"os.environ['SCORER_FALLBACK_LATEST'] = '{FALLBACK}'",
+    f"os.environ['SCORER_BUILD_REQUIRES'] = '{BUILD_REQ}'",
     "import scorer_env, time",
     "t0 = time.time(); scorer_env.build_base(DATA); print(f'scorer base ready in {time.time() - t0:.0f} s')",
     "t0 = time.time(); status = scorer_env.prepare(POOL)",

@@ -60,6 +60,10 @@ DEPS_CACHE = Path(os.environ.get("SCORER_DEPS_CACHE", str(BASE) + "-deps"))
 # Training-pool builds only (never set for competition data): if the as-of-date install fails, retry with the
 # newest versions; meta.json records it and gold/empty calibration decides whether the task stays valid.
 FALLBACK_LATEST = os.environ.get("SCORER_FALLBACK_LATEST") == "1"
+# Training-pool builds only: add the repo's [build-system] requires to its deps environment and redo the editable
+# install after linking it (the scorer image only has setuptools/poetry-core/hatchling/flit-core/pdm-backend, so
+# e.g. setuptools_scm repos lose their package metadata). Gold/empty calibration still decides validity.
+BUILD_REQUIRES = os.environ.get("SCORER_BUILD_REQUIRES") == "1"
 # Where each repo keeps its test requirements; the first source present in the task's snapshot wins.
 #   req:<file>    pip requirements file (its -e/-r lines are followed)
 #   group:<name>  PEP 735 [dependency-groups] in pyproject.toml
@@ -347,6 +351,9 @@ def build_deps_env(data: Path, repo: str, month: str, cache: Path = DEPS_CACHE, 
                 tf.extractall(ws, filter="fully_trusted")
             reqs = _requirements(ws, repo) + [f"{ws}{x[1:]}" if x.startswith(".[") else x  # .[extras]: the workspace
                                               for x in src.get("extra_requirements") or []]
+            if BUILD_REQUIRES and (ws / "pyproject.toml").exists():
+                import tomllib
+                reqs += tomllib.loads((ws / "pyproject.toml").read_text()).get("build-system", {}).get("requires", [])
             req_file = ws / ".scorer_env_requirements.txt"
             req_file.write_text("\n".join(reqs) + "\n")
             first_stderr = ""
@@ -406,6 +413,9 @@ def _link_task_deps(docker, container_id: str, repo: str, config=None) -> None:
         target = build_deps_env(Path(config.tasks_path).parent, task_repo, created_at[:7])
     if (target / "meta.json").exists():
         docker.exec(container_id, f"echo {target} > {SITE}/zy_task_deps.pth")
+        if BUILD_REQUIRES:  # the harness's editable install ran before the deps (and their build backends) were linked
+            docker.exec(container_id, "pip install --no-index --no-build-isolation --no-deps -e /workspace "
+                                      ">/dev/null 2>&1 || true")
 
 
 _applied = threading.Lock()
