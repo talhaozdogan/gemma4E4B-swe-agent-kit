@@ -146,3 +146,18 @@ scorer-like env differs). Decision: no change to the screening plan; keep public
 - E002 public 0.03 (ref 57811776), equal to E001.
 - Decision: prompt-only screening is at its resolution limit; next work is the teacher pilot on the pool (needs the
   user's OK for spend) and the 3-seed concurrency-1 confirmation of E004 after the quota reset.
+
+## 2026-10-31 deterministic skills: infrastructure and model-free checks
+
+- Skills now run at concurrency > 1: ADK runs a skill as `cd <workspace> && python3 <wrapper>` in the task's sandbox,
+  so agent/skills/*/scripts find the repo through $PWD (no /workspace link); tools/agent_eval.py allows such bundles.
+- run-tests v2: auto targets (test_<module>.py, then files using the edited function/class names, then importers),
+  every failure rerun on the original code from a saved diff (restored and verified; healed on the next call if
+  interrupted), 50 s budget. Verdicts: PASS, FIX (error raised inside an edited file), CHECK (a passing test now sees
+  different behaviour), WRONG TARGET / NO TARGETS, UNKNOWN. check-patch: import check of edited modules.
+- tools/skill_check.py, kernel ozdogant/skill-check v6 (CPU, 31 dev tasks, concurrency 4, no model): gold patch ->
+  run-tests PASS 23 / CHECK 5 / FIX 0, check-patch OK 31/31; gold + injected raise -> FIX 14 / CHECK 4 / PASS 7 /
+  NO TARGETS 2; edit intact 58/58; max 30 s. localize: gold file in top 5 for 19/31 (title only).
+- E013-run-tests-skill and E014-check-patch-skill (parent E004) built and validated. Notebooks screen-skills-dev
+  (E013 + E014, dev only, ~1.2 h session) and screen-skills (control + both, dev + eval, ~5 h) built, not pushed:
+  GPU quota is the constraint.
