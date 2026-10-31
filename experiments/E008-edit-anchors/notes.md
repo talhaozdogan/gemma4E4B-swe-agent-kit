@@ -26,4 +26,12 @@ escape bullet now also covers new_string. No braces.
 
 ## Results
 
-(pending)
+2026-10-31, screen-1031 v2 (kernel ozdogant/screen-1031, concurrency 4, seed 0, in-session control E002; results eval/results/E008-edit-anchors/screen-1031/). Control: dev 3/31, eval 13/87.
+
+dev 5/31 (control 3), eval stopped by the session cap after 50 tasks: 9/50 vs control 6/50 on the same
+tasks (5 wins, 2 losses). Target metric did not move: dev "not found" 20 vs control 21 (stop rule: > 20), 17/20
+not in the last read. Escape failures fell (failed edits with escapes 0 vs 6). Not-found causes (dev): retyped or
+merged docstring lines (partial lines 6), edits to regions never read, e.g. imports after reading lines 800-900
+(none of the lines 9), indent only 2. These are copy-fidelity errors of a 4B model; more prompt rules will not
+fix them; they are a LoRA target. Other signals were good (0 time caps, patch>0 29, pytest in 28 tasks), so the
+"grep -n then read" part may matter; it overlaps E010 (grep localization).

@@ -25,4 +25,9 @@ Eval: ended_by and resolved only.
 
 ## Results
 
-(pending)
+2026-10-31, screen-1031 v2 (kernel ozdogant/screen-1031, concurrency 4, seed 0, in-session control E002; results eval/results/E004-presubmit-check/screen-1031/). Control: dev 3/31, eval 13/87.
+
+dev 3/31 (control 3), eval 13/87 (control 13; discordant 4 vs 4, NOISE). Mechanism moved: patches whose
+test log shows a SyntaxError/IndentationError 5 -> 1, patch>0 24 -> 27, a compile/diff/test step in the 3 calls
+before submit 19 -> 24 tasks; time caps 9 vs 11; call caps 0. Cost: tasks running pytest 23 -> 17 (the check
+replaces some tests). Stop rule (eval < 9 or call caps > 5) not met. Decision: keep; E004 becomes the parent.

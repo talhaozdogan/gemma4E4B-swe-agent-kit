@@ -31,10 +31,12 @@ The confirmation step (3 seeds against E001's 3 seeds) is unchanged.
 |---|---|---|---|---|
 | E002-edit-protocol | Editing Protocol section in system.md | edit_errors/edits < 25% (E001: 49%) | +2–4 | **kept**: eval 10/87, dev 6/31, dev edit errors 32% |
 | E003-no-analyzer | remove the code_analyzer agent_tool | subagent_calls 0; time caps, overflows | +1–2 | dropped for now (dev 4/31) |
-| E004-presubmit-check | prompt rule: py_compile + import the package before submit_patch; revert on failure | broken patches (E002 dev: 4) | +1–2 | built on E002 |
-| E005-max-out-8k | sampling max_output_tokens 16384 → 8192 | context overflows (E002 dev: 4) | +0–2 | built on E002 |
-| E008-edit-anchors | Editing Protocol v2: anchors from the latest read, no quote or backslash lines, no escapes | dev "not found" (E002: 26) | +0–2 | built on E002 |
-| E009-reproduce-first | step 1b: /tmp repro script before and after the fix | right file, wrong fix (E002 dev: 9 of 25) | +1–3 | built on E002 |
+| E004-presubmit-check | prompt rule: py_compile + import the package before submit_patch; revert on failure | broken patches (E002 dev: 4) | +1–2 | **kept, new parent** (screen-1031: eval 13 vs 13, broken patches 5 -> 1) |
+| E005-max-out-8k | sampling max_output_tokens 16384 → 8192 | context overflows (E002 dev: 4) | +0–2 | hold (screen-1031: overflows 2 -> 0, eval 10 vs 13) |
+| E008-edit-anchors | Editing Protocol v2: anchors from the latest read, no quote or backslash lines, no escapes | dev "not found" (E002: 26) | +0–2 | not stacked (not found 20 vs 21; partial eval 9/50 vs 6/50) |
+| E009-reproduce-first | step 1b: /tmp repro script before and after the fix | right file, wrong fix (E002 dev: 9 of 25) | +1–3 | dropped (step followed in 2/31 dev tasks) |
+| E010-grep-localize | step 1: grep for identifiers instead of search_similar_code | first localization call; wrong file (screen dev) | +0–2 | built on E004 |
+| E011-worked-example | one short brace-free example session in system.md | edit errors, check@end, pytest use | +0–2 | built on E004 |
 | E006-localize-skill | BM25 localize skill v2 (agent/skills/localize) | wrong-file rate (E001 dev: 7/26) | +0–2 | prereqs done; lower priority (see log) |
 | E007-docs-src-rule | prompt rule: create a missing module that the task's tests import (docs_src) | E001 dev: fastapi_14953, 15280 | +0–1 | idea |
 
@@ -97,3 +99,13 @@ Later candidates, not yet backed by data: temperature, thinking_budget, the "und
   speed 5 arms x (31+87) tasks need ~8 h, so the 5.5 h cap gives dev for all arms, eval for E002/E004/E005, part of
   E008 and likely none of E009 (split order dev-all-arms then eval arm by arm). Next screen: scale the session cap
   by the measured slowdown for all arms equally, or run 2 arms per session.
+- 2026-10-31: screen-1031 v2 done (5.6 h, COMPLETE). Eval (in-session control E002 13/87): E004 13 (4 vs 4),
+  E005 10 (3 vs 6), E008 9/50 vs 6/50 on its 50 tasks (5 vs 2), E009 not reached. Dev mechanisms (scratch
+  arms.py/edits.py/notfound.py): E004 broken patches 5 -> 1, patch>0 24 -> 27; E005 overflows 2 -> 0; E008 "not
+  found" 20 vs 21 (escapes fell); E009 repro script in 2/31 tasks, never before the first edit. Decisions: E004
+  kept (new parent), E005 hold, E008 not stacked, E009 dropped.
+- Pattern: E4B does not follow added workflow steps (E009) and cannot copy text verbatim on demand (E008: 17/20
+  misses not in the last read, merged docstring lines). Prompt rules that ask for a new behaviour fail; rules that
+  remove a bad instruction or add a cheap check work (E002 uniqueness, E004 compile check). Copy fidelity and
+  reproduction go to LoRA. Next prompt screens target instructions that point the model at the wrong thing
+  (E010: step 1 recommends the weakest localization tool) and show the whole sequence once (E011).

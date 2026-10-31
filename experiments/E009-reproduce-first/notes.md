@@ -19,4 +19,8 @@ a gold file (E002: 6 of 21); time and call caps.
 
 ## Results
 
-(pending)
+2026-10-31, screen-1031 v2 (kernel ozdogant/screen-1031, concurrency 4, seed 0, in-session control E002; results eval/results/E009-reproduce-first/screen-1031/). Control: dev 3/31, eval 13/87.
+
+dev 3/31 (control 3), 6 time caps (control 4); eval not reached (session cap). The step was not followed:
+calls mentioning a repro script appear in 2/31 dev tasks and never before the first edit. A prompt-added workflow
+step does not change E4B behaviour; reproduction is a LoRA target (teacher trajectories). Decision: drop.

@@ -9,8 +9,8 @@ splits: [dev, eval]
 seeds: [0]          # screening; see docs/context/tuning-campaign.md
 
 environment:
-  git_sha: ""
-  bundle_sha256: ""
+  git_sha: "9a2bc1d"
+  bundle_sha256: "af58e646f32159f89764995de14ec65af5b8a8c4da24e48b92bc82ce20d8c037"
   model: gemma-4-e4b-it-qat-w4a16-ct
   model_revision: "kaggle models google/gemma-4/other/gemma-4-e4b-it-qat-w4a16-ct/2"
   adapter_sha256: ""
@@ -18,12 +18,12 @@ environment:
   sandbox_python: "3.13.13"
   scorer_env_sha: "f15c0962081bbd346766611a33a969f94a5bd887"
   deps_envs: []
-  canaries_passed: false
+  canaries_passed: true
   vllm_version: "0.19.1"
   eval_config: {timeout_seconds: 60, max_tool_calls: 40, max_time_minutes: 4, max_turns: 50}
   sampling: {temperature: 0.2, top_p: 0.95, max_output_tokens: 16384, thinking_budget: 4096, include_thoughts: true}
   hardware: kaggle-L4x4
 
-results: {}
-verdict: ""
-decision: ""
+results: {screen-1031: {dev: "3/31", eval: "13/87", control_eval: "13/87", discordant: "4 vs 4"}}
+verdict: "NOISE (McNemar p=1.0); mechanism moved"
+decision: "keep; new parent of the next screen"

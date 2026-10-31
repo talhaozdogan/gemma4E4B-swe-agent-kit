@@ -21,4 +21,9 @@ may fail anyway, which is why this ranks below E002–E004.
 
 ## Results
 
-(pending)
+2026-10-31, screen-1031 v2 (kernel ozdogant/screen-1031, concurrency 4, seed 0, in-session control E002; results eval/results/E005-max-out-8k/screen-1031/). Control: dev 3/31, eval 13/87.
+
+dev 3/31 (control 3), eval 10/87 (control 13; discordant 3 vs 6, NOISE). Mechanism moved: dev overflows
+2 -> 0 (E002 at concurrency 1: 4), eval time caps 6 vs 11, sandbox errors 0 vs 6. Eval leans negative. The literal
+stop rule (eval < 9) is not met, but it was written against the concurrency-1 parent (10); against the in-session
+control the arm is -3. Decision: hold; revisit if overflows matter after stacking (e.g. with a longer prompt).
