@@ -68,6 +68,12 @@ RECIPES = {
     "Textualize/rich": {"tests": ["poetry:dev", "group:dev"]},
     "encode/httpx": {"tests": ["req:requirements.txt"]},
 }
+# Training-pool repos (not in the competition data) use this guess; the task row may add `extra_requirements`.
+DEFAULT_RECIPE = {"tests": ["req:requirements-test.txt", "req:requirements-tests.txt", "req:test-requirements.txt",
+                            "req:requirements/test.txt", "req:requirements/tests.txt", "req:requirements-dev.txt",
+                            "req:requirements/dev.txt", "req:dev-requirements.txt", "group:test", "group:tests",
+                            "group:dev", "poetry:dev", "poetry:test"],
+                  "extras": ["test", "tests", "testing", "dev"]}
 # Gold must pass on these before any calibration/eval run counts (one src-layout task, one flat-layout task).
 CANARIES = ["httpx_3672", "rich_3061"]
 GITCONFIG = "[user]\n\temail = agent@eval\n\tname = Agent\n[init]\n\tdefaultBranch = main\n"
@@ -233,7 +239,7 @@ def _requirements(ws: Path, repo: str) -> list[str]:
     import re
     import tomllib
 
-    recipe = RECIPES[repo]
+    recipe = RECIPES.get(repo, DEFAULT_RECIPE)
     pyproject = tomllib.loads((ws / "pyproject.toml").read_text()) if (ws / "pyproject.toml").exists() else {}
     defined = set(pyproject.get("project", {}).get("optional-dependencies", {})) | set(
         pyproject.get("tool", {}).get("poetry", {}).get("extras", {}))
@@ -336,7 +342,8 @@ def build_deps_env(data: Path, repo: str, month: str, cache: Path = DEPS_CACHE, 
             ws = Path(tmp)
             with tarfile.open(data / "snapshots" / f"{src['instance_id']}.tgz", "r:*") as tf:
                 tf.extractall(ws, filter="fully_trusted")
-            reqs = _requirements(ws, repo)
+            reqs = _requirements(ws, repo) + [f"{ws}{x[1:]}" if x.startswith(".[") else x  # .[extras]: the workspace
+                                              for x in src.get("extra_requirements") or []]
             req_file = ws / ".scorer_env_requirements.txt"
             req_file.write_text("\n".join(reqs) + "\n")
             exempt: list[str] = []
