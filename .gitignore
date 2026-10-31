@@ -12,4 +12,5 @@ __pycache__/
 # gold patches duplicate tasks.jsonl (competition data); traces are empty for gold/empty runs
 eval/calibration/*/cal/*/patches/
 eval/calibration/*/cal/*/traces/
-kaggle/teacher-ceiling/teacher-ceiling.ipynb  # holds a one-time relay token
+# holds a one-time relay token
+kaggle/teacher-ceiling/teacher-ceiling.ipynb
