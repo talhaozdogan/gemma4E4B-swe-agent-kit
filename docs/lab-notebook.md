@@ -127,3 +127,10 @@ gold file touched unchanged; hold. E011: dev 5, eval 11 (0 vs 2, NOISE); edit er
 stop rule met, dropped. E004 stays the parent. Next: E012-test-verdict (pre-submit test reading rule).
 Pool validity (CPU): v2 11/49 (old tasks fail on 3.13), v3 21/50 (2022+, newest-versions fallback), v4 15/50
 (SWE-rebench V2 clean, PR statements); v5 (build backends) running. Pool quality plan: training/PLAN.md 6b.
+
+## 2026-10-31 E002 public score
+
+E002-edit-protocol (sha a4e95e7bc862, ref 57811776) scored 0.03 public, equal to E001-stock-e4b (0.03, ref
+57705122). Local eval was 10/87 (11.5%) for E002. At ~60 public tasks, 0.03 is about 2 tasks, so one submission
+cannot separate the two, and local eval runs well above the public score (private repos are harder, or our
+scorer-like env differs). Decision: no change to the screening plan; keep public scores as coarse confirmation only.
