@@ -24,3 +24,11 @@ rewrites), UNKNOWN 1 (requests test file timeout), NO TARGETS 2; FIX 0. Gold + i
 PASS 7 (targets do not execute the line), NO TARGETS 2. Edit intact after every run (58/58), max 30 s, no stray
 files. Earlier versions: v5 had 5 false FIX on gold (before the FIX/CHECK split); v4 found targets for 9/14 mutants
 (before edited-name discovery).
+
+**Skill versions.** screen-skills-dev (pushed 2026-10-31 21:08 UTC) runs run-tests v2 (commit 61baff9). run-tests v3
+(commit 32114ca, synced into this bundle afterwards, prompt unchanged) is what screen-skills and the teacher pilot
+use: AST edited names + IDF ranking + one-hop callers (dev: auto targets include the grader's test file 18/25 ->
+21/25), a line trace of the changed lines (NOT RUN note before PASS), SyntaxError -> FIX, WRONG TARGET when no test
+could run, continue on collection errors, timeout fallback to the top target. skill-check v9 (31 dev): gold PASS 24,
+CHECK 6 (each an intended behaviour change the grader's test_patch rewrites), WRONG TARGET 1, FIX 0, UNKNOWN 0;
+mutants FIX 17 (v6: 14), CHECK 3, PASS 6 (2 of them flagged NOT RUN), WRONG TARGET 1; max 29 s; edit intact 58/58.

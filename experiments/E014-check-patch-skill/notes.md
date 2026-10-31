@@ -17,3 +17,9 @@ before submit vs control.
 **Pre-check results (2026-10-31, kernel ozdogant/skill-check v6).** Empty diff -> FIX 31/31; gold patch -> OK 31/31
 (v4 had 4 false FIX: `console.print` matched the debug rule, and imports of new example files that fail by design;
 both fixed).
+
+**Skill versions.** screen-skills-dev (pushed 2026-10-31 21:08 UTC) runs check-patch at commit 61baff9. The bundle
+now has check-patch at commit 32114ca (prompt unchanged), used by screen-skills: adds undefined names on the changed
+lines (missing import or typo) and truncation (file lost >= 40 lines and >= 40% of its length). False alarms on 897
+source files from 600 human commits of the dev repos: undefined name 3 (real undefined names in rich), truncation 1
+(a setup.py cleanup). skill-check v9: gold OK 31/31.
