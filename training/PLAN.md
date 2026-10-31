@@ -58,5 +58,8 @@ PASS_TO_PASS, install_config (python version, install and test commands), requir
 4. Run: Kaggle CPU notebooks (internet on, no GPU quota): the teacher over API, ~8 tasks in parallel per session.
    Rough estimate: 10k attempts x ~2 min / 8 = ~40 h, i.e. 4 sessions; API cost per the smoke test ~$0.01 per
    flash attempt (~$100 for 10k; check with tools/teacher_cost.py first).
+Sizing (filtered split, 2026-10-31): 6,542 rows / 1,790 repos; after excluding our 4 repos and keeping 1-2 files,
+<= 60 changed lines and a test_patch: 4,159 tasks / 1,414 repos (Python 3.9: 2,649; 3.8+: ~3,080; 2023-25: 1,626).
+Cap per repo (~10; sqlglot alone has 167) for diversity. ~3k tasks x 3 samples covers the 10k-attempt plan.
 Open: does a uv venv on the task's Python reproduce SWE-rebench's environment often enough? Measure the gold/empty
 validity rate on 50 tasks before scaling.
