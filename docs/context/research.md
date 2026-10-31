@@ -63,3 +63,17 @@ all sizes; E4B 4.5B effective / 8B with embeddings, 128k context. https://ai.goo
 
 https://www.morphllm.com/best-open-source-coding-model-2026 · https://openrouter.ai/qwen/qwen3-coder ·
 https://openrouter.ai/models/google/gemma-4-31b-it
+
+## Scaffold and prompt levers for small models, checked against our traces (2026-10-31)
+
+Sources checked 2026-10-31. "Ours" = E002 dev traces (eval/results/E002-edit-protocol/dev-s0, concurrency 1).
+
+| Lever | External evidence | Ours | Verdict |
+| --- | --- | --- | --- |
+| Localize with lexical search, not embeddings | aghasalim hit@5: embed 0.29, grep 0.41, BM25 non-test 0.64 (above). Agentless localizes file → function → line (https://arxiv.org/abs/2407.01489); SWE-Fixer: BM25 top-30 then pick (https://arxiv.org/html/2501.05040v1) | system.md step 1 tells the model to use search_similar_code instead of grep when no path is given; its results contain a gold file in 7/29 calls; it is the first localization call in 7/31 tasks; wrong file 5-6/25 failures | test: E010 (prompt line) and E006 (BM25 skill) |
+| One worked example in the prompt | SWE-agent ships a demonstration (https://arxiv.org/abs/2405.15793). Gemma 4 26B-A4B (3.8B active) in mini-swe-agent submitted only after unique-match str_replace + one few-shot example + re-view after a failed edit (practitioner, 1 task: https://ai-muninn.com/en/blog/dgx-spark-gemma4-swe-bench-scaffold-engineering) | no example in system.md | test: E011 (brace-free, short) |
+| Linter on every edit | SWE-agent: edit-with-lint is the most important interface piece; failed edits in 51.7% of GPT-4T trajectories; P(eventual success) 90.5% → 57.2% after one failed edit (same paper) | 3 SyntaxError patches + 1 circular import of 25 failures; edit_file cannot be changed | E004 (one check before submit) in screen-1031; per-edit check only if E004 leaves broken patches |
+| Gather context, validate, act on errors | Beyond Resolution Rates (9,374 trajectories, 19 agents): context gathering and validation predict success; framework matters less as models get stronger (https://arxiv.org/abs/2604.02547) | 9/25 failures never ran code; 3 tasks with no command: 0 resolved; all 6 resolved ran pytest | E009 in screen-1031 (biased against at concurrency 4); E012 = drop "under 8-10 turns" |
+| Less thinking | Overthinking correlates with failure; reasoning models overthink ~3x (https://arxiv.org/abs/2502.08235) | completion tokens per call: median 222, p90 922, max 4478; budget 4096 rarely binds | ruled out for now: no data says E4B overthinks |
+| Observation masking / summarization | Masking halves cost and matches summarization (https://arxiv.org/abs/2508.21433) | 4 dev overflows (input > 16k) | not possible in a declarative bundle; E005 (output reserve 8192, graphComp's fix) in screen-1031 |
+| Two cheap attempts, pick one | Overthinking paper: 2 low-effort samples + selection, 27.3% at 43% less compute | harness runs one trajectory per task | ruled out (harness) |
