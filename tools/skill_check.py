@@ -166,6 +166,8 @@ def main() -> int:
                 rec.update(C_tests=verdict(t), C_tests_s=s, C_intact=diff() == d1, C_ran=ran(t),
                            C_targets=(re.search(r"targets \(auto[^:]*: (.*)", t) or [None, ""])[1].split())
                 rec["C_tests_out"] = t[-1200:] if rec["C_tests"] != "FIX" else ""
+                t, s = await skill("check-patch", {})  # run-tests' stamp: FIX on this exact diff must block
+                rec["C_check"] = "OK" if t.rstrip().endswith("OK") else "FIX"
             rec["leftover_untracked"] = [l for l in sh("git status --porcelain --untracked-files=all").stdout.splitlines()
                                          if l.startswith("??")]
         except Exception as e:  # noqa: BLE001
@@ -194,7 +196,9 @@ def main() -> int:
           cnt("B_targets_hit_test_patch_file"), f"/{n}")
     m = [r for r in rows if r.get("C_mutated")]
     print(f"C mutant ({len(m)} mutated): run-tests", dict(Counter(r.get("C_tests") for r in m)),
-          f"| diff intact {sum(r.get('C_intact', False) for r in m)}/{len(m)}")
+          f"| diff intact {sum(r.get('C_intact', False) for r in m)}/{len(m)} | check-patch FIX after run-tests FIX "
+          f"{sum(1 for r in m if r.get('C_tests') == 'FIX' and r.get('C_check') == 'FIX')}/"
+          f"{sum(1 for r in m if r.get('C_tests') == 'FIX')}")
     print("B gold line trace:", dict(Counter("NOT RUN" if r.get("B_ran") == "NOT RUN" else "ran" if r.get("B_ran")
                                              else "-" for r in rows)),
           "| C mutants missed (PASS) and flagged NOT RUN:",

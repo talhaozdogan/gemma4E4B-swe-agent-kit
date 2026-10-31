@@ -23,3 +23,10 @@ now has check-patch at commit 32114ca (prompt unchanged), used by screen-skills:
 lines (missing import or typo) and truncation (file lost >= 40 lines and >= 40% of its length). False alarms on 897
 source files from 600 human commits of the dev repos: undefined name 3 (real undefined names in rich), truncation 1
 (a setup.py cleanup). skill-check v9: gold OK 31/31.
+
+**screen-skills-dev result (2026-10-31, check-patch 61baff9, dev only).** dev 4/31 (same set as E004 in screen-1101b).
+check-patch on 23/31 tasks, 27 calls; FIX 6 (empty diff 3, syntax error 2, debug print 1) -> edit 6/6, 0 submits after
+FIX; submits with check-patch after the last edit 20/26. Context overflows 5 (sandbox_error; E013 1, E004 1), likely
+from 29 direct pytest calls with full output. v3.1 (this bundle now): flags a submit when the code changed after the
+last run-tests or run-tests said FIX for this diff (inactive without run-tests); per-repo state files.
+skill-check v10: gold OK 31/31; after a run-tests FIX on an injected bug, check-patch FIX 17/17.

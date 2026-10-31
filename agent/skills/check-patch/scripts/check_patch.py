@@ -8,6 +8,8 @@ used on the changed lines that nothing defines, and that every edited existing m
 counts only when the traceback ends in an edited file; new files are only compiled). Prints OK or FIX.
 """
 import argparse
+import hashlib
+import json
 import os
 import re
 import subprocess
@@ -19,8 +21,29 @@ PROTECTED = re.compile(r"(^|/)(tests?|testing)/|(^|/)test_[^/]*\.py$|_test\.py$|
 DEBUG = re.compile(r"^\+(?!\+\+).*((?<![\w.])print\(|\bbreakpoint\(|\bpdb\.set_trace|\bimport pdb|\bipdb)")  # bare print only
 
 
-SAVED = os.path.join(tempfile.gettempdir(), "run_tests_saved.diff")  # left by an interrupted run-tests
 
+
+
+def state_file(repo, kind):
+    """Per-repo file in the temp dir (concurrent sandboxes can share /tmp): kind 'saved' (the edit while it is
+    reverted) or 'stamp' (diff fingerprint and verdict of the last run-tests)."""
+    key = hashlib.sha1(os.path.realpath(repo).encode()).hexdigest()[:12]
+    return os.path.join(tempfile.gettempdir(), f"run_tests_{kind}_{key}")
+
+
+def fingerprint(repo):
+    """Hash of the working-tree change: tracked diff plus untracked files (not the harness's .adk_exec_ wrappers)."""
+    h = hashlib.sha1(subprocess.run(["git", "diff", "HEAD", "--binary"], cwd=repo, capture_output=True).stdout)
+    st = subprocess.run(["git", "status", "--porcelain", "--untracked-files=all"], cwd=repo, capture_output=True,
+                        text=True).stdout
+    for l in sorted(st.splitlines()):
+        if l.startswith("??") and ".adk_exec_" not in l:
+            try:
+                with open(os.path.join(repo, l[3:].strip()), "rb") as f:
+                    h.update(l.encode() + f.read())
+            except OSError:
+                pass
+    return h.hexdigest()
 
 def find_repo(arg):
     """The task repo: --repo, else the sandbox's working directory ($PWD; skill scripts run from a temp dir), else
@@ -32,13 +55,14 @@ def find_repo(arg):
 
 
 def heal(repo):
-    if not os.path.exists(SAVED):
+    saved = state_file(repo, "saved")
+    if not os.path.exists(saved):
         return
     if not subprocess.run(["git", "diff", "HEAD"], cwd=repo, capture_output=True, text=True).stdout.strip():
-        p = subprocess.run(["git", "apply", "--binary", SAVED], cwd=repo, capture_output=True, text=True)
+        p = subprocess.run(["git", "apply", "--binary", saved], cwd=repo, capture_output=True, text=True)
         print("RESTORED your edit from an interrupted run-tests" if p.returncode == 0 else
-              f"WARNING: could not restore your edit from {SAVED}")
-    os.remove(SAVED)
+              f"WARNING: could not restore your edit from {saved}")
+    os.remove(saved)
 
 
 def module_name(repo, path):
@@ -219,6 +243,19 @@ def main():
                 prob = import_problem(repo, path, changed + untracked)
                 if prob:
                     problems.append(prob)
+
+    stamp = state_file(repo, "stamp")  # written by run-tests when the bundle has it
+    if os.path.exists(stamp) and (changed or untracked):
+        try:
+            with open(stamp) as f:
+                last = json.load(f)
+            if last.get("fingerprint") != fingerprint(repo):
+                problems.append(f"the code changed after the last run-tests (it said {last.get('verdict')}): "
+                                "call run-tests again before submitting")
+            elif last.get("verdict") == "FIX":
+                problems.append("run-tests said FIX for this exact code: fix it before submitting")
+        except (OSError, ValueError):
+            pass
 
     if problems:
         print("\nPROBLEMS")

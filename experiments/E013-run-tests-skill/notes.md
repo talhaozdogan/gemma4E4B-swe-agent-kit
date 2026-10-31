@@ -32,3 +32,12 @@ use: AST edited names + IDF ranking + one-hop callers (dev: auto targets include
 could run, continue on collection errors, timeout fallback to the top target. skill-check v9 (31 dev): gold PASS 24,
 CHECK 6 (each an intended behaviour change the grader's test_patch rewrites), WRONG TARGET 1, FIX 0, UNKNOWN 0;
 mutants FIX 17 (v6: 14), CHECK 3, PASS 6 (2 of them flagged NOT RUN), WRONG TARGET 1; max 29 s; edit intact 58/58.
+
+**screen-skills-dev result (2026-10-31, skills v2, dev only, concurrency 4).** dev 4/31 (E004 in screen-1101b: 4/31;
+overlap 3). Mechanism: run-tests called on 27/31 tasks, 44 calls, 0 call errors; FIX 5 -> edit 5/5, 0 submits after
+FIX; CHECK 19 -> edit 14, submit 5; PASS 14 -> submit 14 (2 resolved); submits with run-tests after the last edit
+20/28; direct pytest 5 (E004: 22). Failures of v2 found in the traces: 6 of the 19 CHECK were SyntaxError /
+IndentationError in the agent's edit (v3: FIX); in 13 of 19 CHECK outputs the error line was cut off by pytest and
+importlib frames or a long parametrize list (v3: repo frames only; v3.1: head + tail). Overflows 1 (E014: 5, E004: 1).
+v3.1 (this bundle now): failure excerpt keeps head + tail; saved diff and stamp per repo path (the fixed /tmp path
+could lose an edit when concurrent sandboxes share /tmp); run-tests writes a stamp (diff fingerprint, verdict).

@@ -12,10 +12,12 @@ The whole run stays under ~50 s (the scorer's per-command limit is 60 s). A save
 re-applied at the start of the next run.
 """
 import argparse
+import hashlib
 import json
 import math
 import os
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -24,8 +26,29 @@ import time
 T0 = time.time()
 LIMIT = 50  # seconds for the whole script
 TEST_FILE = re.compile(r"(^|/)(tests?|testing)/|(^|/)test_[^/]*\.py$|_test\.py$|(^|/)conftest\.py$")
-SAVED = os.path.join(tempfile.gettempdir(), "run_tests_saved.diff")
 
+
+
+def state_file(repo, kind):
+    """Per-repo file in the temp dir (concurrent sandboxes can share /tmp): kind 'saved' (the edit while it is
+    reverted) or 'stamp' (diff fingerprint and verdict of the last run-tests)."""
+    key = hashlib.sha1(os.path.realpath(repo).encode()).hexdigest()[:12]
+    return os.path.join(tempfile.gettempdir(), f"run_tests_{kind}_{key}")
+
+
+def fingerprint(repo):
+    """Hash of the working-tree change: tracked diff plus untracked files (not the harness's .adk_exec_ wrappers)."""
+    h = hashlib.sha1(subprocess.run(["git", "diff", "HEAD", "--binary"], cwd=repo, capture_output=True).stdout)
+    st = subprocess.run(["git", "status", "--porcelain", "--untracked-files=all"], cwd=repo, capture_output=True,
+                        text=True).stdout
+    for l in sorted(st.splitlines()):
+        if l.startswith("??") and ".adk_exec_" not in l:
+            try:
+                with open(os.path.join(repo, l[3:].strip()), "rb") as f:
+                    h.update(l.encode() + f.read())
+            except OSError:
+                pass
+    return h.hexdigest()
 
 def find_repo(arg):
     """The task repo: --repo, else the sandbox's working directory ($PWD; skill scripts run from a temp dir), else
@@ -43,13 +66,14 @@ def git(repo, *args, binary=False):
 
 def heal(repo):
     """Re-apply the edit if an earlier run was interrupted while it was reverted."""
-    if not os.path.exists(SAVED):
+    saved = state_file(repo, "saved")
+    if not os.path.exists(saved):
         return
     if not git(repo, "diff", "HEAD", "--binary", binary=True).strip():
-        p = subprocess.run(["git", "apply", "--binary", SAVED], cwd=repo, capture_output=True, text=True)
+        p = subprocess.run(["git", "apply", "--binary", saved], cwd=repo, capture_output=True, text=True)
         print("RESTORED your edit from an interrupted run" if p.returncode == 0 else
-              f"WARNING: could not restore your edit from {SAVED}: {p.stderr.strip()[:200]}")
-    os.remove(SAVED)
+              f"WARNING: could not restore your edit from {saved}: {p.stderr.strip()[:200]}")
+    os.remove(saved)
 
 
 def changed_sources(repo):
@@ -265,6 +289,8 @@ def pytest(repo, targets, timeout, trace=None):
     try:
         p = subprocess.run(cmd, cwd=repo, env=env, capture_output=True, text=True, timeout=max(1, timeout))
     except subprocess.TimeoutExpired:
+        if trace:
+            shutil.rmtree(d, ignore_errors=True)
         return None, [], ""
     lines = ((p.stdout or "") + (p.stderr or "")).splitlines()
     summary = next((l for l in reversed(lines) if re.search(r"\b(passed|failed|errors?|no tests ran)\b", l)), "")
@@ -279,6 +305,7 @@ def pytest(repo, targets, timeout, trace=None):
                 trace["result"] = json.load(f)
         except (OSError, ValueError):
             pass
+        shutil.rmtree(d, ignore_errors=True)
     return p.returncode, bad, "\n".join([summary.strip("= ")] + lines)
 
 
@@ -306,7 +333,9 @@ def show(repo, text, test_id=None, n=24):
             keep = not (m.group(1).startswith(("/", "<")) or "site-packages" in m.group(1))
         if keep and l.strip() not in ("???", ""):
             out.append(l[:220])
-    return "\n".join(out[:n])
+    if len(out) > n:  # the error lines ('E ...') and the failing location come last: keep the head and the tail
+        out = out[:5] + ["    ..."] + out[-(n - 6):]
+    return "\n".join(out)
 
 
 def raised_in(text, test_id, edited):
@@ -339,18 +368,19 @@ def baseline(repo, ids, timeout):
     diff = git(repo, "diff", "HEAD", "--binary", binary=True)
     if not diff.strip():
         return set(ids)  # nothing to revert: every failure is pre-existing
-    with open(SAVED, "wb") as f:
+    saved = state_file(repo, "saved")
+    with open(saved, "wb") as f:
         f.write(diff)
     tracked = [l for l in git(repo, "diff", "HEAD", "--name-only").splitlines() if l]
     try:
         subprocess.run(["git", "checkout", "HEAD", "--", *tracked], cwd=repo, capture_output=True)
         rc, bad, text = pytest(repo, ids, timeout)
     finally:
-        p = subprocess.run(["git", "apply", "--binary", SAVED], cwd=repo, capture_output=True, text=True)
+        p = subprocess.run(["git", "apply", "--binary", saved], cwd=repo, capture_output=True, text=True)
         if p.returncode == 0 and git(repo, "diff", "HEAD", "--binary", binary=True) == diff:
-            os.remove(SAVED)
+            os.remove(saved)
         else:
-            print(f"WARNING: your edit was not restored cleanly. Run: git apply {SAVED}")
+            print(f"WARNING: your edit was not restored cleanly. Run: git apply {saved}")
     if rc is None:
         return None
     if rc in (4, 5):  # not collectable on the original code: the test is new
@@ -454,4 +484,18 @@ def main():
 
 
 if __name__ == "__main__":
-    main()  # always exit 0: a non-zero exit makes the harness add a "Command failed" warning; VERDICT carries it
+    import contextlib
+    import io
+    buf = io.StringIO()
+    with contextlib.redirect_stdout(buf):
+        main()
+    out = buf.getvalue()
+    print(out, end="")
+    v = re.findall(r"VERDICT: (PASS|FIX|CHECK|WRONG TARGET|UNKNOWN)", out)
+    try:  # check-patch reads this: did the code change after the last run-tests, and what did it say?
+        r = find_repo(None if "--repo" not in sys.argv else sys.argv[sys.argv.index("--repo") + 1])
+        with open(state_file(r, "stamp"), "w") as f:
+            json.dump({"fingerprint": fingerprint(r), "verdict": v[-1] if v else "NO TARGETS"}, f)
+    except (OSError, ValueError, IndexError):
+        pass
+    # always exit 0: a non-zero exit makes the harness add a "Command failed" warning; VERDICT carries it
