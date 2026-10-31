@@ -199,3 +199,19 @@ scorer-like env differs). Decision: no change to the screening plan; keep public
   after a later edit or on a FIX (handoff 17/17 on injected bugs).
 - Context overflows: E014 5, E013 1, E004 1 (main agent; 16,384 output tokens reserved). E014 ran raw pytest 29 times.
 - Next: screen-skills (E004 + E013 + E014 with v3.1, dev + eval, ~5 h session, ~10 quota hours) when quota allows.
+
+## 2026-10-31 harness ceiling: DeepSeek v4-pro resolves 17/31 dev in the E013 harness (E4B 4/31)
+
+- Kernel ozdogant/teacher-ceiling v2 (CPU, scorer-like sandboxes, concurrency 4), bundle E013-run-tests-skill unchanged
+  except that its model alias is served by deepseek-v4-pro (tools/agent_eval.py --teacher-base); 40-call cap as E4B,
+  wall-clock cap x5 for API latency. Diagnostic only, not training data (dev tasks never train).
+- dev 17/31 (55%) vs E4B 4/31 in the same harness (screen-skills-dev): teacher-only wins 13, E4B-only 0. Every solved
+  task stayed under 24k prompt tokens (E4B's window is 32k), used <= 40 calls, and 16/17 finished within 4 min.
+- The teacher used run-tests on 19 tasks (PASS 19, CHECK 1, 7 NOT RUN notes), 0 skill errors, direct pytest 10.
+- Tokens: 10.0M prompt (largely cached by DeepSeek), 0.34M completion; cost estimate ~$1-3 (check the balance).
+- Decision: the harness (tools, skills, budget, context) is not the cap; E4B's ability is. Prompt and skill tuning
+  stops being the main lever; the teacher pilot on pool tasks goes ahead with the E013 harness. The local-vs-public
+  gap (11.5% vs 0.03) is still unexplained and stays on the list.
+- Key handling: Kaggle secrets fail for CLI-pushed runs, so the key was embedded in the private kernel at push time
+  from .env (never printed); agent_eval removes it from the environment before any sandbox starts; outputs checked,
+  no key in them. Rotate the key after the teacher runs.
