@@ -152,15 +152,18 @@ from importlib.metadata import version
 server, server_cmd = None, None
 
 def ensure_server(arm):
-    global server, server_cmd
+    global server, server_cmd, server_info
     cmd = ae.vllm_server(BUNDLES[arm], MODEL_PATH)[0].build_cmd()
     if server is not None and cmd == server_cmd:
+        # every arm needs its own server_info file (agent_eval --server-info), also when it reuses the server
+        (W / f'server_info-{arm}.json').write_text(json.dumps({**server_info, 'reused': True}, indent=1))
         return
     if server is not None:
         shutil.copy(server.log_path, W / f'vllm-before-{arm}.log'); server.stop(); time.sleep(20)
     server, startup_s, server_cmd = ae.serve(BUNDLES[arm], MODEL_PATH)
-    (W / f'server_info-{arm}.json').write_text(json.dumps({'vllm_cmd': server_cmd, 'startup_s': round(startup_s),
-                                                           'vllm_version': version('vllm'), 'log': server.log_path}, indent=1))
+    server_info = {'vllm_cmd': server_cmd, 'startup_s': round(startup_s), 'vllm_version': version('vllm'),
+                   'log': server.log_path, 'started_for': arm}
+    (W / f'server_info-{arm}.json').write_text(json.dumps(server_info, indent=1))
     print(arm, 'server up in', round(startup_s), 's', flush=True)
 
 def run_split(arm, split, ids_file, keep_text):
