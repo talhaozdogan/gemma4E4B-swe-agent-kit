@@ -92,7 +92,12 @@ Python: training rollouts should see the same sandbox as the hidden tasks, and t
   poetry-core, hatchling, flit-core, pdm-backend, and the harness installs -e /workspace before the deps are linked
   (container_setup.py:958-959), so setuptools_scm / pdm-pep517 / poetry-dynamic-versioning repos have no metadata.
 - v5 (same 50 tasks as v4, plus SCORER_BUILD_REQUIRES=1: build-system requires in the deps env, editable install
-  redone after linking): pending. Check in the pilot that generated files (_version.py, egg-info) stay out of patches.
+  redone after linking): VALID 19/50 (v4 15/50; 4 gained, 0 lost: mpmath and bluesky are the targeted metadata
+  fix, pyserde (v4 timeout) and meltano may be run-to-run). Check in the pilot that generated files (_version.py,
+  egg-info) stay out of patches.
+- Pool estimate with the current recipe (fallback + build requires): V1 2022+ 2,109 x ~0.42 + V2 clean 1,594 x ~0.38,
+  minus 91 overlaps = ~1,450 valid tasks (~1,190 with a 10-per-repo cap), each with a PR-style statement only for V2
+  until V1 statements are fetched from GitHub.
 - Building the pool = this notebook over all 2,109 at ~50 tasks per ~50 min CPU (envs dominate): ~35 CPU h, free,
   splittable into parallel sessions by seed/shard.
 
