@@ -20,11 +20,14 @@ ap.add_argument("--api-base", default="https://api.deepseek.com/v1")
 ap.add_argument("--key-from-env", help="embed the key from this environment variable (private kernel; never printed); "
                                        "rebuild without it right after the push")
 ap.add_argument("--time-scale", type=float, default=5.0)
+ap.add_argument("--bundle-dir", help="bundle path (default experiments/BUNDLE_ID/bundle); BUNDLE_ID is then a label")
+ap.add_argument("--slug", default="teacher-ceiling", help="kernel slug; the notebook goes to kaggle/<slug>/")
 ap.add_argument("--concurrency", type=int, default=4)
 ap.add_argument("--teacher-model", default="deepseek-v4-pro")
 a = ap.parse_args()
 
-BUNDLE = ROOT / "experiments" / a.bundle_id / "bundle"
+BUNDLE = Path(a.bundle_dir) if a.bundle_dir else ROOT / "experiments" / a.bundle_id / "bundle"
+HERE = ROOT / "kaggle" / a.slug
 PACK_SCORER_ENV_REF = "dd1d160"  # the scorer-env-pack kernel's scorer_env.py (kaggle/ab-run/build.py)
 TOOLS = {"agent_eval.py": (ROOT / "tools" / "agent_eval.py").read_text(),
          "scorer_env.py": subprocess.run(["git", "show", f"{PACK_SCORER_ENV_REF}:tools/scorer_env.py"], cwd=ROOT,
@@ -87,9 +90,9 @@ nb = {"nbformat": 4, "nbformat_minor": 5,
                    "language_info": {"name": "python"}},
       "cells": [{"cell_type": "markdown" if i == 0 else "code", "metadata": {}, "source": c,
                  **({} if i == 0 else {"outputs": [], "execution_count": None})} for i, c in enumerate(cells)]}
-(HERE / "teacher-ceiling.ipynb").write_text(json.dumps(nb, indent=1))
+(HERE / f"{a.slug}.ipynb").write_text(json.dumps(nb, indent=1))
 (HERE / "kernel-metadata.json").write_text(json.dumps({
-    "id": "ozdogant/teacher-ceiling", "title": "teacher ceiling", "code_file": "teacher-ceiling.ipynb",
+    "id": f"ozdogant/{a.slug}", "title": a.slug.replace("-", " "), "code_file": f"{a.slug}.ipynb",
     "language": "python", "kernel_type": "notebook", "is_private": True, "enable_gpu": False, "enable_tpu": False,
     "enable_internet": True, "dataset_sources": ["metric/gemma-4-developer-agent-wheelhouse"],
     "competition_sources": ["gemma-4-developer-agent"], "kernel_sources": ["ozdogant/scorer-env-pack"],
