@@ -87,3 +87,35 @@ Python: training rollouts should see the same sandbox as the hidden tasks, and t
   to extra_requirements to cover missing test deps. Not needed before the pilot.
 - Building the pool = this notebook over all 2,109 at ~50 tasks per ~50 min CPU (envs dominate): ~35 CPU h, free,
   splittable into parallel sessions by seed/shard.
+
+### 6b. Pool quality plan (research 2026-10-31; dev set and aggregate stats only)
+
+Finding that changes the recipe: competition problem statements are raw **pull-request title + body**, not issue
+texts (dev: gitmoji/conventional titles, PR templates, "Fixes #3569", bodies as short as "Segment.split_cells fix";
+all 129 tasks, aggregate: 52 gitmoji/conventional, 36 PR-template, 41 other). Hints are always empty, and the harness
+appends a "## Hints" section to the prompt whenever hints_text is set (swegemma/harness/agent_runner.py:381).
+SWE-rebench V1 statements are issue texts and 1,338 of its 3,393 2022+ rows carry hints, a train/test mismatch.
+
+Ranked changes (cheap first; each measured on the validity notebook before teacher spend):
+1. Statement = raw PR title + body. V2 ships it (`pr_description`, median 298 chars vs dev 452); V1 via the GitHub
+   API by PR number (~2.1k calls, free with the user's gh token). Keep the issue text as an optional second variant
+   for a subset later (SWE-smith 4.1: varied statements -> more diverse trajectories; fixed templates hurt).
+2. hints_text = "" for every pool task.
+3. Add SWE-rebench V2 Python (HF nebius/SWE-rebench-V2, cc-by-4.0, updated 2026-10-01, to 2025-10): 7,243 Python
+   rows; 1,933 pass our filters (2022+, 1-2 files, <= 60 lines, test_patch, not our 4 repos; V2 contains rich and
+   httpx). Clean labels (code A and intent complete): 1,594 tasks / 351 repos (1,195 capped at 10 per repo).
+   91 overlap V1 by repo+base_commit: dedupe. V1+V2 ~3.5k candidates -> ~1.5k valid at ~42%.
+4. Label filters: V2 drop B-coded (B1 test coupling, B2 implicit naming, B3 external dependency, B4-B6) and intent
+   != complete (V2 paper: Code A tasks pass@3 34% vs 4% for B*). V1 drop test_score 3 (1/8 valid) and
+   difficulty >= 2 (0/6 valid). No difficulty filter otherwise (SWE-smith: difficulty does not predict training value).
+5. Weak-test guard at trajectory level: keep a resolved trajectory only if it edits >= 1 gold file and no test
+   file (SWE-bench+: ~31% of "resolved" patches were wrong or incomplete but passed weak tests).
+6. Missing test deps: add package names from V1 `requirements` (unpinned, as of date): ~+8 pts validity (v3: 4/50).
+7. Leakage: depth-1 snapshots carry no future git history (SWE-Lego's "git hacking"); our 4 repos excluded in V1 and V2.
+8. Teacher memorization (pre-cutoff PRs): measure in the pilot (solve rate by year; edits before any read of the
+   edited file); prefer 2024-25 tasks if it shows.
+9. Quantity target: >= 1,000 resolved trajectories (LoRA curation study, Qwen2.5-Coder-7B: below ~1k, quantity
+   beats curation; TopQ curation helped only at 2k. R2E-Gym: 14B saturates near 800).
+Sources: SWE-rebench (arXiv 2505.20411), SWE-rebench V2 (arXiv 2602.23866), SWE-bench Verified (openai.com, 0-3
+severity, >= 2 discarded), SWE-bench+ (arXiv 2410.06992), SWE-smith (arXiv 2504.21798), R2E-Gym (arXiv 2504.07164),
+trajectory curation for LoRA (alphaxiv 2607.17205, preprint, one base model).
