@@ -54,27 +54,45 @@ def changed_sources(repo):
     return [f for f in files if f.endswith(".py") and not TEST_FILE.search(f) and ".adk_exec_" not in f]
 
 
+def edited_names(repo):
+    """Functions and classes the edit touches: hunk headers of `git diff -U0` and added or removed def/class lines."""
+    d = git(repo, "diff", "HEAD", "-U0")
+    names = re.findall(r"^@@[^@]*@@.*?\b(?:def|class)\s+(\w+)", d, re.M)
+    names += re.findall(r"^[+-]\s*(?:async\s+)?(?:def|class)\s+(\w+)", d, re.M)
+    return [n for n in dict.fromkeys(names) if len(n) >= 3 and not n.startswith("__")]
+
+
 def related_tests(repo, sources, k=3):
+    """Test files for the edited sources: test_<module>.py, then files importing the module, then files that use the
+    edited function or class names (most uses first)."""
     tests = [f for f in git(repo, "ls-files", "*.py").splitlines() if TEST_FILE.search(f) and "conftest" not in f]
+    texts = {}
+
+    def text(t):
+        if t not in texts:
+            try:
+                with open(os.path.join(repo, t), encoding="utf-8", errors="replace") as f:
+                    texts[t] = f.read()
+            except OSError:
+                texts[t] = ""
+        return texts[t]
+
     out = []
+    stems = []
     for src in sources:
         stem = os.path.splitext(os.path.basename(src))[0]
-        if stem == "__init__":
-            stem = os.path.basename(os.path.dirname(src))
-        named = [t for t in tests if re.search(rf"(^|/)test_{re.escape(stem)}\w*\.py$", t)]
-        out += [t for t in named if t not in out]
-        if len(out) < k:
-            for t in tests:
-                if t in out:
-                    continue
-                try:
-                    with open(os.path.join(repo, t), encoding="utf-8", errors="replace") as f:
-                        if re.search(rf"^\s*(from|import)\s.*\b{re.escape(stem)}\b", f.read(), re.M):
-                            out.append(t)
-                except OSError:
-                    pass
-                if len(out) >= k:
-                    break
+        stems.append(os.path.basename(os.path.dirname(src)) if stem == "__init__" else stem)
+    for stem in stems:
+        out += [t for t in tests if re.search(rf"(^|/)test_{re.escape(stem)}\w*\.py$", t) and t not in out]
+    for stem in stems:
+        if len(out) >= k:
+            break
+        out += [t for t in tests if t not in out and re.search(rf"^\s*(from|import)\s[\w.]*\b{re.escape(stem)}\b", text(t), re.M)][: k - len(out)]
+    names = edited_names(repo) if sources else []
+    if len(out) < k and names:
+        pat = re.compile(r"\b(" + "|".join(map(re.escape, names)) + r")\b")
+        hits = sorted(((len(pat.findall(text(t))), t) for t in tests if t not in out), reverse=True)
+        out += [t for n, t in hits if n > 0][: k - len(out)]
     return out[:k]
 
 

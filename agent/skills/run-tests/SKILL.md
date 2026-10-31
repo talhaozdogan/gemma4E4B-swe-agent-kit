@@ -1,11 +1,18 @@
 ---
 name: run-tests
-description: Run only the named test files or test node IDs with pytest and print a condensed report. Refuses to run the whole suite. Use after every edit to verify the fix.
+description: Run the tests for the files you edited, compare every failure with the original code, and print a verdict (PASS, FIX, WRONG TARGET). Use after every edit.
 ---
 
-Call run_skill_script with skill_name run-tests, file_path scripts/run_tests.py, and args as key-value pairs:
-targets (required) is one string of test files or node IDs separated by spaces, for example
-tests/test_text.py::test_extend_tabs; timeout (optional) is seconds, default 180. Do not pass args as a list.
+Call run_skill_script with skill_name run-tests and file_path scripts/run_tests.py. With no args it picks the test
+files that match the source files you edited. To choose tests, pass args with one key, targets: one string of test
+files or node IDs separated by spaces, for example tests/test_text.py::test_split. Do not pass args as a list.
 
-The report shows the pass/fail summary, the failing test names, and the tail of the first failure. It writes no
-cache files into /workspace. It refuses to run without targets.
+It reruns each failing test on the original code (your edit is restored afterwards) and labels it BROKEN BY YOUR EDIT
+or pre-existing. The last line is the verdict:
+
+- VERDICT: PASS - the tests pass, or the only failures also fail on the original code.
+- VERDICT: FIX - tests that pass on the original code fail with your edit. Fix the source code, never the test.
+- VERDICT: WRONG TARGET or NO TARGETS - no tests ran. Find the test file (grep -rl NAME tests | head -5) and pass it.
+- VERDICT: UNKNOWN - timeout or no time to compare; read the printed failure.
+
+It refuses the whole suite and finishes in under a minute.

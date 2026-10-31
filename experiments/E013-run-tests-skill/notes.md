@@ -1,0 +1,19 @@
+# E013-run-tests-skill
+
+**Hypothesis.** E012 (a prompt rule for reading test results) made the agent run its test after editing (no pytest
+after the last edit 12 -> 4 on dev) but it then submitted on red more often (8 -> 13): E4B labels its own failures
+"unrelated". The run-tests skill makes that call mechanical: it reruns every failing test on the original code
+(edit reverted from a saved diff, then restored and checked) and prints VERDICT: FIX only for tests that pass on
+the original and fail with the edit. It also picks the test files from the edited source files (wrong-path runs:
+1/10 resolved in screen-1031). Expected: eval +0 to +2 over the in-session E004 control.
+
+**Diff (vs E004).** agent.yaml: `skills: [skills/run-tests]`; bundle/skills/run-tests (from agent/skills, commit
+of 2026-10-31). prompts/system.md section 3 replaced by "Verify With the run-tests Skill" (call with no args, act on
+the verdict line); line 42's "or the test cannot run for pre-existing reasons" becomes "run-tests ends with
+VERDICT: PASS (or no test could be found after one search)". Section 4's manual compile/import check unchanged.
+
+**Pre-checks.** tools/skill_check.py on the 31 dev tasks (kernel ozdogant/skill-check): gold patch -> PASS, gold +
+injected bug -> FIX, edit intact after every run, under 50 s, at concurrency 4 without the /workspace link.
+
+**Mechanism metrics (dev).** run-tests calls per task; verdict distribution; after FIX, share of tasks with another
+edit before submit; submits after FIX or with no run-tests after the last edit (control: red or empty last pytest).

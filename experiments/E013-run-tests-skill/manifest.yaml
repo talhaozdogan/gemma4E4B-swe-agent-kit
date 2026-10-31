@@ -1,0 +1,29 @@
+id: E013-run-tests-skill
+created: 2026-10-31
+parent: E004-presubmit-check
+variable: "test verification through the run-tests skill (skills/run-tests: auto targets from the edited files, every failure rerun on the original code, VERDICT PASS/FIX/WRONG TARGET); prompts/system.md section 3 tells the agent to call it and act on the verdict, replacing the manual targeted-pytest instructions and the 'existing tests may be broken / IGNORE IT' judgment"
+hypothesis: "Eval +0 to +2 over the in-session E004 control. E012 showed E4B runs the test when told to but then judges its own failures 'unrelated' (dev red last pytest at submit 8 -> 13). The skill makes that judgment mechanical (pass on original + fail with edit = FIX) and picks the test files itself (wrong-path runs were 1/10 resolved). Expect dev submits after a red or missing last test to fall below 2/3 of the control and FIX verdicts to be followed by another edit in most cases."
+stop_rule: "Drop if eval is 2+ below the in-session control, or dev submits after a FIX verdict or with no run-tests call after the last edit are not below 2/3 of the control's red/empty last-pytest submits, or dev time caps rise by more than 3."
+target: kaggle
+splits: [dev, eval]
+seeds: [0]          # screening; see docs/context/tuning-campaign.md
+
+environment:
+  git_sha: ""
+  bundle_sha256: ""
+  model: gemma-4-e4b-it-qat-w4a16-ct
+  model_revision: "kaggle models google/gemma-4/other/gemma-4-e4b-it-qat-w4a16-ct/2"
+  adapter_sha256: ""
+  wheelhouse_version: "swegemma 0.2.11, adk-submission 0.2.13, google-adk 1.36.1"
+  sandbox_python: "3.13.13"
+  scorer_env_sha: "b2e98aba1ec8c632c8853b44125f12a1c80a5416"
+  deps_envs: []
+  canaries_passed: false
+  vllm_version: "0.19.1"
+  eval_config: {timeout_seconds: 60, max_tool_calls: 40, max_time_minutes: 4, max_turns: 50}
+  sampling: {temperature: 0.2, top_p: 0.95, max_output_tokens: 16384, thinking_budget: 4096, include_thoughts: true}
+  hardware: kaggle-L4x4
+
+results: {}
+verdict: ""
+decision: ""

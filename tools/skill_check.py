@@ -16,7 +16,6 @@ Phase 2 then grades the gold patch as usual (sanity). Writes skill_check.jsonl a
 """
 import argparse
 import asyncio
-import base64
 import json
 import re
 import sys
@@ -127,9 +126,11 @@ def main() -> int:
             rec["A_localize_top5_hit"] = any(g in " ".join(top) for g in gold_files)
             rec["A_localize_s"] = s
             # B: gold patch
-            b64 = base64.b64encode(task.patch.encode()).decode()
-            r = sh(f"echo {b64} | base64 -d > /tmp/gold.diff && git apply /tmp/gold.diff && rm /tmp/gold.diff")
+            sb.write_file(".gold.diff", task.patch)
+            r = sh("git apply .gold.diff; rc=$?; rm -f .gold.diff; exit $rc")
             rec["B_applied"] = r.exit_code == 0
+            if not rec["B_applied"]:
+                rec["B_apply_err"] = (r.stderr or r.stdout)[-400:]
             d0 = diff()
             t, s = await skill("run-tests", {})
             rec.update(B_tests=verdict(t), B_tests_s=s, B_intact=diff() == d0,
@@ -156,7 +157,8 @@ def main() -> int:
             if mutated:
                 d1 = diff()
                 t, s = await skill("run-tests", {})
-                rec.update(C_tests=verdict(t), C_tests_s=s, C_intact=diff() == d1)
+                rec.update(C_tests=verdict(t), C_tests_s=s, C_intact=diff() == d1,
+                           C_targets=(re.search(r"targets \(auto[^:]*: (.*)", t) or [None, ""])[1].split())
                 rec["C_tests_out"] = t[-1200:] if rec["C_tests"] != "FIX" else ""
             rec["leftover_untracked"] = [l for l in sh("git status --porcelain --untracked-files=all").stdout.splitlines()
                                          if l.startswith("??")]

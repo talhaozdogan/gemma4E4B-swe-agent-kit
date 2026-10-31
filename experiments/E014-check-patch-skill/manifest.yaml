@@ -1,0 +1,29 @@
+id: E014-check-patch-skill
+created: 2026-10-31
+parent: E004-presubmit-check
+variable: "pre-submit check through the check-patch skill (skills/check-patch: syntax and import of edited modules, edited test files, stray files, debug prints, empty diff; prints OK or FIX); prompts/system.md section 4 replaces the manual py_compile/import steps with one call"
+hypothesis: "Eval +0 to +1 over the in-session E004 control, with fewer calls. E004's manual checks (two commands per edited file) helped; one call that also catches edited tests and stray files should keep that effect and save 1-3 calls per task. Expect dev: check-patch called before most submits, no submit after a FIX, fewer tool calls before submit."
+stop_rule: "Drop if eval is 2+ below the in-session control, or check-patch is called before fewer than half of dev submits, or dev time caps rise by more than 3."
+target: kaggle
+splits: [dev, eval]
+seeds: [0]          # screening; see docs/context/tuning-campaign.md
+
+environment:
+  git_sha: ""
+  bundle_sha256: ""
+  model: gemma-4-e4b-it-qat-w4a16-ct
+  model_revision: "kaggle models google/gemma-4/other/gemma-4-e4b-it-qat-w4a16-ct/2"
+  adapter_sha256: ""
+  wheelhouse_version: "swegemma 0.2.11, adk-submission 0.2.13, google-adk 1.36.1"
+  sandbox_python: "3.13.13"
+  scorer_env_sha: "b2e98aba1ec8c632c8853b44125f12a1c80a5416"
+  deps_envs: []
+  canaries_passed: false
+  vllm_version: "0.19.1"
+  eval_config: {timeout_seconds: 60, max_tool_calls: 40, max_time_minutes: 4, max_turns: 50}
+  sampling: {temperature: 0.2, top_p: 0.95, max_output_tokens: 16384, thinking_budget: 4096, include_thoughts: true}
+  hardware: kaggle-L4x4
+
+results: {}
+verdict: ""
+decision: ""

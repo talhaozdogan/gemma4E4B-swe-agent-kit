@@ -144,7 +144,13 @@ def run_split(args) -> int:
     ids = [l.strip() for l in args.ids.read_text().splitlines() if l.strip() and not l.startswith("#")]
 
     if args.concurrency > 1 and "skills:" in (args.bundle / "agent.yaml").read_text():
-        raise SystemExit("bundles with skills need --concurrency 1 (scorer_env points one /workspace link at the live sandbox)")
+        # Skill scripts run from a temp dir inside the task's sandbox (`cd <workspace> && python3 wrapper`); without the
+        # /workspace link they must find the repo through $PWD (find_repo in agent/skills/*/scripts, checked on the dev
+        # tasks by tools/skill_check.py at concurrency 4).
+        blind = [str(p.relative_to(args.bundle)) for p in (args.bundle / "skills").rglob("*.py")
+                 if "/workspace" in p.read_text() and 'os.environ.get("PWD")' not in p.read_text()]
+        if blind:
+            raise SystemExit(f"skill scripts that only know /workspace need --concurrency 1: {blind}")
     wheels = scorer_env.apply(args.data)
     scorer_env.prepare(args.data, sorted(set(ids) | set(scorer_env.CANARIES)))
     env = scorer_env.run_env()
@@ -288,7 +294,7 @@ def main() -> int:
     r.add_argument("--deadline", type=float, default=float("inf"), help="epoch s; later tasks are skipped")
     r.add_argument("--keep-text", action="store_true", help="dev only: keep patches and traces")
     r.add_argument("--concurrency", type=int, default=1,
-                   help="1 = scorer-like (timings valid for /budget-check); >1 = screening only, no skills (one /workspace link)")
+                   help="1 = scorer-like (timings valid for /budget-check); >1 = screening only (skills must find the repo via $PWD)")
     r.add_argument("--time-scale", type=float, default=1.0,
                    help="concurrency > 1 only: multiply the bundle's max_time_minutes (same for every arm)")
     r.add_argument("--server-info", type=Path, help="json from the notebook that started vLLM (cmd, startup, versions)")

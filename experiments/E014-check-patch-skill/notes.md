@@ -1,0 +1,15 @@
+# E014-check-patch-skill
+
+**Hypothesis.** E004's pre-submit check (py_compile + import per edited file, by hand) is the change that worked.
+check-patch does the same in one call and also flags edited test files, stray files, debug prints and an empty
+diff; an import failure counts only when the traceback ends in an edited file. Expected: eval +0 to +1 over the
+in-session E004 control, 1-3 fewer calls per task.
+
+**Diff (vs E004).** agent.yaml: `skills: [skills/check-patch]`; bundle/skills/check-patch (from agent/skills,
+commit of 2026-10-31). prompts/system.md section 4 steps 1-4 replaced by one check-patch call and "never submit
+while it ends with FIX". Section 3 unchanged.
+
+**Pre-checks.** tools/skill_check.py (kernel ozdogant/skill-check): empty diff -> FIX, gold patch -> OK.
+
+**Mechanism metrics (dev).** check-patch calls before submit; FIX items by kind; submits after FIX; tool calls
+before submit vs control.
