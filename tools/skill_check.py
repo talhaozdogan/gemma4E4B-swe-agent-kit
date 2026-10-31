@@ -126,7 +126,7 @@ def main() -> int:
             rec["A_localize_top5_hit"] = any(g in " ".join(top) for g in gold_files)
             rec["A_localize_s"] = s
             # B: gold patch
-            sb.write_file(".gold.diff", task.patch)
+            sb.write_file(".gold.diff", task.patch if task.patch.endswith("\n") else task.patch + "\n")  # no final newline in tasks.jsonl
             r = sh("git apply .gold.diff; rc=$?; rm -f .gold.diff; exit $rc")
             rec["B_applied"] = r.exit_code == 0
             if not rec["B_applied"]:
