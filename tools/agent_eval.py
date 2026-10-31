@@ -150,6 +150,16 @@ def run_split(args) -> int:
     env = scorer_env.run_env()
     scorer_env.check_git(args.data)
     scorer_env.check_canaries(args.data, wheels, out / "canaries", scorer_env.CANARIES)
+    if args.concurrency > 1:
+        # swegemma's file tools resolve Path('/workspace'), so a link that follows the latest exec sends read_file and
+        # edit_file into another task's sandbox (screen-1031 lost its first session to this). Without the link,
+        # '/workspace' stays literal and each sandbox maps it to its own workspace, as before dd1d160.
+        scorer_env._point_workspace = lambda ws: None
+        link = Path("/workspace")
+        if link.is_symlink():
+            link.unlink()
+        assert Path("/workspace").resolve() == Path("/workspace") and not link.exists(), "/workspace must not exist"
+        print(f"concurrency {args.concurrency}: /workspace link disabled", flush=True)
 
     server, model, adapters = vllm_server(args.bundle, args.model_path)
     models = server.create_model_registry(aliases=[model], model_prefix="openai/",
@@ -212,12 +222,17 @@ def run_split(args) -> int:
         t0 = time.time()
         res = await evaluate_task(task, task_index=task_index, total_tasks=total_tasks, **kwargs)
         row = rows.setdefault(task.instance_id, {})
-        row.update(total_s=time.time() - t0, resolved=bool(res.resolved), n_calls=res.tool_calls or 0)
+        row.update(total_s=time.time() - t0, resolved=bool(res.resolved), n_calls=res.tool_calls or 0,
+                   patch_chars=len(res.agent_patch or ""))
         print(f"[{task_index}/{total_tasks}] {task.instance_id} resolved={res.resolved} "
               f"{row['total_s'] / 60:.1f} min {row.get('ended_by')}", flush=True)
         # An environment fault (e.g. git refusing the workspace) makes every submit fail; E001 run 1 lost 6 h to it.
         if len(drops) == 3 and all(v["submit_errors"] for v in drops.values()):
             raise SystemExit(f"FATAL: submit_patch failed in each of the first 3 tasks ({list(drops)}); "
+                             "check the sandbox, not the model")
+        done = [r for r in rows.values() if "patch_chars" in r]
+        if len(done) == 8 and not any(r["patch_chars"] for r in done):
+            raise SystemExit("FATAL: none of the first 8 tasks produced a patch (E001/E002: most do); "
                              "check the sandbox, not the model")
         return res
 

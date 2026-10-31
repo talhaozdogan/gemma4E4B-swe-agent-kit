@@ -4,7 +4,8 @@
 Kaggle 4xL4, offline, scorer_env from the scorer-env-pack kernel, Getting Started serving config. For each split,
 each arm runs in turn (dev keeps traces, eval keeps scores only); arms share the vLLM server when their serving
 commands match. Concurrency 1 reproduces the scorer (E001 baseline settings; timings valid for /budget-check).
-Concurrency > 1 is for screening only: put the parent (E001) in the same session as a control arm.
+Concurrency > 1 is for screening only: put the parent in the same session as a control arm. agent_eval disables
+the /workspace link at concurrency > 1 (it sent file tools into other sandboxes) and refuses bundles with skills.
 --hours stops starting new tasks after H hours so the session ends cleanly and its output is saved (quota).
 Writes kaggle/ab-run/<name>/ (notebook + kernel-metadata.json, kernel ozdogant/<name lowercased>)."""
 import argparse
