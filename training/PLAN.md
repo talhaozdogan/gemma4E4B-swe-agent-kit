@@ -63,3 +63,18 @@ Sizing (filtered split, 2026-10-31): 6,542 rows / 1,790 repos; after excluding o
 Cap per repo (~10; sqlglot alone has 167) for diversity. ~3k tasks x 3 samples covers the 10k-attempt plan.
 Open: does a uv venv on the task's Python reproduce SWE-rebench's environment often enough? Measure the gold/empty
 validity rate on 50 tasks before scaling.
+
+### 6a. Validity measurements (Kaggle CPU kernel ozdogant/pool-validity, scorer-like 3.13 sandboxes)
+
+Built with `tools/scorer_env.py` (Python 3.13 like the scorer, deps as of the task date) rather than the task's own
+Python: training rollouts should see the same sandbox as the hidden tasks, and the hidden tasks are 3.13-valid.
+- v2 (2026-10-31, 50 sampled one per repo, seed 0, all years): 49 converted (1 commit no longer fetchable).
+  VALID 11/49; empty resolved 0/49. 28 deps environments failed to install. 10 of the 21 with a working environment
+  failed gold anyway: repo code broken on 3.13 (dataclass/typing changes, `assertRaisesRegexp` removed), an
+  external binary (cmdstan), a Django test DB, a missing pytest-plugin fixture, `typing_extensions` too old.
+  By year: 2021 and older 0/22, 2022 2/3, 2023 7/14, 2024 2/7, 2025 0/3. Every failure is Python 3.13 vs old
+  code or pins; nothing points at the conversion itself.
+- Consequence: restrict to 2022+ (2,109 tasks / 776 repos; 1,762 with a 10-per-repo cap). At v2's 2022+ rate (~40%)
+  that is ~700 valid tasks, enough for a pilot and probably for the first SFT set (3 samples each ~2,100 attempts).
+- v3 (pushed 2026-10-31 10:45 UTC): 50 tasks from 2022+, seed 1, plus a newest-versions fallback when the as-of-date
+  install fails (SCORER_FALLBACK_LATEST=1, pool builds only). Result: pending.
