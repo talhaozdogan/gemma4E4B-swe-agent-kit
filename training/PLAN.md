@@ -85,6 +85,14 @@ Python: training rollouts should see the same sandbox as the hidden tasks, and t
 - Estimate: 2,109 x 0.42 = ~890 valid tasks (~740 with a 10-per-repo cap), enough for the pilot and the first SFT set.
   Possible later gain (~+8 pts): add the package names from SWE-rebench's `requirements` freeze (unpinned, as of date)
   to extra_requirements to cover missing test deps. Not needed before the pilot.
+- v4 (V2 clean = code A + intent complete, 2022+, seed 0, PR title+body statements, no hints, fallback on): VALID
+  15/50, empty 0/50. 19 deps envs failed: compiled stacks (Rust: qiskit; Cython: yt; exact numpy/lxml pins;
+  tensorflow, jaxlib without 3.13 wheels), unlike the pure-Python hidden repos, so dropping them costs little.
+  ~5 of 16 gold failures with a working env lack the editable install: the scorer image has only setuptools,
+  poetry-core, hatchling, flit-core, pdm-backend, and the harness installs -e /workspace before the deps are linked
+  (container_setup.py:958-959), so setuptools_scm / pdm-pep517 / poetry-dynamic-versioning repos have no metadata.
+- v5 (same 50 tasks as v4, plus SCORER_BUILD_REQUIRES=1: build-system requires in the deps env, editable install
+  redone after linking): pending. Check in the pilot that generated files (_version.py, egg-info) stay out of patches.
 - Building the pool = this notebook over all 2,109 at ~50 tasks per ~50 min CPU (envs dominate): ~35 CPU h, free,
   splittable into parallel sessions by seed/shard.
 
