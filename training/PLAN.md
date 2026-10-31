@@ -132,3 +132,33 @@ Ranked changes (cheap first; each measured on the validity notebook before teach
 Sources: SWE-rebench (arXiv 2505.20411), SWE-rebench V2 (arXiv 2602.23866), SWE-bench Verified (openai.com, 0-3
 severity, >= 2 discarded), SWE-bench+ (arXiv 2410.06992), SWE-smith (arXiv 2504.21798), R2E-Gym (arXiv 2504.07164),
 trajectory curation for LoRA (alphaxiv 2607.17205, preprint, one base model).
+
+### 6c. Statements and candidates built (2026-10-31; aggregate stats only)
+
+`training/pool/fetch_pr.sh` fetched PR title + body for the 1,659 V1 candidates left after the label filters
+(test_score != 3, difficulty < 2; 2,109 -> 1,659): 1,649 ok, 10 errors, all merged, base sha matches V1. Kept in
+`data/pool/pr-v1/` (git-ignored). Statement style, dev vs pool (training/pool scratch analysis, same regexes):
+
+| | median chars | names a gold func/file | thin (< 80 chars w/o "Fixes #N") | "Fixes #N" | title + blank line |
+|---|---|---|---|---|---|
+| dev (129) | 418 | 37% | 12% | 15% | 99% |
+| V1 issue text | 1,032 | 62% | 0% | 0% | 1% |
+| V1 PR title + body | 215 | 44% | 33% | 99% | 98% |
+| V2 clean pr_description | 318 | 50% | 26% | 99% | 1% (single newline) |
+
+So PR texts match dev's informativeness better than issue texts, but the pool has ~3x dev's share of thin statements
+(SWE-rebench keeps only PRs that link an issue, where the spec lives). Dev's exact format: title + "\n\n" + raw body
+(CRLF kept in 91/129).
+
+`training/pool/statements.py` -> `data/pool/candidates.jsonl`: 3,155 tasks (V1 1,583, V2 1,572; 67 V1/V2 duplicates
+keep the labelled V2 copy), 943 repos, 2,513 capped at 10 per repo. Statement = PR text in dev format; a thin PR keeps
+its text with probability 0.35 (hash of the id) and otherwise uses the issue text in the same format: 2,502 PR,
+653 issue, thin share 10.6% (dev 12%). Hints empty; V2 bot authors dropped (0.7%). Expected valid at ~40%: ~1,260
+(~1,000 capped); measure, don't trust.
+
+Checked, not applied: an implicit-naming heuristic (gold patch defines a new name that the added tests use and the
+statement never mentions), calibrated on V2's B2 label: flags 3.3% of code-A tasks vs 26.5% of B2 (precision 32%,
+recall 27%). Too weak to filter V1 on; the teacher's resolve filter removes most such tasks anyway.
+
+Next (free): upload candidates.jsonl as a private Kaggle dataset and make kaggle/pool-validity/build.py read
+statements from it (SOURCE=pool); rerun the 50-task validity check on the new statements before the full build.
