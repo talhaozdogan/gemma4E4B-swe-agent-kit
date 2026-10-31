@@ -9,21 +9,21 @@ splits: [dev, eval]
 seeds: [0]          # screening; see docs/context/tuning-campaign.md
 
 environment:
-  git_sha: ""
+  git_sha: "e3b102c"
   bundle_sha256: "90317ef8bbe9e6f5ea598671a74e58015f76de5159ba642a6f700eebd4a07200"
   model: gemma-4-e4b-it-qat-w4a16-ct
   model_revision: "kaggle models google/gemma-4/other/gemma-4-e4b-it-qat-w4a16-ct/2"
   adapter_sha256: ""
   wheelhouse_version: "swegemma 0.2.11, adk-submission 0.2.13, google-adk 1.36.1"
   sandbox_python: "3.13.13"
-  scorer_env_sha: "f15c0962081bbd346766611a33a969f94a5bd887"
+  scorer_env_sha: "b2e98aba1ec8c632c8853b44125f12a1c80a5416"
   deps_envs: []
-  canaries_passed: false
+  canaries_passed: true
   vllm_version: "0.19.1"
   eval_config: {timeout_seconds: 60, max_tool_calls: 40, max_time_minutes: 4, max_turns: 50}
   sampling: {temperature: 0.2, top_p: 0.95, max_output_tokens: 16384, thinking_budget: 4096, include_thoughts: true}
   hardware: kaggle-L4x4
 
-results: {}
-verdict: ""
-decision: ""
+results: {screen-1101b: {dev: "3/31", eval: "15/87", control_dev: "4/31", control_eval: "16/87", discordant: "4 vs 5"}}
+verdict: "NOISE (McNemar p=1.0); mechanism half-moved: dev no-pytest-after-last-edit 12 -> 4, but submits after a red last pytest 8 -> 13"
+decision: "drop (stop rule: dev red/empty last-pytest submits 20 -> 17, not below 2/3 of the control)"

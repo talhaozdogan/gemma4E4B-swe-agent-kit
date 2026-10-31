@@ -134,3 +134,15 @@ E002-edit-protocol (sha a4e95e7bc862, ref 57811776) scored 0.03 public, equal to
 57705122). Local eval was 10/87 (11.5%) for E002. At ~60 public tasks, 0.03 is about 2 tasks, so one submission
 cannot separate the two, and local eval runs well above the public score (private repos are harder, or our
 scorer-like env differs). Decision: no change to the screening plan; keep public scores as coarse confirmation only.
+
+## 2026-10-31 screen-1101b: E012-test-verdict dropped; pool validity v7
+
+- screen-1101b (kernel ozdogant/screen-1101b v2; v1 failed the scorer-env-pack sha assert after the pool edits to
+  tools/scorer_env.py; kaggle/ab-run/build.py now embeds the pack's dd1d160 version). Control E004: dev 4/31, eval
+  16/87. E012: dev 3/31, eval 15/87, discordant 4 vs 5, NOISE. Dev: no pytest after the last edit 12 -> 4, red last
+  pytest at submit 8 -> 13. Stop rule met: drop. E004 stays the parent. Results eval/results/<arm>/screen-1101b/.
+- Pool validity v7 (kernel ozdogant/pool-validity v7, 50 tasks from data/pool/candidates.jsonl): VALID 25/50 (V1
+  15/26, V2 10/24); estimate ~1,580 valid of 3,155 candidates (training/PLAN.md 6c).
+- E002 public 0.03 (ref 57811776), equal to E001.
+- Decision: prompt-only screening is at its resolution limit; next work is the teacher pilot on the pool (needs the
+  user's OK for spend) and the 3-seed concurrency-1 confirmation of E004 after the quota reset.

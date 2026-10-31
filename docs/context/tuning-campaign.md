@@ -37,7 +37,7 @@ The confirmation step (3 seeds against E001's 3 seeds) is unchanged.
 | E009-reproduce-first | step 1b: /tmp repro script before and after the fix | right file, wrong fix (E002 dev: 9 of 25) | +1–3 | dropped (step followed in 2/31 dev tasks) |
 | E010-grep-localize | step 1: grep for identifiers instead of search_similar_code | first localization call; wrong file (screen dev) | +0–2 | hold (screen-1101: eval 12 vs 13; search_similar_code 35 -> 14, gold file touched 21 vs 21) |
 | E011-worked-example | one short brace-free example session in system.md | edit errors, check@end, pytest use | +0–2 | dropped (screen-1101: eval 11 vs 13; edit errors 46% -> 32%, overflows 3 -> 0) |
-| E012-test-verdict | section 3: rule for reading the targeted test result (replaces "IGNORE IT" and the line-42 escape) | submits after a red or empty last pytest | +0–2 | next; draft ready |
+| E012-test-verdict | section 3: rule for reading the targeted test result (replaces "IGNORE IT" and the line-42 escape) | submits after a red or empty last pytest | +0–2 | dropped (screen-1101b: eval 15 vs 16; red submits 8 -> 13) |
 | E006-localize-skill | BM25 localize skill v2 (agent/skills/localize) | wrong-file rate (E001 dev: 7/26) | +0–2 | prereqs done; lower priority (see log) |
 | E007-docs-src-rule | prompt rule: create a missing module that the task's tests import (docs_src) | E001 dev: fastapi_14953, 15280 | +0–1 | idea |
 
@@ -128,3 +128,11 @@ Later candidates, not yet backed by data: temperature, thinking_budget, the "und
   wrong fixes, which dominate (dev, screen-1101 pooled: 22 submits right after a failing pytest, 3 resolved; 40 with
   no pytest after the last edit, 4 resolved). The screen's noise floor is ~5 discordant per side on one seed, so
   +1-2 task effects are invisible; the next screen should test the biggest remaining lever (E012) only.
+- 2026-10-31, screen-1101b (control E004, concurrency 4, time scale 1.6; canaries ok; scorer_env pinned to the pack's
+  dd1d160 version after v1 failed the pack sha assert): E004 dev 4/31, eval 16/87 (13/87 in screen-1101: the same
+  bundle spreads 3 tasks across sessions). E012 dev 3/31, eval 15/87 (4 vs 5, NOISE). The rule moved half its
+  mechanism: no pytest after the last edit 12 -> 4, but submits on a red last pytest 8 -> 13 (E4B labels its own
+  failures "unrelated"). Stop rule met; dropped. Pattern after E008-E012: prompt changes move the behaviour they
+  target and never move eval beyond noise; rules that ask E4B for a new judgment fail. Prompt-only screening has
+  reached its resolution limit (one seed, ~5 discordant per side). Next levers: training data (the pool is ready,
+  training/PLAN.md 6c) and deterministic skill checks tested at concurrency 1. E004 stays the parent.
