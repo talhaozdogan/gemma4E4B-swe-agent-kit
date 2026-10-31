@@ -109,3 +109,4 @@ Later candidates, not yet backed by data: temperature, thinking_budget, the "und
   remove a bad instruction or add a cheap check work (E002 uniqueness, E004 compile check). Copy fidelity and
   reproduction go to LoRA. Next prompt screens target instructions that point the model at the wrong thing
   (E010: step 1 recommends the weakest localization tool) and show the whole sequence once (E011).
+- 2026-10-31: screen-1101 v1 pushed 09:00 UTC (control E004, E010, E011; concurrency 4, time-scale 1.6, 5.0 h; ~10 quota h of 19.5).
