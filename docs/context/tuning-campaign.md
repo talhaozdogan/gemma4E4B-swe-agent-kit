@@ -110,3 +110,12 @@ Later candidates, not yet backed by data: temperature, thinking_budget, the "und
   reproduction go to LoRA. Next prompt screens target instructions that point the model at the wrong thing
   (E010: step 1 recommends the weakest localization tool) and show the whole sequence once (E011).
 - 2026-10-31: screen-1101 v1 pushed 09:00 UTC (control E004, E010, E011; concurrency 4, time-scale 1.6, 5.0 h; ~10 quota h of 19.5).
+- 2026-10-31, dev traces of all five screen-1031 arms (155 runs, aggregate): the last pytest before submit_patch
+  vs resolved: passed 10/57, failed or error 0/16, "no tests ran"/"file not found" 1/10, no pytest after the last
+  edit 1/23. The agent submits after red tests: some are real failures from its own patch (AttributeError on an
+  attribute it introduced, DID NOT RAISE), some are wrong test paths. system.md lines 31-32 ("IGNORE IT") and line 42
+  ("or the test cannot run for pre-existing reasons") license this. Candidate E012-test-verdict: replace them with a
+  rule for reading the result (pass = passed and no failed/errors; wrong path -> find the file; traceback through an
+  edited file -> fix and rerun; unrelated -> ignore). Built after screen-1101 decides the parent. Mechanism metric:
+  submits after a red or empty last pytest (dev: 26/155). Loops (exact repeat calls ~10%, mostly intended re-reads)
+  do not justify a temperature experiment yet.
