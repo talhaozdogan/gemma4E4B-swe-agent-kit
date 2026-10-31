@@ -13,3 +13,7 @@ while it ends with FIX". Section 3 unchanged.
 
 **Mechanism metrics (dev).** check-patch calls before submit; FIX items by kind; submits after FIX; tool calls
 before submit vs control.
+
+**Pre-check results (2026-10-31, kernel ozdogant/skill-check v6).** Empty diff -> FIX 31/31; gold patch -> OK 31/31
+(v4 had 4 false FIX: `console.print` matched the debug rule, and imports of new example files that fail by design;
+both fixed).

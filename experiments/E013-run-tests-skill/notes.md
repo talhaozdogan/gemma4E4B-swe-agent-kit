@@ -17,3 +17,10 @@ injected bug -> FIX, edit intact after every run, under 50 s, at concurrency 4 w
 
 **Mechanism metrics (dev).** run-tests calls per task; verdict distribution; after FIX, share of tasks with another
 edit before submit; submits after FIX or with no run-tests after the last edit (control: red or empty last pytest).
+
+**Pre-check results (2026-10-31, kernel ozdogant/skill-check v6, 31 dev tasks, concurrency 4, no /workspace link).**
+Gold patch: PASS 23, CHECK 5 (intended behaviour changes: 4 of the v5 cases are tests the grader's test_patch
+rewrites), UNKNOWN 1 (requests test file timeout), NO TARGETS 2; FIX 0. Gold + injected `raise`: FIX 14, CHECK 4,
+PASS 7 (targets do not execute the line), NO TARGETS 2. Edit intact after every run (58/58), max 30 s, no stray
+files. Earlier versions: v5 had 5 false FIX on gold (before the FIX/CHECK split); v4 found targets for 9/14 mutants
+(before edited-name discovery).

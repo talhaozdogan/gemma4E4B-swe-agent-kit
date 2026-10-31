@@ -38,6 +38,8 @@ The confirmation step (3 seeds against E001's 3 seeds) is unchanged.
 | E010-grep-localize | step 1: grep for identifiers instead of search_similar_code | first localization call; wrong file (screen dev) | +0–2 | hold (screen-1101: eval 12 vs 13; search_similar_code 35 -> 14, gold file touched 21 vs 21) |
 | E011-worked-example | one short brace-free example session in system.md | edit errors, check@end, pytest use | +0–2 | dropped (screen-1101: eval 11 vs 13; edit errors 46% -> 32%, overflows 3 -> 0) |
 | E012-test-verdict | section 3: rule for reading the targeted test result (replaces "IGNORE IT" and the line-42 escape) | submits after a red or empty last pytest | +0–2 | dropped (screen-1101b: eval 15 vs 16; red submits 8 -> 13) |
+| E013-run-tests-skill | test verification via the run-tests skill (auto targets, every failure rerun on the original code, VERDICT PASS/FIX/CHECK) | submits after FIX or with no run-tests after the last edit | +0–2 | bundle ready; skill-check (dev, no model) passed; needs GPU |
+| E014-check-patch-skill | pre-submit check via the check-patch skill (syntax, import of edited modules, test/stray/debug files) instead of manual py_compile/import | check-patch before submit; calls before submit | +0–1 | bundle ready; skill-check OK 31/31 on gold; needs GPU |
 | E006-localize-skill | BM25 localize skill v2 (agent/skills/localize) | wrong-file rate (E001 dev: 7/26) | +0–2 | prereqs done; lower priority (see log) |
 | E007-docs-src-rule | prompt rule: create a missing module that the task's tests import (docs_src) | E001 dev: fastapi_14953, 15280 | +0–1 | idea |
 
@@ -136,3 +138,14 @@ Later candidates, not yet backed by data: temperature, thinking_budget, the "und
   target and never move eval beyond noise; rules that ask E4B for a new judgment fail. Prompt-only screening has
   reached its resolution limit (one seed, ~5 discordant per side). Next levers: training data (the pool is ready,
   training/PLAN.md 6c) and deterministic skill checks tested at concurrency 1. E004 stays the parent.
+- 2026-10-31, deterministic skills. Prompt-only screening is at its resolution limit (E008-E012), and rules that ask
+  E4B for a judgment fail, so verification moves into skill scripts. Infrastructure: ADK runs a skill as
+  `cd <workspace> && python3 <wrapper>` inside the task's sandbox (AdkSandboxCodeExecutor), so the scripts now find the
+  repo through $PWD and need no /workspace link; agent_eval allows skills at concurrency > 1 for such scripts.
+  tools/skill_check.py (kernel ozdogant/skill-check, CPU, 31 dev tasks, concurrency 4, no link, no model) runs each
+  skill through ADK's own executor in real sandboxes: all calls work, max 30 s (limit 60), the edit is intact after
+  every run-tests (58/58), no stray files. Iterations on the evidence: v4 gold patch -> check-patch 4 false FIX (bare
+  print regex, imports of new example files) -> fixed, OK 31/31; run-tests on gold 5 false FIX of 31 in v5, 4 of them
+  tests that the grader's test_patch changes (intended behaviour changes) -> FIX now only when the error is raised in
+  an edited file, CHECK when a passing test sees different behaviour. Mutants (raise inserted in the gold code) caught
+  18/27 by run-tests in v5. localize: gold file in top 5 for 19/31 with the statement title only.
