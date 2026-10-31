@@ -129,6 +129,7 @@ def ended_by(context, agent_error: str | None) -> str:
 
 
 def run_split(args) -> int:
+    teacher_key = os.environ.pop("TEACHER_API_KEY", None)  # out of the environment before any sandbox starts
     sys.path.insert(0, str(Path(__file__).parent))
     import scorer_env
     from google.adk.agents.context_cache_config import ContextCacheConfig
@@ -179,7 +180,7 @@ def run_split(args) -> int:
         install_litellm_reasoning_patch()
         models = ModelRegistry()
         models.register(model, LiteLlm(model=f"openai/{args.teacher_model}", api_base=args.teacher_base,
-                                       api_key=os.environ["TEACHER_API_KEY"]))
+                                       api_key=teacher_key))
         server = None
     else:
         server, model, adapters = vllm_server(args.bundle, args.model_path)

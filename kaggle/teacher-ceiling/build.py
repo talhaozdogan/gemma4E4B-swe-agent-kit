@@ -1,11 +1,11 @@
-"""Build the harness-ceiling notebook (CPU, no GPU quota): `python kaggle/teacher-ceiling/build.py BUNDLE_ID RELAY_URL
-TOKEN_FILE [--time-scale X]`.
+"""Build the harness-ceiling notebook (CPU, no GPU quota): `python kaggle/teacher-ceiling/build.py BUNDLE_ID
+[--time-scale X]`.
 
 Diagnostic, not training data: the 31 dev tasks (eval/dev.txt) in scorer-like sandboxes (scorer-env-pack kernel), run by
 tools/agent_eval.py with the bundle experiments/<BUNDLE_ID>/bundle unchanged except that its model alias is served by an
-open-weight teacher (deepseek-v4-pro) through tools/key_relay.py. The notebook holds the relay URL and a one-time relay
-token, never the API key; the token stops working when the relay stops. Same tools, skills, prompts, call cap; the
-wall-clock cap is scaled for API latency. Writes kaggle/teacher-ceiling/ (kernel ozdogant/teacher-ceiling)."""
+open-weight teacher (deepseek-v4-pro). The API key comes from a Kaggle secret (DEEP_SEEK_API_KEY) that the user attaches
+to this notebook in the editor (Add-ons > Secrets); it is read at run time and never written to code or output. Same
+tools, skills, prompts, call cap; the wall-clock cap is scaled for API latency. Writes kaggle/teacher-ceiling/ (kernel ozdogant/teacher-ceiling)."""
 import argparse
 import json
 import subprocess
@@ -15,8 +15,8 @@ ROOT = Path(__file__).resolve().parent.parent.parent
 HERE = ROOT / "kaggle" / "teacher-ceiling"
 ap = argparse.ArgumentParser()
 ap.add_argument("bundle_id")
-ap.add_argument("relay_url")
-ap.add_argument("token_file")
+ap.add_argument("--secret", default="DEEP_SEEK_API_KEY")
+ap.add_argument("--api-base", default="https://api.deepseek.com/v1")
 ap.add_argument("--time-scale", type=float, default=5.0)
 ap.add_argument("--concurrency", type=int, default=4)
 ap.add_argument("--teacher-model", default="deepseek-v4-pro")
@@ -32,11 +32,10 @@ BUNDLE_FILES = {str(p.relative_to(BUNDLE)): p.read_text() for p in sorted(BUNDLE
 CAL = (ROOT / "kaggle" / "calibration" / "build.py").read_text()
 INSTALL = CAL.split("install = r\'\'\'", 1)[1].split("\'\'\'", 1)[0]  # the CPU notebooks' wheelhouse install
 DEV = (ROOT / "eval" / "dev.txt").read_text()
-TOKEN = Path(a.token_file).read_text().strip()
 
 cells = [
-    f"# teacher ceiling\nHarness ceiling on the dev tasks: bundle {a.bundle_id} served by {a.teacher_model} through a "
-    "key relay (diagnostic, not training data).",
+    f"# teacher ceiling\nHarness ceiling on the dev tasks: bundle {a.bundle_id} served by {a.teacher_model} "
+    f"(diagnostic, not training data). Needs the Kaggle secret {a.secret} attached to this notebook.",
     INSTALL + "\nimport json, tarfile, time\nW = Path('/kaggle/working')",
     "\n".join([
         "TOOLS = " + repr(TOOLS),
@@ -55,13 +54,17 @@ with tarfile.open(pack) as tf:
     tf.extractall('/', filter='fully_trusted')
 print('pack ok')''']),
     f'''import urllib.request
-RELAY = {a.relay_url.rstrip("/") + "/v1"!r}
-os.environ['TEACHER_API_KEY'] = {TOKEN!r}  # one-time relay token, not an API key
+from kaggle_secrets import UserSecretsClient
+RELAY = {a.api_base!r}
+try:
+    os.environ['TEACHER_API_KEY'] = UserSecretsClient().get_secret({a.secret!r})  # never printed
+except Exception as e:
+    raise SystemExit(f'attach the Kaggle secret {a.secret} to this notebook (Add-ons > Secrets): {{type(e).__name__}}')
 req = urllib.request.Request(RELAY + '/chat/completions', method='POST', headers={{
     'Content-Type': 'application/json', 'Authorization': 'Bearer ' + os.environ['TEACHER_API_KEY']}},
     data=json.dumps({{'model': {a.teacher_model!r}, 'messages': [{{'role': 'user', 'content': 'Reply: ok'}}],
                      'max_tokens': 20}}).encode())
-print('relay check:', json.loads(urllib.request.urlopen(req, timeout=120).read())['choices'][0]['message']['content'])''',
+print('teacher check:', json.loads(urllib.request.urlopen(req, timeout=120).read())['choices'][0]['message']['content'])''',
     f'''p = subprocess.run([sys.executable, str(W / 'agent_eval.py'), 'run', '--bundle', str(W / 'bundle'), '--data', str(DATA),
                     '--ids', str(W / 'dev.txt'), '--split', 'dev', '--out', str(W / 'out' / 'dev-s0'), '--keep-text',
                     '--concurrency', '{a.concurrency}', '--time-scale', '{a.time_scale}',
