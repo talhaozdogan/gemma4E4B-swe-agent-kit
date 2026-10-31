@@ -17,6 +17,8 @@ ap = argparse.ArgumentParser()
 ap.add_argument("bundle_id")
 ap.add_argument("--secret", default="DEEP_SEEK_API_KEY")
 ap.add_argument("--api-base", default="https://api.deepseek.com/v1")
+ap.add_argument("--key-from-env", help="embed the key from this environment variable (private kernel; never printed); "
+                                       "rebuild without it right after the push")
 ap.add_argument("--time-scale", type=float, default=5.0)
 ap.add_argument("--concurrency", type=int, default=4)
 ap.add_argument("--teacher-model", default="deepseek-v4-pro")
@@ -33,6 +35,14 @@ CAL = (ROOT / "kaggle" / "calibration" / "build.py").read_text()
 INSTALL = CAL.split("install = r\'\'\'", 1)[1].split("\'\'\'", 1)[0]  # the CPU notebooks' wheelhouse install
 DEV = (ROOT / "eval" / "dev.txt").read_text()
 
+import os as _os
+if a.key_from_env:
+    _k = _os.environ.get(a.key_from_env) or _os.environ.get("DEEPSEEK_API_KEY")
+    assert _k, f"{a.key_from_env} not set"
+    KEY_LINE = f"os.environ['TEACHER_API_KEY'] = {_k!r}  # private kernel; never printed"
+else:
+    KEY_LINE = (f"try:\n    os.environ['TEACHER_API_KEY'] = UserSecretsClient().get_secret({a.secret!r})  # never printed\n"
+                f"except Exception as e:\n    raise SystemExit(f'attach the Kaggle secret {a.secret}: {{type(e).__name__}}')")
 cells = [
     f"# teacher ceiling\nHarness ceiling on the dev tasks: bundle {a.bundle_id} served by {a.teacher_model} "
     f"(diagnostic, not training data). Needs the Kaggle secret {a.secret} attached to this notebook.",
@@ -56,10 +66,7 @@ print('pack ok')''']),
     f'''import urllib.request
 from kaggle_secrets import UserSecretsClient
 RELAY = {a.api_base!r}
-try:
-    os.environ['TEACHER_API_KEY'] = UserSecretsClient().get_secret({a.secret!r})  # never printed
-except Exception as e:
-    raise SystemExit(f'attach the Kaggle secret {a.secret} to this notebook (Add-ons > Secrets): {{type(e).__name__}}')
+{KEY_LINE}
 req = urllib.request.Request(RELAY + '/chat/completions', method='POST', headers={{
     'Content-Type': 'application/json', 'Authorization': 'Bearer ' + os.environ['TEACHER_API_KEY']}},
     data=json.dumps({{'model': {a.teacher_model!r}, 'messages': [{{'role': 'user', 'content': 'Reply: ok'}}],
