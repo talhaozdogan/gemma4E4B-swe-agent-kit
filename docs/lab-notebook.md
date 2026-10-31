@@ -11,6 +11,19 @@ One dated entry per experiment or decision, newest first. Numbers always carry t
 - Decision: keep as parent for E002
 -->
 
+## 2026-10-31 — Teacher smoke: DeepSeek flash and v4-pro drive the harness (not training data)
+
+- tools/teacher_smoke.sh, E002 bundle, Mac subprocess sandbox, 3 dev tasks (rich_3061, httpx_3672, requests_6644),
+  40 calls / 20 min. Models served by the key: deepseek-flash, deepseek-v4-pro.
+- Both teachers run cleanly: no harness or tool-call errors, a patch on every task. flash: 13-29 LLM calls,
+  40-140 s per task; v4-pro: 22-33 calls, 91-258 s. Resolved 0/3 each, but the local gold check resolves only
+  rich_3061 (httpx/requests gold fail on Mac deps), so only rich_3061 counts: flash, v4-pro and E4B all fail it.
+- Cost: flash ~$0.01/task, v4-pro ~$0.04/task (balance 4.97 -> 4.85 for 3 pro tasks). Spend so far ~$0.15.
+- Fixes: local venv litellm 1.106.4 -> 1.83.14 (1.106 imports mcp>=2 types, google-adk pins mcp<2; Kaggle uses
+  its own image); script reads DEEP_SEEK_API_KEY, takes SUBMISSION_DIR, BSD-safe mktemp for parallel runs.
+- Next for the pilot: scorer-like sandboxes (scorer_env, Linux) so resolved counts mean something; training-pool
+  tasks only (never dev/eval).
+
 ## 2026-10-30 — E002-edit-protocol: eval 10/87, dev 6/31 (NOISE); edit errors 49% -> 32%; kept
 
 - Run: kernel ozdogant/e002-edit-protocol (git a3fbba9, bundle a4e95e7b…), 4xL4, seed 0, concurrency 1, 4.2 h.
