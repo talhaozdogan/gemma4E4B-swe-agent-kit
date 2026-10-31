@@ -1,0 +1,29 @@
+id: E011-worked-example
+created: 2026-10-31
+parent: E004-presubmit-check
+variable: "prompts/system.md: one short, brace-free example session (fictional repo) before Anti-Patterns: grep -> read range -> 2-line anchored edit -> compile/import -> targeted pytest -> submit"
+hypothesis: "Eval +0 to +2 over the in-session E004 control. SWE-agent ships a demonstration; a practitioner run of Gemma 4 26B-A4B (3.8B active) submitted only after a unique-match edit tool, one few-shot example and re-reading after a failed edit (1 task, unofficial). E009 showed E4B ignores a described step, so a shown sequence is the remaining prompt-side lever. Expect dev edit errors to fall from ~32% to under 25%, and tasks running a targeted test to rise."
+stop_rule: "Drop if eval is 2+ below the in-session control, or dev edit errors stay at or above the control rate, or the example text is copied into patches (shop/format_price)."
+target: kaggle
+splits: [dev, eval]
+seeds: [0]          # screening; see docs/context/tuning-campaign.md
+
+environment:
+  git_sha: ""
+  bundle_sha256: "965861eeeca4b8940127cadabf39f908029ffae2aaea389fb5a5965d1382b70e"
+  model: gemma-4-e4b-it-qat-w4a16-ct
+  model_revision: "kaggle models google/gemma-4/other/gemma-4-e4b-it-qat-w4a16-ct/2"
+  adapter_sha256: ""
+  wheelhouse_version: "swegemma 0.2.11, adk-submission 0.2.13, google-adk 1.36.1"
+  sandbox_python: "3.13.13"
+  scorer_env_sha: "f15c0962081bbd346766611a33a969f94a5bd887"
+  deps_envs: []
+  canaries_passed: false
+  vllm_version: "0.19.1"
+  eval_config: {timeout_seconds: 60, max_tool_calls: 40, max_time_minutes: 4, max_turns: 50}
+  sampling: {temperature: 0.2, top_p: 0.95, max_output_tokens: 16384, thinking_budget: 4096, include_thoughts: true}
+  hardware: kaggle-L4x4
+
+results: {}
+verdict: ""
+decision: ""
