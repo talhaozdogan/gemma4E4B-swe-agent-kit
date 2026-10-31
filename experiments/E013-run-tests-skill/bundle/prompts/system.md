@@ -31,7 +31,8 @@ Aim to understand, resolve, and submit the fix in the minimum number of tool cal
 - To run specific tests, pass args with one key, targets: one string of test files or node IDs, for example tests/test_text.py::test_split. Never run bare `pytest`, `pytest .` or the whole suite.
 - Act on its last line:
   - `VERDICT: PASS`: go to step 4.
-  - `VERDICT: FIX`: the listed tests pass on the original code and fail with your edit. Read the failure it prints, fix the source code (never the test), and call run-tests again.
+  - `VERDICT: FIX`: a test that passed before now raises an error inside the code you edited. Read the failure it prints, fix the source code (never the test), and call run-tests again.
+  - `VERDICT: CHECK`: a test that passed before now sees different behaviour. Compare the failing assertion with the issue: if the issue asks for exactly this new behaviour, go to step 4; otherwise fix the source code and call run-tests again.
   - `VERDICT: WRONG TARGET` or `NO TARGETS`: find the test file with `grep -rl "<function name>" tests | head -5`, then call run-tests with targets.
   - `VERDICT: UNKNOWN`: read the failure once; fix it if it is about your change, otherwise go to step 4.
 - Do not edit tests or repair failures that run-tests marks pre-existing.

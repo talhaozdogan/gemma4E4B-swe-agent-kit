@@ -5,7 +5,9 @@ Usage: python run_tests.py [--targets "tests/test_a.py tests/test_b.py::test_x"]
 
 Without targets it picks up to 3 test files related to the edited source files. When tests fail, it reruns the
 failing ones on the original code (edit reverted from a saved diff, then restored and checked) and classifies each:
-passes on the original and fails with the edit = broken by the edit (VERDICT: FIX); fails on both = pre-existing.
+passes on the original and fails with the edit = broken by the edit: VERDICT: FIX if the error is raised inside an
+edited file, VERDICT: CHECK if the test now sees different behaviour (assertion or error in test code, which is also
+what an intended behaviour change looks like); fails on both = pre-existing.
 The whole run stays under ~50 s (the scorer's per-command limit is 60 s). A saved diff left by an interrupted run is
 re-applied at the start of the next run.
 """
@@ -111,7 +113,7 @@ def pytest(repo, targets, timeout):
 def first_failure(text, test_id=None, n=22):
     """The traceback section of test_id (pytest's '____ name ____' header), else the first section."""
     lines = text.splitlines()
-    heads = [i for i, l in enumerate(lines) if l.startswith("_") and "_ " in l]
+    heads = [i for i, l in enumerate(lines) if re.match(r"^_{3,} \S.* _{3,}$", l)]  # not the '_ _ _' frame separators
     name = test_id.split("::")[-1] if test_id else None
     start = next((i for i in heads if name and f" {name} " in lines[i]), heads[0] if heads else None)
     if start is None:
@@ -119,6 +121,12 @@ def first_failure(text, test_id=None, n=22):
     end = next((i for i in heads + [len(lines)] if i > start), len(lines))
     end = min(end, next((i for i, l in enumerate(lines) if i > start and l.startswith("=")), end))
     return lines[start:min(end, start + n)]
+
+
+def raised_in(text, test_id, edited):
+    """True if the innermost traceback location of test_id's failure ('path:line: ExcType') is an edited file."""
+    locs = re.findall(r"^(\S+\.py):\d+: \w", "\n".join(first_failure(text, test_id, n=400)), re.M)
+    return bool(locs) and any(locs[-1] == e or locs[-1].endswith("/" + e) for e in edited)
 
 
 def baseline(repo, ids, timeout):
@@ -197,15 +205,25 @@ def main():
         print("VERDICT: UNKNOWN (read the failure: is it about your change?)")
         return 1
     broken = [i for i in old if i not in before] + mine
+    edited = set(changed_sources(repo))
+    crash = [i for i in broken if raised_in(text, i, edited)]  # exception raised inside a file you edited
     for i in bad[:8]:
-        tag = "FAILS (in a test file you created)" if i in mine else "BROKEN BY YOUR EDIT" if i in broken else \
+        tag = "FAILS (in a test file you created)" if i in mine else "CRASH IN YOUR CODE" if i in crash else \
+            "CHANGED (passed before your edit)" if i in broken else \
             "pre-existing (fails on the original code too)" if i in before else "not compared"
         print(f"  {tag}: {i[:160]}")
-    if broken:
-        print("--- first failure ---")
-        print("\n".join(l[:200] for l in first_failure(text, broken[0])))
-        print(f"VERDICT: FIX - {len(broken)} test(s) fail because of your edit. "
+    if crash or mine:
+        first = (crash or mine)[0]
+        print("--- failure ---")
+        print("\n".join(l[:200] for l in first_failure(text, first)))
+        print(f"VERDICT: FIX - {len(crash or mine)} test(s) raise an error inside the code you edited. "
               "Fix the code (never the test) and run this again.")
+        return 1
+    if broken:
+        print("--- failure ---")
+        print("\n".join(l[:200] for l in first_failure(text, broken[0])))
+        print(f"VERDICT: CHECK - {len(broken)} test(s) passed before your edit and now see different behaviour. "
+              "If the issue asks for exactly this new behaviour, keep your fix; otherwise fix the code.")
         return 1
     print("VERDICT: PASS (only pre-existing failures; ignore them)")
     return 0
