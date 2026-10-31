@@ -345,7 +345,7 @@ def build_deps_env(data: Path, repo: str, month: str, cache: Path = DEPS_CACHE, 
         src = max((t for t in tasks if t["repo"] == repo and t["created_at"][:7] == month),
                   key=lambda t: (t["created_at"], t["instance_id"]))
         cutoff = src["created_at"]
-        with tempfile.TemporaryDirectory() as tmp:
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:  # builds can leave files behind
             ws = Path(tmp)
             with tarfile.open(data / "snapshots" / f"{src['instance_id']}.tgz", "r:*") as tf:
                 tf.extractall(ws, filter="fully_trusted")
