@@ -3,6 +3,8 @@
 BUILD_REQ 1 = scorer_env SCORER_BUILD_REQUIRES (repo build backends in the deps env, editable install redone).
 SOURCE v2 = SWE-rebench-V2 Python rows with clean labels (code A, intent complete); their statement is the raw PR
 title + body (`pr_description`), like the competition's, and hints are empty (training/PLAN.md 6b).
+SOURCE pool = N tasks (one per repo, seed SEED) sampled locally from data/pool/candidates.jsonl (training/pool/
+statements.py: V1+V2 after label filters and dedupe); their dev-format statements are embedded in the notebook.
 
 Samples N tasks (one per repo, created in MIN_YEAR or later) from SWE-rebench's filtered split with the training/PLAN.md
 section 6 filters (our 4 dev/eval repos excluded; gold patch 1-2 files and <= 60 changed lines; test_patch present),
@@ -21,24 +23,50 @@ ARGS = sys.argv[1:] + ["50", "2016", "0", "0", "v1", "0"][len(sys.argv) - 1:]
 BUILD_REQ = int(ARGS[5])
 N, MIN_YEAR, SEED, FALLBACK = [int(x) for x in ARGS[:4]]
 SOURCE = ARGS[4]
-assert SOURCE in ("v1", "v2"), SOURCE
+assert SOURCE in ("v1", "v2", "pool"), SOURCE
+POOL_SEL = []
+if SOURCE == "pool":
+    import random
+    cands = [json.loads(l) for l in open(ROOT / "data" / "pool" / "candidates.jsonl")]
+    random.Random(SEED).shuffle(cands)
+    seen = set()
+    for c in cands:
+        if c["repo"] not in seen and int(c["created_at"][:4]) >= MIN_YEAR and len(POOL_SEL) < N:
+            seen.add(c["repo"])
+            POOL_SEL.append({k: c[k] for k in ("source", "instance_id", "problem_statement", "statement_kind")})
 CALIBRATE = (ROOT / "tools" / "calibrate.py").read_text()
 SCORER_ENV = (ROOT / "tools" / "scorer_env.py").read_text()
 CAL = (ROOT / "kaggle" / "calibration" / "build.py").read_text()
 install = CAL.split("install = r'''", 1)[1].split("'''", 1)[0]
 
-convert = f"N, MIN_YEAR, SEED, SOURCE = {N}, {MIN_YEAR}, {SEED}, {SOURCE!r}\n" + r'''import json, random, re, tarfile, tempfile, time, urllib.request
+convert = f"N, MIN_YEAR, SEED, SOURCE = {N}, {MIN_YEAR}, {SEED}, {SOURCE!r}\nPOOL_SEL = {POOL_SEL!r}\n" + r'''import json, random, re, tarfile, tempfile, time, urllib.request
 from concurrent.futures import ThreadPoolExecutor
 import pandas as pd
-PARQUET = Path(f'/tmp/rebench-{SOURCE}.parquet')
-urllib.request.urlretrieve({'v1': 'https://huggingface.co/api/datasets/nebius/SWE-rebench/parquet/default/filtered/0.parquet',
-                            'v2': 'https://huggingface.co/api/datasets/nebius/SWE-rebench-V2/parquet/default/train/0.parquet'}[SOURCE], PARQUET)
-df = pd.read_parquet(PARQUET)
-if SOURCE == 'v2':
-    df = df[df.language == 'python'].copy()
-    df['created_at'] = pd.to_datetime(df.created_at, unit='ms') if pd.api.types.is_numeric_dtype(df.created_at) else pd.to_datetime(df.created_at)
-    lm = df.meta.map(lambda m: (m or {}).get('llm_metadata') or {})
-    df = df[lm.map(lambda x: x.get('code') == 'A' and x.get('intent_completeness') == 'complete')]
+URLS = {'v1': 'https://huggingface.co/api/datasets/nebius/SWE-rebench/parquet/default/filtered/0.parquet',
+        'v2': 'https://huggingface.co/api/datasets/nebius/SWE-rebench-V2/parquet/default/train/0.parquet'}
+def load(src):
+    PARQUET = Path(f'/tmp/rebench-{src}.parquet')
+    if not PARQUET.exists(): urllib.request.urlretrieve(URLS[src], PARQUET)
+    df = pd.read_parquet(PARQUET)
+    df['src_ds'] = src
+    if src == 'v2':
+        df = df[df.language == 'python'].copy(); df['src_ds'] = src
+        df['created_at'] = pd.to_datetime(df.created_at, unit='ms') if pd.api.types.is_numeric_dtype(df.created_at) else pd.to_datetime(df.created_at, format='mixed')
+        if SOURCE == 'v2':
+            lm = df.meta.map(lambda m: (m or {}).get('llm_metadata') or {})
+            df = df[lm.map(lambda x: x.get('code') == 'A' and x.get('intent_completeness') == 'complete')]
+    return df
+if SOURCE == 'pool':  # selection, filters and statements come from data/pool/candidates.jsonl (embedded above)
+    STMT = {(x['source'], x['instance_id']): x['problem_statement'] for x in POOL_SEL}
+    parts = []
+    for src in ('v1', 'v2'):
+        d = load(src); want = {i for s_, i in STMT if s_ == f'swe-rebench-{src}'}
+        parts.append(d[d.instance_id.isin(want)][['instance_id', 'repo', 'base_commit', 'patch', 'test_patch', 'created_at', 'install_config', 'src_ds']])
+    df = pd.concat(parts, ignore_index=True)
+    df['created_at'] = df.created_at.map(lambda v: pd.Timestamp(v).tz_localize(None) if pd.Timestamp(v).tzinfo else pd.Timestamp(v))
+    df['pool_statement'] = [STMT[(f'swe-rebench-{s_}', i)] for s_, i in zip(df.src_ds, df.instance_id)]
+else:
+    df = load(SOURCE)
 EXCL = {'tiangolo/fastapi', 'fastapi/fastapi', 'Textualize/rich', 'psf/requests', 'encode/httpx'}
 def pstats(p):
     files = re.findall(r'^\+\+\+ b/(\S+)', p, re.M)
@@ -46,7 +74,7 @@ def pstats(p):
 st = df.patch.map(pstats)
 keep = (~df.repo.isin(EXCL) & st.map(lambda x: 1 <= x[0] <= 2 and x[1] <= 60) & (df.test_patch.str.len() > 0)
         & (pd.to_datetime(df.created_at).dt.year >= MIN_YEAR))
-sel = df[keep].sample(frac=1, random_state=SEED).drop_duplicates('repo').head(N)
+sel = df[keep] if SOURCE == 'pool' else df[keep].sample(frac=1, random_state=SEED).drop_duplicates('repo').head(N)
 print('selectable', int(keep.sum()), 'sampled', len(sel))
 POOL = Path('/kaggle/working/pool'); (POOL / 'snapshots').mkdir(parents=True, exist_ok=True)
 if not (POOL / 'wheels').exists(): os.symlink(DATA / 'wheels', POOL / 'wheels')
@@ -70,8 +98,8 @@ def pip_packages_v2(cfg):  # V2: install is a list of shell commands
                 elif not x.startswith(('-', '.', '/')) and '/' not in x: out.append(x.strip('"\''))
                 i += 1
     return out
-def pip_packages(cfg):
-    if SOURCE == 'v2': return pip_packages_v2(cfg)
+def pip_packages(cfg, src):
+    if src == 'v2': return pip_packages_v2(cfg)
     pk = cfg.get('pip_packages')
     items = [pk] if isinstance(pk, str) else list(pk) if pk is not None else []
     out = [w for x in items for w in str(x).split() if w and not w.startswith('-')]
@@ -91,10 +119,10 @@ def convert_one(r):
         return {'instance_id': iid, 'repo': r.repo, 'base_commit': r.base_commit, 'patch': r.patch,
                 'test_patch': r.test_patch,
                 # v2: the raw PR title + body like the competition's statements, and no hints (the harness would add a Hints section)
-                'problem_statement': r.pr_description if SOURCE == 'v2' else r.problem_statement,
-                'hints_text': '' if SOURCE == 'v2' else (r.hints_text or ''),
-                'created_at': iso(r.created_at), 'extra_requirements': pip_packages(cfg),
-                'source': {'v1': 'nebius/SWE-rebench filtered', 'v2': 'nebius/SWE-rebench-V2 train'}[SOURCE] + ' (cc-by-4.0)',
+                'problem_statement': r.pool_statement if SOURCE == 'pool' else r.pr_description if SOURCE == 'v2' else r.problem_statement,
+                'hints_text': '' if SOURCE in ('v2', 'pool') else (r.hints_text or ''),
+                'created_at': iso(r.created_at), 'extra_requirements': pip_packages(cfg, r.src_ds),
+                'source': {'v1': 'nebius/SWE-rebench filtered', 'v2': 'nebius/SWE-rebench-V2 train'}[r.src_ds] + ' (cc-by-4.0)',
                 'source_instance_id': r.instance_id,
                 'rebench_python': str(cfg.get('python') or cfg.get('base_image_name')), 'rebench_install': str(cfg.get('install'))[:200]}
     except Exception as e:
