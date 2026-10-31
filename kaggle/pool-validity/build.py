@@ -1,5 +1,7 @@
 """Build the training-pool validity notebook (CPU, internet on, no GPU quota):
-`python kaggle/pool-validity/build.py [N] [MIN_YEAR] [SEED] [FALLBACK]` (defaults 50 2016 0 0).
+`python kaggle/pool-validity/build.py [N] [MIN_YEAR] [SEED] [FALLBACK] [SOURCE]` (defaults 50 2016 0 0 v1).
+SOURCE v2 = SWE-rebench-V2 Python rows with clean labels (code A, intent complete); their statement is the raw PR
+title + body (`pr_description`), like the competition's, and hints are empty (training/PLAN.md 6b).
 
 Samples N tasks (one per repo, created in MIN_YEAR or later) from SWE-rebench's filtered split with the training/PLAN.md
 section 6 filters (our 4 dev/eval repos excluded; gold patch 1-2 files and <= 60 changed lines; test_patch present),
@@ -14,18 +16,27 @@ from pathlib import Path
 
 HERE = Path(__file__).parent
 ROOT = HERE.parent.parent
-N, MIN_YEAR, SEED, FALLBACK = [int(x) for x in (sys.argv[1:] + ["50", "2016", "0", "0"][len(sys.argv) - 1:])]
+ARGS = sys.argv[1:] + ["50", "2016", "0", "0", "v1"][len(sys.argv) - 1:]
+N, MIN_YEAR, SEED, FALLBACK = [int(x) for x in ARGS[:4]]
+SOURCE = ARGS[4]
+assert SOURCE in ("v1", "v2"), SOURCE
 CALIBRATE = (ROOT / "tools" / "calibrate.py").read_text()
 SCORER_ENV = (ROOT / "tools" / "scorer_env.py").read_text()
 CAL = (ROOT / "kaggle" / "calibration" / "build.py").read_text()
 install = CAL.split("install = r'''", 1)[1].split("'''", 1)[0]
 
-convert = f"N, MIN_YEAR, SEED = {N}, {MIN_YEAR}, {SEED}\n" + r'''import json, random, re, tarfile, tempfile, time, urllib.request
+convert = f"N, MIN_YEAR, SEED, SOURCE = {N}, {MIN_YEAR}, {SEED}, {SOURCE!r}\n" + r'''import json, random, re, tarfile, tempfile, time, urllib.request
 from concurrent.futures import ThreadPoolExecutor
 import pandas as pd
-PARQUET = Path('/tmp/rebench-filtered.parquet')
-urllib.request.urlretrieve('https://huggingface.co/api/datasets/nebius/SWE-rebench/parquet/default/filtered/0.parquet', PARQUET)
+PARQUET = Path(f'/tmp/rebench-{SOURCE}.parquet')
+urllib.request.urlretrieve({'v1': 'https://huggingface.co/api/datasets/nebius/SWE-rebench/parquet/default/filtered/0.parquet',
+                            'v2': 'https://huggingface.co/api/datasets/nebius/SWE-rebench-V2/parquet/default/train/0.parquet'}[SOURCE], PARQUET)
 df = pd.read_parquet(PARQUET)
+if SOURCE == 'v2':
+    df = df[df.language == 'python'].copy()
+    df['created_at'] = pd.to_datetime(df.created_at, unit='ms') if pd.api.types.is_numeric_dtype(df.created_at) else pd.to_datetime(df.created_at)
+    lm = df.meta.map(lambda m: (m or {}).get('llm_metadata') or {})
+    df = df[lm.map(lambda x: x.get('code') == 'A' and x.get('intent_completeness') == 'complete')]
 EXCL = {'tiangolo/fastapi', 'fastapi/fastapi', 'Textualize/rich', 'psf/requests', 'encode/httpx'}
 def pstats(p):
     files = re.findall(r'^\+\+\+ b/(\S+)', p, re.M)
@@ -40,7 +51,25 @@ if not (POOL / 'wheels').exists(): os.symlink(DATA / 'wheels', POOL / 'wheels')
 def iso(v):
     t = pd.Timestamp(v)
     return (t.tz_convert(None) if t.tzinfo else t).strftime('%Y-%m-%dT%H:%M:%SZ')
+def pip_packages_v2(cfg):  # V2: install is a list of shell commands
+    out = []
+    for cmd in list(cfg.get('install') if cfg.get('install') is not None else []):
+        for part in re.split(r'&&|;', str(cmd)):
+            w = part.split()
+            if w[:2] != ['pip', 'install'] and w[:4] != ['python', '-m', 'pip', 'install']:
+                continue
+            w = w[w.index('install') + 1:]; i = 0
+            while i < len(w):
+                x = w[i]
+                if x in ('-r', '--requirement') and i + 1 < len(w): out.append(f'-r {w[i + 1]}'); i += 2; continue
+                if x in ('-e', '--editable') and i + 1 < len(w): x = w[i + 1]; i += 1
+                m = re.match(r'^\.(\[[A-Za-z0-9_,.-]+\])$', x)
+                if m: out.append('.' + m.group(1))
+                elif not x.startswith(('-', '.', '/')) and '/' not in x: out.append(x.strip('"\''))
+                i += 1
+    return out
 def pip_packages(cfg):
+    if SOURCE == 'v2': return pip_packages_v2(cfg)
     pk = cfg.get('pip_packages')
     items = [pk] if isinstance(pk, str) else list(pk) if pk is not None else []
     out = [w for x in items for w in str(x).split() if w and not w.startswith('-')]
@@ -58,10 +87,14 @@ def convert_one(r):
             with tarfile.open(out, 'w:gz') as tf: tf.add(ws, arcname='.')
         cfg = r.install_config if isinstance(r.install_config, dict) else {}
         return {'instance_id': iid, 'repo': r.repo, 'base_commit': r.base_commit, 'patch': r.patch,
-                'test_patch': r.test_patch, 'problem_statement': r.problem_statement, 'hints_text': r.hints_text or '',
+                'test_patch': r.test_patch,
+                # v2: the raw PR title + body like the competition's statements, and no hints (the harness would add a Hints section)
+                'problem_statement': r.pr_description if SOURCE == 'v2' else r.problem_statement,
+                'hints_text': '' if SOURCE == 'v2' else (r.hints_text or ''),
                 'created_at': iso(r.created_at), 'extra_requirements': pip_packages(cfg),
-                'source': 'nebius/SWE-rebench filtered (cc-by-4.0)', 'source_instance_id': r.instance_id,
-                'rebench_python': str(cfg.get('python')), 'rebench_install': str(cfg.get('install'))[:200]}
+                'source': {'v1': 'nebius/SWE-rebench filtered', 'v2': 'nebius/SWE-rebench-V2 train'}[SOURCE] + ' (cc-by-4.0)',
+                'source_instance_id': r.instance_id,
+                'rebench_python': str(cfg.get('python') or cfg.get('base_image_name')), 'rebench_install': str(cfg.get('install'))[:200]}
     except Exception as e:
         print('CONVERT FAILED', r.instance_id, str(e)[:300]); return None
 with ThreadPoolExecutor(8) as ex: rows = [x for x in ex.map(convert_one, sel.itertuples()) if x]
