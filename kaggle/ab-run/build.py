@@ -27,7 +27,13 @@ HERE.mkdir(parents=True, exist_ok=True)
 STEP1 = False
 for arm in A.arms:
     assert (ROOT / "experiments" / arm / "bundle").is_dir(), arm
-TOOLS = {n: (ROOT / "tools" / n).read_text() for n in ("scorer_env.py", "agent_eval.py", "serving_check.py")}
+import subprocess  # noqa: E402
+# scorer_env.py must be the version the scorer-env-pack kernel was built from (the notebook asserts its git blob sha);
+# later edits (training-pool flags, unknown-repo recipes) leave the competition repos unchanged but change the sha.
+PACK_SCORER_ENV_REF = "dd1d160"
+TOOLS = {n: (ROOT / "tools" / n).read_text() for n in ("agent_eval.py", "serving_check.py")}
+TOOLS["scorer_env.py"] = subprocess.run(["git", "show", f"{PACK_SCORER_ENV_REF}:tools/scorer_env.py"], cwd=ROOT,
+                                        capture_output=True, text=True, check=True).stdout
 SPLITS = {n: (ROOT / "eval" / n).read_text() for n in ("dev.txt", "eval.txt")}
 ARMS = {arm: {str(p.relative_to(ROOT / "experiments" / arm / "bundle")): p.read_text()
                for p in sorted((ROOT / "experiments" / arm / "bundle").rglob("*")) if p.is_file()} for arm in A.arms}
