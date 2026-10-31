@@ -1,4 +1,4 @@
-"""Build an A/B session notebook: `python kaggle/ab-run/build.py ARM [ARM ...] [--concurrency N] [--hours H]
+"""Build an A/B session notebook: `python kaggle/ab-run/build.py ARM [ARM ...] [--concurrency N] [--time-scale X] [--hours H]
 [--splits dev,eval] [--name NAME]`. Each ARM is an experiment id with experiments/<id>/bundle.
 
 Kaggle 4xL4, offline, scorer_env from the scorer-env-pack kernel, Getting Started serving config. For each split,
@@ -15,6 +15,7 @@ from pathlib import Path
 ap = argparse.ArgumentParser()
 ap.add_argument("arms", nargs="+")
 ap.add_argument("--concurrency", type=int, default=1)
+ap.add_argument("--time-scale", type=float, default=1.0, help="concurrency > 1: scale every arm's max_time_minutes")
 ap.add_argument("--hours", type=float, default=11 + 20 / 60)
 ap.add_argument("--splits", default="dev,eval")
 ap.add_argument("--name")
@@ -31,7 +32,7 @@ SPLITS = {n: (ROOT / "eval" / n).read_text() for n in ("dev.txt", "eval.txt")}
 ARMS = {arm: {str(p.relative_to(ROOT / "experiments" / arm / "bundle")): p.read_text()
                for p in sorted((ROOT / "experiments" / arm / "bundle").rglob("*")) if p.is_file()} for arm in A.arms}
 
-setup = f"HOURS = {A.hours!r}\nCONCURRENCY = {A.concurrency!r}\nSPLIT_ORDER = {A.splits.split(',')!r}\n" + r'''import glob, hashlib, importlib, io, json, os, shutil, subprocess, sys, time, zipfile
+setup = f"HOURS = {A.hours!r}\nCONCURRENCY = {A.concurrency!r}\nTIME_SCALE = {A.time_scale!r}\nSPLIT_ORDER = {A.splits.split(',')!r}\n" + r'''import glob, hashlib, importlib, io, json, os, shutil, subprocess, sys, time, zipfile
 from pathlib import Path
 T0 = time.time()
 DEADLINE = T0 + HOURS * 3600  # no new task starts after this (Kaggle stops sessions at 12 h; quota may stop sooner)
@@ -173,7 +174,7 @@ def run_split(arm, split, ids_file, keep_text):
     argv = [sys.executable, str(W / 'agent_eval.py'), 'run', '--bundle', str(BUNDLES[arm]), '--data', str(DATA),
             '--model-path', str(MODEL_PATH), '--ids', str(W / ids_file), '--split', split, '--out', str(out),
             '--deadline', str(DEADLINE), '--server-info', str(W / f'server_info-{arm}.json'),
-            '--concurrency', str(CONCURRENCY)] + (['--keep-text'] if keep_text else [])
+            '--concurrency', str(CONCURRENCY), '--time-scale', str(TIME_SCALE)] + (['--keep-text'] if keep_text else [])
     p = subprocess.Popen(argv, stdout=open(log, 'w'), stderr=subprocess.STDOUT, cwd=str(W),
                          env={**os.environ, 'CUDA_VISIBLE_DEVICES': ''})
     t = time.time()

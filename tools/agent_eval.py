@@ -173,6 +173,10 @@ def run_split(args) -> int:
               "max_tool_calls": int(ev.get("max_tool_calls", 100)),
               "max_time_minutes": float(ev.get("max_time_minutes", 60.0)),
               "max_turns": int(turns_raw) if turns_raw is not None else None}
+    if args.time_scale != 1.0:  # screening at concurrency > 1: calls are slower, so the same cap binds earlier
+        assert args.concurrency > 1, "--time-scale is for concurrency > 1 screening only"
+        budget["max_time_minutes"] = round(budget["max_time_minutes"] * args.time_scale, 2)
+        print(f"max_time_minutes scaled x{args.time_scale} -> {budget['max_time_minutes']}", flush=True)
     limits, gen = build_submission_limits()
     config = EvalConfig(
         tasks_path=args.data / "tasks.jsonl", snapshots_dir=args.data / "snapshots", results_dir=out,
@@ -285,6 +289,8 @@ def main() -> int:
     r.add_argument("--keep-text", action="store_true", help="dev only: keep patches and traces")
     r.add_argument("--concurrency", type=int, default=1,
                    help="1 = scorer-like (timings valid for /budget-check); >1 = screening only, no skills (one /workspace link)")
+    r.add_argument("--time-scale", type=float, default=1.0,
+                   help="concurrency > 1 only: multiply the bundle's max_time_minutes (same for every arm)")
     r.add_argument("--server-info", type=Path, help="json from the notebook that started vLLM (cmd, startup, versions)")
     args = ap.parse_args()
     return run_split(args)
