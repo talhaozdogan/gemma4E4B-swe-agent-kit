@@ -16,10 +16,6 @@ copies of the example (shop, format_price) in patches or commands.
 
 ## Results
 
-(pending)
-
-## Results
-
 2026-10-31, screen-1101 (kernel ozdogant/screen-1101, concurrency 4, time scale 1.6, seed 0, in-session control
 E004; results eval/results/E011-worked-example/screen-1101/). Control: dev 3/31, eval 13/87.
 
