@@ -3,8 +3,9 @@
 
 Usage: python check_patch.py [--repo DIR]
 
-Checks: empty diff, protected (test/config) files, stray files, debug output, syntax errors, and that every edited
-existing module still imports (a failure counts only when the traceback ends in an edited file; new files are only compiled). Prints OK or FIX.
+Checks: empty diff, protected (test/config) files, stray files, debug output, syntax errors, large deletions, names
+used on the changed lines that nothing defines, and that every edited existing module still imports (a failure
+counts only when the traceback ends in an edited file; new files are only compiled). Prints OK or FIX.
 """
 import argparse
 import os
@@ -68,6 +69,86 @@ def import_problem(repo, path, edited):
     return None
 
 
+def changed_lines(diff_u0, path):
+    out = set()
+    sec = diff_u0.split(f"+++ b/{path}\n", 1)
+    if len(sec) < 2:
+        return out
+    for a, b in re.findall(r"^@@ -\S+ \+(\d+)(?:,(\d+))? @@", sec[1].split("\ndiff --git", 1)[0], re.M):
+        out.update(range(int(a), int(a) + int(b or 1)))
+    return out
+
+
+def undefined_names(src, lines):
+    """Names read on the changed lines that nothing defines: not a builtin, not imported or assigned at module level,
+    not a parameter or local of an enclosing function or class. Skips files with star imports."""
+    import ast
+    import builtins
+    try:
+        tree = ast.parse(src)
+    except (SyntaxError, ValueError):
+        return []
+    if any(isinstance(n, ast.ImportFrom) and any(a.name == "*" for a in n.names) for n in ast.walk(tree)):
+        return []
+
+    def bound(node):  # names a node binds in its own scope (not descending into nested functions/classes)
+        out, todo = set(), list(ast.iter_child_nodes(node))
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.Lambda)):
+            a = node.args
+            out |= {x.arg for x in a.posonlyargs + a.args + a.kwonlyargs + [a.vararg, a.kwarg] if x}
+        out |= {p.name for p in getattr(node, "type_params", None) or []}
+        while todo:
+            n = todo.pop()
+            if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+                out.add(n.name)
+                todo.extend(n.decorator_list)
+                continue
+            if isinstance(n, ast.Lambda):
+                continue
+            if isinstance(n, ast.Name) and isinstance(n.ctx, (ast.Store, ast.Del)):
+                out.add(n.id)
+            elif isinstance(n, (ast.Import, ast.ImportFrom)):
+                out |= {(a.asname or a.name).split(".")[0] for a in n.names}
+            elif isinstance(n, (ast.Global, ast.Nonlocal)):
+                out |= set(n.names)
+            elif isinstance(n, ast.ExceptHandler) and n.name:
+                out.add(n.name)
+            elif isinstance(n, ast.MatchAs) and n.name or isinstance(n, ast.MatchStar) and n.name:
+                out.add(n.name)
+            elif isinstance(n, ast.MatchMapping) and n.rest:
+                out.add(n.rest)
+            todo.extend(ast.iter_child_nodes(n))
+        return out
+
+    known = set(dir(builtins)) | {"__file__", "__name__", "__doc__", "__spec__", "__path__", "__builtins__",
+                                  "__loader__", "__package__", "__annotations__", "__class__", "__debug__"}
+    found = []
+
+    def visit(node, scopes):
+        own = bound(node)
+        scopes = scopes + [own]
+        for child in ast.iter_child_nodes(node):
+            if isinstance(child, (ast.FunctionDef, ast.AsyncFunctionDef, ast.Lambda, ast.ClassDef)):
+                visit(child, scopes)
+            else:
+                stack = [child]
+                while stack:
+                    n = stack.pop()
+                    if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef, ast.Lambda, ast.ClassDef)):
+                        visit(n, scopes)
+                        continue
+                    if isinstance(n, (ast.ListComp, ast.SetComp, ast.DictComp, ast.GeneratorExp)):
+                        visit(n, scopes)
+                        continue
+                    if (isinstance(n, ast.Name) and isinstance(n.ctx, ast.Load) and n.lineno in lines
+                            and n.id not in known and not any(n.id in sc for sc in scopes)):
+                        found.append((n.lineno, n.id))
+                    stack.extend(ast.iter_child_nodes(n))
+
+    visit(tree, [])
+    return sorted(set(found))
+
+
 def git(repo, *args):
     return subprocess.run(["git", *args], cwd=repo, capture_output=True, text=True).stdout
 
@@ -103,6 +184,15 @@ def main():
             print(f"  note: new file {path} will be included; keep only if the fix needs it")
 
     diff = git(repo, "diff", "HEAD", "--unified=0")
+    for path in changed:  # a rewrite that dropped code still compiles and imports
+        full = os.path.join(repo, path)
+        if path.endswith(".py") and os.path.isfile(full) and not PROTECTED.search(path):
+            before = git(repo, "show", f"HEAD:{path}").count("\n")
+            with open(full, encoding="utf-8", errors="replace") as f:
+                after = f.read().count("\n")
+            if before - after >= 40 and after < 0.6 * before:  # human refactors in 397 files: at most 29% shorter
+                problems.append(f"large deletion in {path}: {before} -> {after} lines. If you did not mean to delete "
+                                f"code, restore it (git checkout -- {path}) and redo the change with edit_file")
     current = None
     for line in diff.splitlines():
         if line.startswith("+++ b/"):
@@ -119,6 +209,12 @@ def main():
             except SyntaxError as e:
                 problems.append(f"syntax error in {path}:{e.lineno}: {e.msg}")
                 continue
+            if not PROTECTED.search(path):
+                with open(full, encoding="utf-8", errors="replace") as f:
+                    src = f.read()
+                lines = changed_lines(diff, path) if path in changed else set(range(1, src.count("\n") + 2))
+                for ln, name in undefined_names(src, lines)[:3]:
+                    problems.append(f"undefined name {name!r} in {path}:{ln} (missing import or typo?)")
             if path in changed and not PROTECTED.search(path):  # new files (examples, scripts) may not import by design
                 prob = import_problem(repo, path, changed + untracked)
                 if prob:

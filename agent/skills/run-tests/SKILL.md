@@ -14,7 +14,10 @@ CODE, CHANGED (passed before your edit) or pre-existing. The last line is the ve
 - VERDICT: FIX - a test that passed before now raises an error inside a file you edited. Fix the source code.
 - VERDICT: CHECK - a test that passed before now sees different behaviour. Keep your fix only if the issue asks for
   exactly that new behaviour; otherwise fix the source code. Never edit the test.
-- VERDICT: WRONG TARGET or NO TARGETS - no tests ran. Find the test file (grep -rl NAME tests | head -5) and pass it.
+- VERDICT: WRONG TARGET or NO TARGETS - no test could run. Find the test file (grep -rl NAME tests | head -5) and
+  pass it.
 - VERDICT: UNKNOWN - timeout or no time to compare; read the printed failure.
 
-It refuses the whole suite and finishes in under a minute.
+Before a PASS it reports how many of your changed lines the tests executed. `NOT RUN` means none: the pass says
+nothing about your fix, so run a test that calls the changed code or reproduce the issue with a script in /tmp.
+It finishes in under a minute.

@@ -110,6 +110,12 @@ def main() -> int:
             def diff():
                 return sh("git diff HEAD --binary").stdout
 
+            def ran(text):  # run-tests' line trace: "NOT RUN", "h/n", or None when not printed
+                if "NOT RUN:" in text:
+                    return "NOT RUN"
+                m = re.search(r"changed lines run by these tests: (\d+) of (\d+)", text)
+                return f"{m[1]}/{m[2]}" if m else None
+
             def verdict(text):
                 m = re.findall(r"VERDICT: (\w+(?: \w+)?)", text)
                 return m[-1] if m else ("NO TARGETS" if "NO TARGETS" in text else "?")
@@ -133,7 +139,7 @@ def main() -> int:
                 rec["B_apply_err"] = (r.stderr or r.stdout)[-400:]
             d0 = diff()
             t, s = await skill("run-tests", {})
-            rec.update(B_tests=verdict(t), B_tests_s=s, B_intact=diff() == d0,
+            rec.update(B_tests=verdict(t), B_tests_s=s, B_intact=diff() == d0, B_ran=ran(t),
                        B_targets=(re.search(r"targets \(auto[^:]*: (.*)", t) or [None, ""])[1].split())
             rec["B_tests_out"] = t[-1500:] if rec["B_tests"] not in ("PASS",) else ""
             t, s = await skill("check-patch", {})
@@ -157,7 +163,7 @@ def main() -> int:
             if mutated:
                 d1 = diff()
                 t, s = await skill("run-tests", {})
-                rec.update(C_tests=verdict(t), C_tests_s=s, C_intact=diff() == d1,
+                rec.update(C_tests=verdict(t), C_tests_s=s, C_intact=diff() == d1, C_ran=ran(t),
                            C_targets=(re.search(r"targets \(auto[^:]*: (.*)", t) or [None, ""])[1].split())
                 rec["C_tests_out"] = t[-1200:] if rec["C_tests"] != "FIX" else ""
             rec["leftover_untracked"] = [l for l in sh("git status --porcelain --untracked-files=all").stdout.splitlines()
@@ -189,6 +195,11 @@ def main() -> int:
     m = [r for r in rows if r.get("C_mutated")]
     print(f"C mutant ({len(m)} mutated): run-tests", dict(Counter(r.get("C_tests") for r in m)),
           f"| diff intact {sum(r.get('C_intact', False) for r in m)}/{len(m)}")
+    print("B gold line trace:", dict(Counter("NOT RUN" if r.get("B_ran") == "NOT RUN" else "ran" if r.get("B_ran")
+                                             else "-" for r in rows)),
+          "| C mutants missed (PASS) and flagged NOT RUN:",
+          sum(1 for r in m if str(r.get("C_tests", "")).startswith("PASS") and r.get("C_ran") == "NOT RUN"), "/",
+          sum(1 for r in m if str(r.get("C_tests", "")).startswith("PASS")))
     secs = [r[k] for r in rows for k in ("B_tests_s", "C_tests_s", "A_localize_s") if k in r]
     print("skill seconds: max", max(secs, default=0), "| over 50 s:", sum(s > 50 for s in secs))
     print("leftover untracked files:", sum(bool(r.get("leftover_untracked")) for r in rows))
