@@ -167,9 +167,24 @@ def run_split(args) -> int:
         assert Path("/workspace").resolve() == Path("/workspace") and not link.exists(), "/workspace must not exist"
         print(f"concurrency {args.concurrency}: /workspace link disabled", flush=True)
 
-    server, model, adapters = vllm_server(args.bundle, args.model_path)
-    models = server.create_model_registry(aliases=[model], model_prefix="openai/",
-                                          api_key=os.environ.get("LOCAL_API_KEY", "EMPTY"))
+    if args.teacher_base:  # diagnostic only: the bundle's model alias served by an OpenAI-compatible teacher endpoint
+        from adk_submission import ModelRegistry
+        from adk_submission.discovery import discover_declared_models
+        from adk_submission.resolvers.generation import install_litellm_reasoning_patch
+        from google.adk.models.lite_llm import LiteLlm
+
+        declared = discover_declared_models(args.bundle)
+        assert len(declared) == 1, sorted(declared)
+        model, adapters = next(iter(declared)), None
+        install_litellm_reasoning_patch()
+        models = ModelRegistry()
+        models.register(model, LiteLlm(model=f"openai/{args.teacher_model}", api_base=args.teacher_base,
+                                       api_key=os.environ["TEACHER_API_KEY"]))
+        server = None
+    else:
+        server, model, adapters = vllm_server(args.bundle, args.model_path)
+        models = server.create_model_registry(aliases=[model], model_prefix="openai/",
+                                              api_key=os.environ.get("LOCAL_API_KEY", "EMPTY"))
     ec_file = next((c for n in ("eval_config.yaml", "eval_config.yml") if (c := args.bundle / n).is_file()), None)
     raw = (yaml.safe_load(ec_file.read_text()) or {}) if ec_file else {}
     ev = raw.get("evaluation", raw)
@@ -180,7 +195,7 @@ def run_split(args) -> int:
               "max_time_minutes": float(ev.get("max_time_minutes", 60.0)),
               "max_turns": int(turns_raw) if turns_raw is not None else None}
     if args.time_scale != 1.0:  # screening at concurrency > 1: calls are slower, so the same cap binds earlier
-        assert args.concurrency > 1, "--time-scale is for concurrency > 1 screening only"
+        assert args.concurrency > 1 or args.teacher_base, "--time-scale is for concurrency > 1 screening only"
         budget["max_time_minutes"] = round(budget["max_time_minutes"] * args.time_scale, 2)
         print(f"max_time_minutes scaled x{args.time_scale} -> {budget['max_time_minutes']}", flush=True)
     limits, gen = build_submission_limits()
@@ -197,7 +212,8 @@ def run_split(args) -> int:
     (out / "env.json").write_text(json.dumps({
         **env, "split": args.split, "n_tasks": len(ids), "bundle": str(args.bundle), "model": model,
         "model_path": str(args.model_path), "budget": budget,
-        "server": json.loads(args.server_info.read_text()) if args.server_info else {"vllm_cmd": server.build_cmd()},
+        "server": json.loads(args.server_info.read_text()) if args.server_info else
+        ({"teacher_model": args.teacher_model} if server is None else {"vllm_cmd": server.build_cmd()}),
         "concurrency": args.concurrency, "deadline_epoch": args.deadline, "argv": sys.argv,
     }, indent=1))
 
@@ -287,7 +303,7 @@ def main() -> int:
     r = sub.add_parser("run")
     r.add_argument("--bundle", type=Path, required=True)
     r.add_argument("--data", type=Path, required=True)
-    r.add_argument("--model-path", type=Path, required=True)
+    r.add_argument("--model-path", type=Path)
     r.add_argument("--ids", type=Path, required=True, help="eval/dev.txt or eval/eval.txt")
     r.add_argument("--split", required=True)
     r.add_argument("--out", type=Path, required=True)
@@ -298,7 +314,11 @@ def main() -> int:
     r.add_argument("--time-scale", type=float, default=1.0,
                    help="concurrency > 1 only: multiply the bundle's max_time_minutes (same for every arm)")
     r.add_argument("--server-info", type=Path, help="json from the notebook that started vLLM (cmd, startup, versions)")
+    r.add_argument("--teacher-base", help="diagnostic: OpenAI-compatible endpoint that serves the bundle's model alias "
+                                          "(key in TEACHER_API_KEY); no vLLM")
+    r.add_argument("--teacher-model", default="deepseek-v4-pro")
     args = ap.parse_args()
+    assert args.model_path or args.teacher_base, "--model-path (vLLM) or --teacher-base"
     return run_split(args)
 
 
