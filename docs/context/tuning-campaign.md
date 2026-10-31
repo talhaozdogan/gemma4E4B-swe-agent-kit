@@ -88,3 +88,12 @@ Later candidates, not yet backed by data: temperature, thinking_budget, the "und
   the link at concurrency > 1 and fails fast when none of the first 8 tasks has a patch; ab-run writes server_info
   for every arm (stubbed dry run of 5 arms x 2 splits passes). v2 pushed 02:08 UTC. E002's real run (concurrency 1,
   scorer_env f15c0962, no link) is unaffected.
+- 2026-10-31: screen-1031 v2 queued ~1 h for GPUs, ran from ~03:05 UTC. Healthy: E002 control dev patch>0 24/31
+  (v1: 0/31). Control drift vs E002 at concurrency 1 (same bundle): dev resolved 3/31 vs 6/31, time caps 4-5 vs 0,
+  sandbox errors 2 vs 0, edit errors 24/67 (36%) vs 27/84 (32%). Cause: 4 slots share one vLLM server, so calls run
+  ~11.9 s vs 7.2 s per call per slot and the bundle's 4-min session cap binds earlier. Consequences: (1) arms judged
+  ONLY against the in-session control; (2) the screen is biased against arms that spend more calls (E004 check,
+  E009 repro), so a loss there is not conclusive, while a win must still pass 3 seeds at concurrency 1; (3) at this
+  speed 5 arms x (31+87) tasks need ~8 h, so the 5.5 h cap gives dev for all arms, eval for E002/E004/E005, part of
+  E008 and likely none of E009 (split order dev-all-arms then eval arm by arm). Next screen: scale the session cap
+  by the measured slowdown for all arms equally, or run 2 arms per session.
