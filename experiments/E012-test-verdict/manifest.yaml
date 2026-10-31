@@ -1,0 +1,29 @@
+id: E012-test-verdict
+created: 2026-10-31
+parent: E004-presubmit-check
+variable: "prompts/system.md section 3: a rule for reading the targeted test result (pass = passed and no failed/errors; wrong path or collection error -> find the test file and rerun; traceback through an edited file -> fix and rerun, do not submit; unrelated failure -> ignore). Replaces the 'existing tests may be broken / IGNORE IT' bullets and the line-42 escape 'or the test cannot run for pre-existing reasons'."
+hypothesis: "Eval +0 to +2 over the in-session E004 control. Dev traces (8 runs, 248 tasks) show the agent submitting right after a red or empty last pytest: screen-1031 five arms 0/16 resolved after failed/error and 1/10 after not-found; screen-1101 three arms 3/22 after failed/error. Some of these failures come from the agent's own patch (AttributeError on an attribute it introduced). The removed lines license submitting anyway. Expect dev submits after a failed/empty last pytest to fall by half, with time caps not up by more than 3."
+stop_rule: "Drop if eval is 2+ below the in-session control, or dev submits after a failed/error/not-found last pytest do not fall below 2/3 of the control, or dev time caps rise by more than 3."
+target: kaggle
+splits: [dev, eval]
+seeds: [0]          # screening; see docs/context/tuning-campaign.md
+
+environment:
+  git_sha: ""
+  bundle_sha256: "90317ef8bbe9e6f5ea598671a74e58015f76de5159ba642a6f700eebd4a07200"
+  model: gemma-4-e4b-it-qat-w4a16-ct
+  model_revision: "kaggle models google/gemma-4/other/gemma-4-e4b-it-qat-w4a16-ct/2"
+  adapter_sha256: ""
+  wheelhouse_version: "swegemma 0.2.11, adk-submission 0.2.13, google-adk 1.36.1"
+  sandbox_python: "3.13.13"
+  scorer_env_sha: "f15c0962081bbd346766611a33a969f94a5bd887"
+  deps_envs: []
+  canaries_passed: false
+  vllm_version: "0.19.1"
+  eval_config: {timeout_seconds: 60, max_tool_calls: 40, max_time_minutes: 4, max_turns: 50}
+  sampling: {temperature: 0.2, top_p: 0.95, max_output_tokens: 16384, thinking_budget: 4096, include_thoughts: true}
+  hardware: kaggle-L4x4
+
+results: {}
+verdict: ""
+decision: ""
