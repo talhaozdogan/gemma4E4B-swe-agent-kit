@@ -57,6 +57,9 @@ UNBUILDABLE = re.compile(r"(?:Failed to build|Failed to download and build) `([A
 MAX_EXEMPT = 6
 TODAY = datetime.date.today().isoformat()
 DEPS_CACHE = Path(os.environ.get("SCORER_DEPS_CACHE", str(BASE) + "-deps"))
+# Training-pool builds only (never set for competition data): if the as-of-date install fails, retry with the
+# newest versions; meta.json records it and gold/empty calibration decides whether the task stays valid.
+FALLBACK_LATEST = os.environ.get("SCORER_FALLBACK_LATEST") == "1"
 # Where each repo keeps its test requirements; the first source present in the task's snapshot wins.
 #   req:<file>    pip requirements file (its -e/-r lines are followed)
 #   group:<name>  PEP 735 [dependency-groups] in pyproject.toml
@@ -346,26 +349,32 @@ def build_deps_env(data: Path, repo: str, month: str, cache: Path = DEPS_CACHE, 
                                               for x in src.get("extra_requirements") or []]
             req_file = ws / ".scorer_env_requirements.txt"
             req_file.write_text("\n".join(reqs) + "\n")
-            exempt: list[str] = []
-            for _ in range(MAX_EXEMPT + 1):
-                shutil.rmtree(target, ignore_errors=True)
-                target.mkdir()
-                cmd = [_uv(), "pip", "install", "--quiet", "--python", str(base / "bin" / "python3"),
-                       "--target", str(target), "--exclude-newer", cutoff, "-r", str(req_file),
-                       *(f"--exclude-newer-package={x}={TODAY}" for x in exempt)]
-                res = subprocess.run(cmd, cwd=ws, capture_output=True, text=True)
-                bad = {_norm(a or b) for a, b in UNBUILDABLE.findall(res.stderr)}
+            first_stderr = ""
+            for exclude_newer in [cutoff] + ([TODAY] if FALLBACK_LATEST else []):
+                exempt: list[str] = []
+                for _ in range(MAX_EXEMPT + 1):
+                    shutil.rmtree(target, ignore_errors=True)
+                    target.mkdir()
+                    cmd = [_uv(), "pip", "install", "--quiet", "--python", str(base / "bin" / "python3"),
+                           "--target", str(target), "--exclude-newer", exclude_newer, "-r", str(req_file),
+                           *(f"--exclude-newer-package={x}={TODAY}" for x in exempt)]
+                    res = subprocess.run(cmd, cwd=ws, capture_output=True, text=True)
+                    bad = {_norm(a or b) for a, b in UNBUILDABLE.findall(res.stderr)}
+                    if res.returncode == 0:
+                        bad = set(_built_compiled(target))
+                    bad -= set(exempt)
+                    if not bad:
+                        break
+                    exempt += sorted(bad)
                 if res.returncode == 0:
-                    bad = set(_built_compiled(target))
-                bad -= set(exempt)
-                if not bad:
                     break
-                exempt += sorted(bad)
+                first_stderr = first_stderr or res.stderr[-4000:]
             (target / "requirements.in").write_text("\n".join(reqs).replace(str(ws), "<workspace>") + "\n")
-        meta = {"repo": repo, "month": month, "exclude_newer": cutoff, "source_task": src["instance_id"],
-                "exempt_newest": exempt, "requirements": (target / "requirements.in").read_text().splitlines()}
+        meta = {"repo": repo, "month": month, "exclude_newer": exclude_newer, "fallback_latest": exclude_newer != cutoff,
+                "source_task": src["instance_id"], "exempt_newest": exempt, "requirements": (target / "requirements.in").read_text().splitlines()}
         if res.returncode != 0:
-            (target / "failed.json").write_text(json.dumps({**meta, "stderr": res.stderr[-4000:]}, indent=1))
+            (target / "failed.json").write_text(json.dumps({**meta, "stderr": res.stderr[-4000:],
+                                                            "stderr_as_of_date": first_stderr}, indent=1))
             return target
         meta["removed_own_package"] = _remove_dist(target, repo.rsplit("/", 1)[-1])
         meta["installed"] = sorted(p.name[: -len(".dist-info")] for p in target.glob("*.dist-info"))

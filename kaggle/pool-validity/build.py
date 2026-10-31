@@ -1,10 +1,11 @@
-"""Build the training-pool validity notebook (CPU, internet on, no GPU quota): `python kaggle/pool-validity/build.py [N]`.
+"""Build the training-pool validity notebook (CPU, internet on, no GPU quota):
+`python kaggle/pool-validity/build.py [N] [MIN_YEAR] [SEED] [FALLBACK]` (defaults 50 2016 0 0).
 
-Samples N tasks (default 50, one per repo, seed 0) from SWE-rebench's filtered split with the training/PLAN.md
+Samples N tasks (one per repo, created in MIN_YEAR or later) from SWE-rebench's filtered split with the training/PLAN.md
 section 6 filters (our 4 dev/eval repos excluded; gold patch 1-2 files and <= 60 changed lines; test_patch present),
 converts them to the competition layout (tasks.jsonl + snapshots/<id>.tgz from a depth-1 fetch of base_commit),
 builds scorer-like environments with tools/scorer_env.py (Python 3.13, deps as of the task date; DEFAULT_RECIPE plus
-SWE-rebench's pip_packages as extra_requirements), and runs tools/calibrate.py gold and empty. Valid = gold resolves
+SWE-rebench's pip_packages as extra_requirements; FALLBACK=1 retries a failed install with the newest versions), and runs tools/calibrate.py gold and empty. Valid = gold resolves
 and empty does not. Output: pool-validity.csv, the converted tasks.jsonl, deps meta, logs. Nothing here is training
 data; it measures whether the conversion works before any teacher spend."""
 import json
@@ -13,13 +14,13 @@ from pathlib import Path
 
 HERE = Path(__file__).parent
 ROOT = HERE.parent.parent
-N = int(sys.argv[1]) if len(sys.argv) > 1 else 50
+N, MIN_YEAR, SEED, FALLBACK = [int(x) for x in (sys.argv[1:] + ["50", "2016", "0", "0"][len(sys.argv) - 1:])]
 CALIBRATE = (ROOT / "tools" / "calibrate.py").read_text()
 SCORER_ENV = (ROOT / "tools" / "scorer_env.py").read_text()
 CAL = (ROOT / "kaggle" / "calibration" / "build.py").read_text()
 install = CAL.split("install = r'''", 1)[1].split("'''", 1)[0]
 
-convert = f"N = {N}\n" + r'''import json, random, re, tarfile, tempfile, time, urllib.request
+convert = f"N, MIN_YEAR, SEED = {N}, {MIN_YEAR}, {SEED}\n" + r'''import json, random, re, tarfile, tempfile, time, urllib.request
 from concurrent.futures import ThreadPoolExecutor
 import pandas as pd
 PARQUET = Path('/tmp/rebench-filtered.parquet')
@@ -30,8 +31,9 @@ def pstats(p):
     files = re.findall(r'^\+\+\+ b/(\S+)', p, re.M)
     return len(files), sum(1 for l in p.splitlines() if l[:1] in '+-' and not l.startswith(('+++', '---')))
 st = df.patch.map(pstats)
-keep = ~df.repo.isin(EXCL) & st.map(lambda x: 1 <= x[0] <= 2 and x[1] <= 60) & (df.test_patch.str.len() > 0)
-sel = df[keep].sample(frac=1, random_state=0).drop_duplicates('repo').head(N)
+keep = (~df.repo.isin(EXCL) & st.map(lambda x: 1 <= x[0] <= 2 and x[1] <= 60) & (df.test_patch.str.len() > 0)
+        & (pd.to_datetime(df.created_at).dt.year >= MIN_YEAR))
+sel = df[keep].sample(frac=1, random_state=SEED).drop_duplicates('repo').head(N)
 print('selectable', int(keep.sum()), 'sampled', len(sel))
 POOL = Path('/kaggle/working/pool'); (POOL / 'snapshots').mkdir(parents=True, exist_ok=True)
 if not (POOL / 'wheels').exists(): os.symlink(DATA / 'wheels', POOL / 'wheels')
@@ -70,12 +72,17 @@ envs = "\n".join([
     "Path('/kaggle/working/calibrate.py').write_text(" + repr(CALIBRATE) + ")",
     "Path('/kaggle/working/scorer_env.py').write_text(" + repr(SCORER_ENV) + ")",
     "sys.path.insert(0, '/kaggle/working')",
+    f"os.environ['SCORER_FALLBACK_LATEST'] = '{FALLBACK}'",
     "import scorer_env, time",
     "t0 = time.time(); scorer_env.build_base(DATA); print(f'scorer base ready in {time.time() - t0:.0f} s')",
     "t0 = time.time(); status = scorer_env.prepare(POOL)",
     "print(f'deps environments ({time.time() - t0:.0f} s):', status)",
     "failed_envs = sorted(d.parent.name for d in scorer_env.DEPS_CACHE.glob('*/failed.json'))",
     "print('deps envs failed:', len(failed_envs), failed_envs)",
+    "fallback_envs = sorted(d.parent.name for d in scorer_env.DEPS_CACHE.glob('*/meta.json') if json.load(open(d)).get('fallback_latest'))",
+    "print('deps envs on the newest-versions fallback:', len(fallback_envs), fallback_envs)",
+    "M = Path('/kaggle/working/deps-meta'); M.mkdir(exist_ok=True)",
+    "for d in scorer_env.DEPS_CACHE.glob('*/*.json'): shutil.copy(d, M / f'{d.parent.name}.{d.name}')",
 ])
 
 run = r'''OUT = Path('/kaggle/working/cal')
@@ -103,9 +110,10 @@ tasks = [json.loads(l) for l in open(POOL / 'tasks.jsonl')]
 rows = []
 for t in tasks:
     g, e = gold.get(t['instance_id'], {}), empty.get(t['instance_id'], {})
-    env_failed = scorer_env.deps_key(t['repo'], t['created_at']) in failed_envs
+    key = scorer_env.deps_key(t['repo'], t['created_at'])
+    env_failed, fallback = key in failed_envs, key in fallback_envs
     rows.append({'instance_id': t['instance_id'], 'repo': t['repo'], 'year': t['created_at'][:4],
-                 'rebench_python': t['rebench_python'], 'env_failed': env_failed,
+                 'rebench_python': t['rebench_python'], 'env_failed': env_failed, 'fallback_latest': fallback,
                  'gold_resolved': g.get('resolved'), 'empty_resolved': e.get('resolved'),
                  'gold_exit': g.get('test_exit_code'), 'gold_sec': round(g.get('duration_seconds') or 0, 1),
                  'gold_error': (g.get('error') or '')[:200],
@@ -114,7 +122,7 @@ with open('/kaggle/working/pool-validity.csv', 'w', newline='') as f:
     w = csv.DictWriter(f, fieldnames=list(rows[0])); w.writeheader(); w.writerows(rows)
 print('VALID', sum(r['valid'] for r in rows), '/', len(rows), '| env failed', sum(r['env_failed'] for r in rows),
       '| gold resolved', sum(bool(r['gold_resolved']) for r in rows), '| empty resolved', sum(bool(r['empty_resolved']) for r in rows))
-for key in ('year', 'rebench_python'):
+for key in ('year', 'rebench_python', 'fallback_latest'):
     print(key, {k: f"{sum(r['valid'] for r in rows if r[key] == k)}/{n}" for k, n in sorted(Counter(r[key] for r in rows).items())})'''
 
 cells = ["# Training-pool validity: SWE-rebench -> competition layout, gold/empty in scorer-like sandboxes\n"
