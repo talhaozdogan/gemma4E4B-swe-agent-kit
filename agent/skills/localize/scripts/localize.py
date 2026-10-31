@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """BM25 + identifier localizer for an issue in a Python repo. Stdlib only (offline sandbox).
 
-Usage: python localize.py --query "identifiers, error messages, option names from the issue" [--repo /workspace]
+Usage: python localize.py --query "identifiers, error messages, option names from the issue" [--repo DIR]
        python localize.py --issue-file FILE      (offline benchmarks; the agent passes --query)
 """
 import argparse
@@ -95,14 +95,24 @@ def code_identifiers(issue):
     return out
 
 
+def find_repo(arg):
+    """The task repo: --repo, else the sandbox's working directory ($PWD; skill scripts run from a temp dir), else
+    /workspace (the scorer's path)."""
+    for c in (arg, os.environ.get("PWD"), "/workspace"):
+        if c and os.path.isdir(os.path.join(c, ".git")):
+            return c
+    return arg or os.environ.get("PWD") or "/workspace"
+
+
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--repo", default="/workspace")
+    ap.add_argument("--repo", default=None)
     ap.add_argument("--query")
     ap.add_argument("--issue-file")
     ap.add_argument("--top-files", type=int, default=10)
     ap.add_argument("--top-funcs", type=int, default=15)
     args = ap.parse_args()
+    args.repo = find_repo(args.repo)
 
     if args.query:
         issue = args.query
