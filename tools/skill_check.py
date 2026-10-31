@@ -81,6 +81,8 @@ def main() -> int:
 
     async def session(task, snapshot_path, task_index, total_tasks, **kw):
         docker = ev.docker
+        # scorer_env's own hook (on the class method) sets the task context; this override must do it itself
+        token = scorer_env.CURRENT_TASK.set((task.instance_id, task.repo, task.created_at))
         sid = await sandbox_start(docker)
         rec = {"instance_id": task.instance_id}
         try:
@@ -163,6 +165,7 @@ def main() -> int:
         finally:
             out.write(json.dumps(rec) + "\n")
             await sandbox_stop(docker, sid)
+            scorer_env.CURRENT_TASK.reset(token)
         return task.patch, None, SessionTrace()
 
     ev._run_agent_sandbox = session
