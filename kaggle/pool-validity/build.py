@@ -19,7 +19,7 @@ SCORER_ENV = (ROOT / "tools" / "scorer_env.py").read_text()
 CAL = (ROOT / "kaggle" / "calibration" / "build.py").read_text()
 install = CAL.split("install = r'''", 1)[1].split("'''", 1)[0]
 
-convert = f"N = {N}\n" + r'''import random, re, tarfile, tempfile, urllib.request
+convert = f"N = {N}\n" + r'''import json, random, re, tarfile, tempfile, time, urllib.request
 from concurrent.futures import ThreadPoolExecutor
 import pandas as pd
 PARQUET = Path('/tmp/rebench-filtered.parquet')
