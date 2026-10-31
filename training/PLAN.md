@@ -162,3 +162,9 @@ recall 27%). Too weak to filter V1 on; the teacher's resolve filter removes most
 
 Next (free): upload candidates.jsonl as a private Kaggle dataset and make kaggle/pool-validity/build.py read
 statements from it (SOURCE=pool); rerun the 50-task validity check on the new statements before the full build.
+
+Pool-validity v7 (kernel version 7, SOURCE=pool, 50 tasks one per repo from candidates.jsonl, seed 2, fallback +
+build requires on): VALID 25/50 (95% CI ~36-64%); env failed 11 (compiled/heavy stacks: pandas, ibis, msgspec,
+silx, sunpy, ...); gold failed 14; empty resolved 0. By source: V1 after label filters 15/26, V2 clean 10/24.
+By year: 2022 5/7, 2023 6/17, 2024 6/15, 2025 8/11. Estimate: 1,583 x 0.58 + 1,572 x 0.42 ~ 1,580 valid
+(~1,260 capped at 10 per repo). The V1 label filters look worthwhile (v3 V1 2022+ before them: 21/50).
