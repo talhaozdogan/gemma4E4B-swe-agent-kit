@@ -184,3 +184,18 @@ scorer-like env differs). Decision: no change to the screening plan; keep public
   Rare-def-name matching gave no gain and was reverted.
 - Decision: E013/E014 bundles carry v3 for screen-skills and the teacher pilot; the dev screen tells whether E4B
   follows the verdicts (mechanism), v2 vs v3 differences are in target choice and the extra notes.
+
+## 2026-10-31 screen-skills-dev: E013 4/31, E014 4/31 (dev only; mechanism pass)
+
+- Kernel ozdogant/screen-skills-dev v1 (skills v2, 61baff9), 4xL4, concurrency 4, 23 min per arm. dev: E013 4/31,
+  E014 4/31; E004 in screen-1101b 4/31. Resolution can't separate them on 31 tasks; eval needed (screen-skills).
+- Mechanism (tools/skill_usage.py): E4B calls the skills and obeys hard verdicts. E013: run-tests on 27/31 tasks, 0
+  call errors, FIX -> edit 5/5, no submit after FIX, direct pytest 22 -> 5. E014: check-patch on 23/31, FIX -> edit
+  6/6 (empty diff 3, syntax 2, debug print 1). Soft verdicts are the weak point: CHECK 19 -> edit 14, submit 5, and
+  loops (4-5 CHECK in a row on 2 tasks). PASS -> submit 14, 2 resolved: regression tests don't show the issue is fixed.
+- v2 defects found in the traces and fixed (v3.1, skill-check v10 OK): 6/19 CHECK were syntax errors in the edit (now
+  FIX); 13/19 CHECK outputs hid the error line (now repo frames only, head + tail); fixed /tmp state path could lose an
+  edit at concurrency > 1 (now per repo path); run-tests now stamps the diff it judged and check-patch flags a submit
+  after a later edit or on a FIX (handoff 17/17 on injected bugs).
+- Context overflows: E014 5, E013 1, E004 1 (main agent; 16,384 output tokens reserved). E014 ran raw pytest 29 times.
+- Next: screen-skills (E004 + E013 + E014 with v3.1, dev + eval, ~5 h session, ~10 quota hours) when quota allows.
