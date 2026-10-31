@@ -4,7 +4,7 @@
 Usage: python check_patch.py [--repo DIR]
 
 Checks: empty diff, protected (test/config) files, stray files, debug output, syntax errors, and that every edited
-module still imports (a failure counts only when the traceback ends in an edited file). Prints OK or FIX.
+existing module still imports (a failure counts only when the traceback ends in an edited file; new files are only compiled). Prints OK or FIX.
 """
 import argparse
 import os
@@ -15,7 +15,7 @@ import tempfile
 
 PROTECTED = re.compile(r"(^|/)(tests?|testing)/|(^|/)test_[^/]*\.py$|_test\.py$|(^|/)conftest\.py$|"
                        r"(^|/)(pytest\.ini|tox\.ini|setup\.cfg|noxfile\.py)$|(^|/)\.github/")
-DEBUG = re.compile(r"^\+(?!\+\+).*\b(print\(|breakpoint\(|pdb\.set_trace|import pdb|ipdb)")
+DEBUG = re.compile(r"^\+(?!\+\+).*((?<![\w.])print\(|\bbreakpoint\(|\bpdb\.set_trace|\bimport pdb|\bipdb)")  # bare print only
 
 
 SAVED = os.path.join(tempfile.gettempdir(), "run_tests_saved.diff")  # left by an interrupted run-tests
@@ -119,7 +119,7 @@ def main():
             except SyntaxError as e:
                 problems.append(f"syntax error in {path}:{e.lineno}: {e.msg}")
                 continue
-            if not PROTECTED.search(path):
+            if path in changed and not PROTECTED.search(path):  # new files (examples, scripts) may not import by design
                 prob = import_problem(repo, path, changed + untracked)
                 if prob:
                     problems.append(prob)

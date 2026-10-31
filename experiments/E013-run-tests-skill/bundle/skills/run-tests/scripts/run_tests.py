@@ -63,37 +63,31 @@ def edited_names(repo):
 
 
 def related_tests(repo, sources, k=3):
-    """Test files for the edited sources: test_<module>.py, then files importing the module, then files that use the
-    edited function or class names (most uses first)."""
-    tests = [f for f in git(repo, "ls-files", "*.py").splitlines() if TEST_FILE.search(f) and "conftest" not in f]
-    texts = {}
-
-    def text(t):
-        if t not in texts:
-            try:
-                with open(os.path.join(repo, t), encoding="utf-8", errors="replace") as f:
-                    texts[t] = f.read()
-            except OSError:
-                texts[t] = ""
-        return texts[t]
-
-    out = []
+    """Up to k test files for the edited sources, best first: named test_<module>.py, then files that use the edited
+    function or class names (more uses first), then files that import the module."""
+    tests = [f for f in git(repo, "ls-files", "*.py").splitlines()
+             if re.search(r"(^|/)test_[^/]*\.py$|_test\.py$", f)]
     stems = []
     for src in sources:
         stem = os.path.splitext(os.path.basename(src))[0]
         stems.append(os.path.basename(os.path.dirname(src)) if stem == "__init__" else stem)
-    for stem in stems:
-        out += [t for t in tests if re.search(rf"(^|/)test_{re.escape(stem)}\w*\.py$", t) and t not in out]
-    for stem in stems:
-        if len(out) >= k:
-            break
-        out += [t for t in tests if t not in out and re.search(rf"^\s*(from|import)\s[\w.]*\b{re.escape(stem)}\b", text(t), re.M)][: k - len(out)]
     names = edited_names(repo) if sources else []
-    if len(out) < k and names:
-        pat = re.compile(r"\b(" + "|".join(map(re.escape, names)) + r")\b")
-        hits = sorted(((len(pat.findall(text(t))), t) for t in tests if t not in out), reverse=True)
-        out += [t for n, t in hits if n > 0][: k - len(out)]
-    return out[:k]
+    use = re.compile(r"\b(" + "|".join(map(re.escape, names)) + r")\b") if names else None
+    imp = [re.compile(rf"^\s*(from|import)\s[\w.]*\b{re.escape(st)}\b", re.M) for st in stems]
+    scored = []
+    for t in tests:
+        named = any(re.search(rf"(^|/)test_{re.escape(st)}\w*\.py$", t) for st in stems)
+        try:
+            with open(os.path.join(repo, t), encoding="utf-8", errors="replace") as f:
+                text = f.read()
+        except OSError:
+            continue
+        uses = len(use.findall(text)) if use else 0
+        imports = any(p.search(text) for p in imp)
+        score = 1000 * named + 10 * min(uses, 50) + imports
+        if score:
+            scored.append((score, t))
+    return [t for _, t in sorted(scored, key=lambda x: (-x[0], x[1]))[:k]]
 
 
 def pytest(repo, targets, timeout):
