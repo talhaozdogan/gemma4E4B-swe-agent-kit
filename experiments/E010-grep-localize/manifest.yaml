@@ -9,7 +9,7 @@ splits: [dev, eval]
 seeds: [0]          # screening; see docs/context/tuning-campaign.md
 
 environment:
-  git_sha: ""
+  git_sha: "f399d22"
   bundle_sha256: "708ca7b22b318f665e59d8d65d8501ed7e3e41c652766eb81016e66115b2d505"
   model: gemma-4-e4b-it-qat-w4a16-ct
   model_revision: "kaggle models google/gemma-4/other/gemma-4-e4b-it-qat-w4a16-ct/2"
@@ -18,12 +18,12 @@ environment:
   sandbox_python: "3.13.13"
   scorer_env_sha: "f15c0962081bbd346766611a33a969f94a5bd887"
   deps_envs: []
-  canaries_passed: false
+  canaries_passed: true
   vllm_version: "0.19.1"
   eval_config: {timeout_seconds: 60, max_tool_calls: 40, max_time_minutes: 4, max_turns: 50}
   sampling: {temperature: 0.2, top_p: 0.95, max_output_tokens: 16384, thinking_budget: 4096, include_thoughts: true}
   hardware: kaggle-L4x4
 
-results: {}
-verdict: ""
-decision: ""
+results: {screen-1101: {dev: "5/31", eval: "12/87", control_eval: "13/87", discordant: "4 vs 5"}}
+verdict: "NOISE (McNemar p=1.0); mechanism moved (search_similar_code 35 -> 14) but gold-file touched unchanged (21 vs 21)"
+decision: "hold: not stacked (no localization gain); revisit if a later parent needs cheaper runs (2.11 vs 2.28 min/task)"

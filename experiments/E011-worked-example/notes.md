@@ -17,3 +17,13 @@ copies of the example (shop, format_price) in patches or commands.
 ## Results
 
 (pending)
+
+## Results
+
+2026-10-31, screen-1101 (kernel ozdogant/screen-1101, concurrency 4, time scale 1.6, seed 0, in-session control
+E004; results eval/results/E011-worked-example/screen-1101/). Control: dev 3/31, eval 13/87.
+
+dev 5/31, eval 11/87 (discordant 0 vs 2, NOISE). Mechanism moved: dev edit errors 51/111 (46%) -> 31/96 (32%),
+context overflows 3 -> 0, grep first in 17/31; the example was never copied (0 tasks). Eval resolved a subset of the
+control's tasks. Stop rule (eval 2+ below the control) met. Decision: drop. Fewer edit errors alone did not turn
+into resolved tasks: the remaining failures are wrong fixes, not failed edits.

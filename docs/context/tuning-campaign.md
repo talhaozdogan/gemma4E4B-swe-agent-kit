@@ -35,8 +35,9 @@ The confirmation step (3 seeds against E001's 3 seeds) is unchanged.
 | E005-max-out-8k | sampling max_output_tokens 16384 → 8192 | context overflows (E002 dev: 4) | +0–2 | hold (screen-1031: overflows 2 -> 0, eval 10 vs 13) |
 | E008-edit-anchors | Editing Protocol v2: anchors from the latest read, no quote or backslash lines, no escapes | dev "not found" (E002: 26) | +0–2 | not stacked (not found 20 vs 21; partial eval 9/50 vs 6/50) |
 | E009-reproduce-first | step 1b: /tmp repro script before and after the fix | right file, wrong fix (E002 dev: 9 of 25) | +1–3 | dropped (step followed in 2/31 dev tasks) |
-| E010-grep-localize | step 1: grep for identifiers instead of search_similar_code | first localization call; wrong file (screen dev) | +0–2 | built on E004 |
-| E011-worked-example | one short brace-free example session in system.md | edit errors, check@end, pytest use | +0–2 | built on E004 |
+| E010-grep-localize | step 1: grep for identifiers instead of search_similar_code | first localization call; wrong file (screen dev) | +0–2 | hold (screen-1101: eval 12 vs 13; search_similar_code 35 -> 14, gold file touched 21 vs 21) |
+| E011-worked-example | one short brace-free example session in system.md | edit errors, check@end, pytest use | +0–2 | dropped (screen-1101: eval 11 vs 13; edit errors 46% -> 32%, overflows 3 -> 0) |
+| E012-test-verdict | section 3: rule for reading the targeted test result (replaces "IGNORE IT" and the line-42 escape) | submits after a red or empty last pytest | +0–2 | next; draft ready |
 | E006-localize-skill | BM25 localize skill v2 (agent/skills/localize) | wrong-file rate (E001 dev: 7/26) | +0–2 | prereqs done; lower priority (see log) |
 | E007-docs-src-rule | prompt rule: create a missing module that the task's tests import (docs_src) | E001 dev: fastapi_14953, 15280 | +0–1 | idea |
 
@@ -119,3 +120,11 @@ Later candidates, not yet backed by data: temperature, thinking_budget, the "und
   edited file -> fix and rerun; unrelated -> ignore). Built after screen-1101 decides the parent. Mechanism metric:
   submits after a red or empty last pytest (dev: 26/155). Loops (exact repeat calls ~10%, mostly intended re-reads)
   do not justify a temperature experiment yet.
+- 2026-10-31, screen-1101 (control E004, concurrency 4, time scale 1.6 verified in the run logs; canaries ok):
+  E004 dev 3/31, eval 13/87 (same as screen-1031; same-bundle rerun discordant 5 vs 5). E010 eval 12 (4 vs 5,
+  NOISE): search_similar_code 35 -> 14 but gold file touched 21 vs 21; hold. E011 eval 11 (0 vs 2, NOISE): edit
+  errors 46% -> 32%, overflows 3 -> 0, never copied; stop rule met, dropped. Pattern update: both prompts changed
+  the behaviour they aimed at, and neither moved eval. Fewer failed edits and a different search tool do not fix
+  wrong fixes, which dominate (dev, screen-1101 pooled: 22 submits right after a failing pytest, 3 resolved; 40 with
+  no pytest after the last edit, 4 resolved). The screen's noise floor is ~5 discordant per side on one seed, so
+  +1-2 task effects are invisible; the next screen should test the biggest remaining lever (E012) only.

@@ -118,3 +118,12 @@ One dated entry per experiment or decision, newest first. Numbers always carry t
   is now two-way and reproduces the same 87/31 from calibration v6. Trace reading and failure labelling: dev only.
 - User confirmed: the 0.03 probe (57672077) used the 31B; rules 2.6 (read by the user) allow open-source models
   for distillation.
+
+## 2026-10-31 — screen-1101 (E010 grep-localize, E011 worked example vs E004)
+
+Kernel ozdogant/screen-1101, concurrency 4, --time-scale 1.6, seed 0; results eval/results/<arm>/screen-1101/.
+Control E004: dev 3/31, eval 13/87. E010: dev 5, eval 12 (discordant 4 vs 5, NOISE); search_similar_code 35 -> 14,
+gold file touched unchanged; hold. E011: dev 5, eval 11 (0 vs 2, NOISE); edit errors 46% -> 32%, overflows 3 -> 0;
+stop rule met, dropped. E004 stays the parent. Next: E012-test-verdict (pre-submit test reading rule).
+Pool validity (CPU): v2 11/49 (old tasks fail on 3.13), v3 21/50 (2022+, newest-versions fallback), v4 15/50
+(SWE-rebench V2 clean, PR statements); v5 (build backends) running. Pool quality plan: training/PLAN.md 6b.
