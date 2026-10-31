@@ -161,3 +161,26 @@ scorer-like env differs). Decision: no change to the screening plan; keep public
 - E013-run-tests-skill and E014-check-patch-skill (parent E004) built and validated. Notebooks screen-skills-dev
   (E013 + E014, dev only, ~1.2 h session) and screen-skills (control + both, dev + eval, ~5 h) built, not pushed:
   GPU quota is the constraint.
+
+## 2026-10-31 skills v3 (model-free, dev only)
+
+- Pushed screen-skills-dev (E013 + E014, dev, concurrency 4) at 21:08 UTC with skills v2 (61baff9).
+- run-tests target selection measured statically on the 31 dev tasks (public repos cloned at base, gold patch
+  applied, no repo code run): auto targets include the grader's test file 18/25 (v2) -> 21/25 (v3). Causes fixed:
+  hunk headers picked names from docstring examples (fastapi `class Item`), common names (`FastAPI`) outweighed rare
+  ones, generic module names and plurals (`applications` vs test_application, `dependencies` vs test_dependency_*).
+  v3 takes edited names from the AST, weights file-name keys and name uses by rarity (IDF), and adds callers one hop
+  away at low weight.
+- run-tests v3 also: line trace of the changed lines during the test run (sys.monitoring, settrace fallback; the
+  note `NOT RUN` before a PASS tells the agent the tests never executed its change); SyntaxError raised in an edited
+  file -> FIX (was CHECK); no PASS when no test could run (requests_6644: the file fails to collect on both
+  versions); `--continue-on-collection-errors`; a timeout with several targets reruns the top one alone.
+- check-patch v3: undefined names on changed lines and truncation. False alarms on 897 source files from 600 human
+  commits of the dev repos: undefined name 3 (real), truncation 1 (setup.py cleanup).
+- skill-check v9 (kernel ozdogant/skill-check): gold run-tests PASS 24 / CHECK 6 / WRONG TARGET 1 / FIX 0 /
+  UNKNOWN 0 (v6: PASS 23 / CHECK 5 / UNKNOWN 1 / NO TARGETS 2); gold check-patch OK 31/31; mutants FIX 17 / CHECK 3 /
+  PASS 6 / WRONG TARGET 1 (v6: FIX 14, NO TARGETS 2); edit intact 58/58; max 29 s.
+- localize: gold file in top 5 for 20/31 with the full statement (13/31 top 1); misses are mostly thin statements.
+  Rare-def-name matching gave no gain and was reverted.
+- Decision: E013/E014 bundles carry v3 for screen-skills and the teacher pilot; the dev screen tells whether E4B
+  follows the verdicts (mechanism), v2 vs v3 differences are in target choice and the extra notes.
