@@ -77,4 +77,13 @@ Python: training rollouts should see the same sandbox as the hidden tasks, and t
 - Consequence: restrict to 2022+ (2,109 tasks / 776 repos; 1,762 with a 10-per-repo cap). At v2's 2022+ rate (~40%)
   that is ~700 valid tasks, enough for a pilot and probably for the first SFT set (3 samples each ~2,100 attempts).
 - v3 (pushed 2026-10-31 10:45 UTC): 50 tasks from 2022+, seed 1, plus a newest-versions fallback when the as-of-date
-  install fails (SCORER_FALLBACK_LATEST=1, pool builds only). Result: pending.
+  install fails (SCORER_FALLBACK_LATEST=1, pool builds only). VALID 21/50, empty resolved 0/50. Deps envs: 7 failed,
+  16 needed the fallback (4 of those tasks valid; 17/34 valid without it). By year: 2022 3/12, 2023 6/15, 2024 11/18,
+  2025 1/5. Of the 22 gold failures with a working environment: ~13 are code or tests broken on 3.13 (distutils,
+  cgi, typing, mock API removals, metadata), 4 are missing test deps (mock, pytz, installer, google.auth),
+  the rest are Django settings, plugin fixtures, version clashes from the fallback.
+- Estimate: 2,109 x 0.42 = ~890 valid tasks (~740 with a 10-per-repo cap), enough for the pilot and the first SFT set.
+  Possible later gain (~+8 pts): add the package names from SWE-rebench's `requirements` freeze (unpinned, as of date)
+  to extra_requirements to cover missing test deps. Not needed before the pilot.
+- Building the pool = this notebook over all 2,109 at ~50 tasks per ~50 min CPU (envs dominate): ~35 CPU h, free,
+  splittable into parallel sessions by seed/shard.
