@@ -81,3 +81,10 @@ Later candidates, not yet backed by data: temperature, thinking_budget, the "und
   tasks ran pytest. These give E008 (anchors) and E009 (reproduce first); E004 and E005 re-parented onto E002.
 - Run order note: compare partial eval counts in execution order (task_results.jsonl task_index), not eval.txt
   order. E001 first-N: 5/41, 7/69.
+- 2026-10-31: screen-1031 v1 (pushed 00:20 UTC, ran ~01:12–02:05) is VOID. At concurrency 4 the /workspace symlink
+  (dd1d160, for skill scripts) followed the latest exec, and swegemma's file tools resolve Path('/workspace'), so
+  read_file/edit_file hit other tasks' sandboxes: E002 control dev 0/31, patch>0 0/31, edit errors 33/35. Then the
+  2nd arm crashed (no server_info file when the vLLM server is reused). Cost ~1.8 quota h. Fixes: agent_eval removes
+  the link at concurrency > 1 and fails fast when none of the first 8 tasks has a patch; ab-run writes server_info
+  for every arm (stubbed dry run of 5 arms x 2 splits passes). v2 pushed 02:08 UTC. E002's real run (concurrency 1,
+  scorer_env f15c0962, no link) is unaffected.
