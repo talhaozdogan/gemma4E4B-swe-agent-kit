@@ -215,3 +215,16 @@ scorer-like env differs). Decision: no change to the screening plan; keep public
 - Key handling: Kaggle secrets fail for CLI-pushed runs, so the key was embedded in the private kernel at push time
   from .env (never printed); agent_eval removes it from the environment before any sandbox starts; outputs checked,
   no key in them. Rotate the key after the teacher runs.
+
+## 2026-11-01 teacher ceiling variants: no gain from 80 calls or from dropping the "under 8-10 turns" line
+
+- Kernels ozdogant/teacher-ceiling-calls80 (max_tool_calls 40 -> 80, max_turns 50 -> 100, wall x8) and
+  ozdogant/teacher-ceiling-noturns (system.md line 4 without "in the minimum number of tool calls (under 8-10 turns)"),
+  each otherwise the E013 bundle served by deepseek-v4-pro on the 31 dev tasks. Both runs were cut off by the
+  DeepSeek balance (402 Insufficient Balance); comparison on tasks that finished cleanly, paired with the 17/31 run.
+- calls80: 17 clean tasks, baseline 9 vs variant 8 (wins 1, losses 2); median 20 calls, so the cap rarely binds when
+  the model is free to go on. noturns: 22 clean tasks, baseline 11 vs variant 8 (wins 0, losses 3, one of them a rate
+  limit). rich_4070 and rich_4075 flipped to unresolved in both variants: teacher run-to-run noise is a few tasks on 31.
+- Decision: no evidence that the call cap or the turn-count line limits the teacher; keep the E013 harness for the
+  pilot. Spend: the key's balance (~$4.85 on Oct 31) is used up by the three teacher runs (~$1.5 per 31-task run,
+  ~$0.05 per task); the pilot needs a top-up.
