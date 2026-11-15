@@ -260,8 +260,8 @@ def _requirements(ws: Path, repo: str) -> list[str]:
             if not line or line.startswith("#"):
                 continue
             if line.startswith(("-r ", "--requirement ")):
-                inc = (path.parent / line.split(None, 1)[1]).resolve()
-                if inc not in seen:
+                inc = (path.parent / line.split(None, 1)[1]).resolve()  # pip: relative to the including file
+                if inc not in seen and inc.exists():  # a missing include (pool repo, teacher pilot v1): skip it
                     seen.add(inc)
                     out += from_req_file(inc, seen)
             elif line.startswith(("-e ", "--editable ")):
@@ -349,8 +349,14 @@ def build_deps_env(data: Path, repo: str, month: str, cache: Path = DEPS_CACHE, 
             ws = Path(tmp)
             with tarfile.open(data / "snapshots" / f"{src['instance_id']}.tgz", "r:*") as tf:
                 tf.extractall(ws, filter="fully_trusted")
-            reqs = _requirements(ws, repo) + [f"{ws}{x[1:]}" if x.startswith(".[") else x  # .[extras]: the workspace
-                                              for x in src.get("extra_requirements") or []]
+            try:
+                reqs = _requirements(ws, repo) + [f"{ws}{x[1:]}" if x.startswith(".[") else x  # .[extras]: workspace
+                                                  for x in src.get("extra_requirements") or []]
+            except Exception as e:  # unparseable requirements: a failed env, not a crash of every other build
+                target.mkdir(exist_ok=True)
+                (target / "failed.json").write_text(json.dumps({"repo": repo, "month": month, "source_task":
+                                                                src["instance_id"], "error": f"{type(e).__name__}: {e}"}))
+                return target
             if BUILD_REQUIRES and (ws / "pyproject.toml").exists():
                 import tomllib
                 reqs += tomllib.loads((ws / "pyproject.toml").read_text()).get("build-system", {}).get("requires", [])

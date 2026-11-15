@@ -47,9 +47,15 @@ assert PV["envs"].count(serial) == 1
 envs = PV["envs"].replace(serial, f'''from concurrent.futures import ThreadPoolExecutor
 _tasks = [json.loads(l) for l in open(POOL / 'tasks.jsonl')]
 _keys = sorted({{(t['repo'], t['created_at'][:7]) for t in _tasks}})
+def _build(k):  # one repo's unexpected error must not stop the other builds (v1 lost 1.8 h that way)
+    try:
+        return scorer_env.build_deps_env(POOL, *k)
+    except Exception as e:
+        print('deps build error', k, type(e).__name__, str(e)[:300], flush=True)
+        return scorer_env.DEPS_CACHE / scorer_env.deps_key(*k)
 t0 = time.time()
 with ThreadPoolExecutor({a.env_workers}) as ex:  # build_deps_env locks per key and builds in its own temp dir
-    _dirs = list(ex.map(lambda k: scorer_env.build_deps_env(POOL, *k), _keys))
+    _dirs = list(ex.map(_build, _keys))
 status = {{d.name: 'ok' if (d / 'meta.json').exists() else 'FAILED' for d in _dirs}}''')
 
 BUNDLE = ROOT / "experiments" / a.bundle / "bundle"
