@@ -153,10 +153,12 @@ def run_split(args) -> int:
         if blind:
             raise SystemExit(f"skill scripts that only know /workspace need --concurrency 1: {blind}")
     wheels = scorer_env.apply(args.data)
-    scorer_env.prepare(args.data, sorted(set(ids) | set(scorer_env.CANARIES)))
+    canaries = [] if args.skip_canaries else scorer_env.CANARIES  # training-pool data has no dev canaries
+    scorer_env.prepare(args.data, sorted(set(ids) | set(canaries)))
     env = scorer_env.run_env()
-    scorer_env.check_git(args.data)
-    scorer_env.check_canaries(args.data, wheels, out / "canaries", scorer_env.CANARIES)
+    scorer_env.check_git(args.data, *([ids[0]] if args.skip_canaries else []))
+    if canaries:
+        scorer_env.check_canaries(args.data, wheels, out / "canaries", canaries)
     if args.concurrency > 1:
         # swegemma's file tools resolve Path('/workspace'), so a link that follows the latest exec sends read_file and
         # edit_file into another task's sandbox (screen-1031 lost its first session to this). Without the link,
@@ -318,6 +320,9 @@ def main() -> int:
     r.add_argument("--teacher-base", help="diagnostic: OpenAI-compatible endpoint that serves the bundle's model alias "
                                           "(key in TEACHER_API_KEY); no vLLM")
     r.add_argument("--teacher-model", default="deepseek-v4-pro")
+    r.add_argument("--skip-canaries", action="store_true",
+                   help="data without the dev canaries (training pool, validated by gold/empty beforehand); "
+                        "check_git runs on the first task instead")
     args = ap.parse_args()
     assert args.model_path or args.teacher_base, "--model-path (vLLM) or --teacher-base"
     return run_split(args)

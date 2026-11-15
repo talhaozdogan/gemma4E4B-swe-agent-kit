@@ -1,0 +1,130 @@
+"""Build the teacher-pilot notebook (CPU, internet on, no GPU quota):
+`python kaggle/teacher-pilot/build.py [--n 200] [--seed 3] [--bundle E013-run-tests-skill] [--key-from-env VAR]`.
+
+Training data, not evaluation: N training-pool tasks (one per repo, from data/pool/candidates.jsonl; the 4 dev/eval repos
+are excluded upstream) go through the pool-validity steps (kaggle/pool-validity/build.py: competition layout, deps
+environments as of the task date, gold and empty patches through the official Evaluator; deps builds run in parallel
+here), and every valid task (gold resolves, empty does not) is then run once by the teacher inside the competition
+harness with the given bundle (tools/agent_eval.py --teacher-base: same tools, skills, prompts and call cap as E4B;
+wall clock scaled for API latency). Output per task: ATIF trace, patch, resolved flag, plus provenance.json (teacher,
+bundle sha256, git commit, sources and licences). The API key is embedded at push time from VAR (private kernel, never
+printed; agent_eval removes it from the environment before any sandbox starts); without it the notebook expects the
+Kaggle secret DEEP_SEEK_API_KEY. Rebuild without the key right after the push. Writes kaggle/teacher-pilot/."""
+import argparse
+import hashlib
+import json
+import os
+import runpy
+import subprocess
+import sys
+from datetime import datetime, timezone
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent.parent
+HERE = ROOT / "kaggle" / "teacher-pilot"
+ap = argparse.ArgumentParser()
+ap.add_argument("--n", type=int, default=200, help="pool tasks to convert and validate (about half are valid)")
+ap.add_argument("--min-year", type=int, default=2022)
+ap.add_argument("--seed", type=int, default=3)
+ap.add_argument("--bundle", default="E013-run-tests-skill")
+ap.add_argument("--teacher-model", default="deepseek-v4-pro")
+ap.add_argument("--api-base", default="https://api.deepseek.com/v1")
+ap.add_argument("--time-scale", type=float, default=5.0)
+ap.add_argument("--concurrency", type=int, default=4)
+ap.add_argument("--env-workers", type=int, default=4)
+ap.add_argument("--hours", type=float, default=11.0, help="no new teacher task after this many hours of the session")
+ap.add_argument("--key-from-env")
+ap.add_argument("--secret", default="DEEP_SEEK_API_KEY")
+a = ap.parse_args()
+
+# The pool-validity cells (install, convert, envs, run, summarize) for N pool tasks, fallback 1, build requires 1 (v7)
+argv = sys.argv
+sys.argv = ["build.py", str(a.n), str(a.min_year), str(a.seed), "1", "pool", "1"]
+PV = runpy.run_path(str(ROOT / "kaggle" / "pool-validity" / "build.py"), run_name="pool_validity_cells")
+sys.argv = argv
+serial = "t0 = time.time(); status = scorer_env.prepare(POOL)"
+assert PV["envs"].count(serial) == 1
+envs = PV["envs"].replace(serial, f'''from concurrent.futures import ThreadPoolExecutor
+_tasks = [json.loads(l) for l in open(POOL / 'tasks.jsonl')]
+_keys = sorted({{(t['repo'], t['created_at'][:7]) for t in _tasks}})
+t0 = time.time()
+with ThreadPoolExecutor({a.env_workers}) as ex:  # build_deps_env locks per key and builds in its own temp dir
+    _dirs = list(ex.map(lambda k: scorer_env.build_deps_env(POOL, *k), _keys))
+status = {{d.name: 'ok' if (d / 'meta.json').exists() else 'FAILED' for d in _dirs}}''')
+
+BUNDLE = ROOT / "experiments" / a.bundle / "bundle"
+BUNDLE_FILES = {str(p.relative_to(BUNDLE)): p.read_text() for p in sorted(BUNDLE.rglob("*"))
+                if p.is_file() and "__pycache__" not in p.parts}
+bundle_sha = hashlib.sha256("".join(f"{k}\0{v}\0" for k, v in sorted(BUNDLE_FILES.items())).encode()).hexdigest()
+AGENT_EVAL = (ROOT / "tools" / "agent_eval.py").read_text()
+commit = subprocess.run(["git", "rev-parse", "--short", "HEAD"], cwd=ROOT, capture_output=True, text=True).stdout.strip()
+PROVENANCE = {"kind": "teacher trajectories (training data)", "teacher_model": a.teacher_model, "api_base": a.api_base,
+              "harness_bundle": a.bundle, "bundle_sha256_of_files": bundle_sha, "git_commit": commit,
+              "built_utc": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+              "task_sources": ["nebius/SWE-rebench filtered (cc-by-4.0)", "nebius/SWE-rebench-V2 train (cc-by-4.0)"],
+              "statements": "training/pool/statements.py (PR title + body, dev format)",
+              "selection": {"n": a.n, "min_year": a.min_year, "seed": a.seed, "one_per_repo": True},
+              "budget": {"time_scale": a.time_scale, "concurrency": a.concurrency}}
+if a.key_from_env:
+    _k = os.environ.get(a.key_from_env) or os.environ.get("DEEPSEEK_API_KEY")
+    assert _k, f"{a.key_from_env} not set"
+    KEY_LINE = f"os.environ['TEACHER_API_KEY'] = {_k!r}  # private kernel; never printed"
+else:
+    KEY_LINE = (f"from kaggle_secrets import UserSecretsClient\ntry:\n"
+                f"    os.environ['TEACHER_API_KEY'] = UserSecretsClient().get_secret({a.secret!r})  # never printed\n"
+                f"except Exception as e:\n    print('dry run: no API key ({{}}), the teacher step is skipped'"
+                f".format(type(e).__name__))")
+
+teacher = "\n".join([
+    "AGENT_EVAL = " + repr(AGENT_EVAL),
+    "BUNDLE_FILES = " + repr(BUNDLE_FILES),
+    "PROVENANCE = " + repr(PROVENANCE),
+    f'''import urllib.request
+W = Path('/kaggle/working')
+(W / 'agent_eval.py').write_text(AGENT_EVAL)
+for rel, src in BUNDLE_FILES.items():
+    p = W / 'bundle' / rel; p.parent.mkdir(parents=True, exist_ok=True); p.write_text(src)
+valid = [r['instance_id'] for r in rows if r['valid']]
+(W / 'valid.txt').write_text(''.join(i + '\\n' for i in valid))
+PROVENANCE['valid_tasks'] = len(valid)
+(W / 'provenance.json').write_text(json.dumps(PROVENANCE, indent=1))
+print('valid pool tasks for the teacher:', len(valid))
+API = {a.api_base!r}
+{KEY_LINE}
+if os.environ.get('TEACHER_API_KEY'):
+  req = urllib.request.Request(API + '/chat/completions', method='POST', headers={{
+      'Content-Type': 'application/json', 'Authorization': 'Bearer ' + os.environ['TEACHER_API_KEY']}},
+      data=json.dumps({{'model': {a.teacher_model!r}, 'messages': [{{'role': 'user', 'content': 'Reply: ok'}}],
+                       'max_tokens': 200}}).encode())
+  print('teacher reachable:', 'choices' in json.loads(urllib.request.urlopen(req, timeout=120).read()))
+  deadline = T_START + {a.hours} * 3600
+  p = subprocess.run([sys.executable, str(W / 'agent_eval.py'), 'run', '--bundle', str(W / 'bundle'), '--data', str(POOL),
+                      '--ids', str(W / 'valid.txt'), '--split', 'pool', '--out', str(W / 'teacher' / 'pool-s0'),
+                      '--keep-text', '--concurrency', '{a.concurrency}', '--time-scale', '{a.time_scale}',
+                      '--teacher-base', API, '--teacher-model', {a.teacher_model!r}, '--skip-canaries',
+                      '--deadline', str(deadline)], capture_output=True, text=True, env=dict(os.environ))
+  print(p.stdout[-8000:]); print(p.stderr[-6000:])
+  assert p.returncode == 0''',
+])
+
+cleanup = r'''import shutil
+shutil.rmtree(POOL / 'snapshots', ignore_errors=True)  # keep the output small; tasks.jsonl has base_commit and repo
+print('output kept: pool/tasks.jsonl, pool-validity.csv, deps-meta/, cal/, teacher/, provenance.json')'''
+
+cells = [f"# teacher pilot\nTraining-pool tasks -> validity (gold/empty) -> one {a.teacher_model} run per valid task in "
+         f"the {a.bundle} harness. Training data with provenance; no dev or eval task.",
+         "import time\nT_START = time.time()",
+         PV["install"], PV["convert"], envs, PV["run"], PV["summarize"], teacher, cleanup]
+HERE.mkdir(parents=True, exist_ok=True)
+nb = {"nbformat": 4, "nbformat_minor": 5,
+      "metadata": {"kernelspec": {"name": "python3", "display_name": "Python 3", "language": "python"},
+                   "language_info": {"name": "python"}},
+      "cells": [{"cell_type": "markdown" if i == 0 else "code", "metadata": {}, "source": c,
+                 **({} if i == 0 else {"outputs": [], "execution_count": None})} for i, c in enumerate(cells)]}
+(HERE / "teacher-pilot.ipynb").write_text(json.dumps(nb, indent=1))
+meta = json.loads((ROOT / "kaggle" / "calibration" / "kernel-metadata.json").read_text())
+meta.update({"id": "ozdogant/teacher-pilot", "title": "teacher pilot", "code_file": "teacher-pilot.ipynb",
+             "is_private": True})
+assert meta.get("enable_internet") and not meta.get("enable_gpu"), meta
+(HERE / "kernel-metadata.json").write_text(json.dumps(meta, indent=2))
+print("wrote", HERE, "| n", a.n, "| bundle", a.bundle, bundle_sha[:12], "| key embedded" if a.key_from_env else "| no key")

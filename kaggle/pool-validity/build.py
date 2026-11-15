@@ -189,16 +189,17 @@ print('VALID', sum(r['valid'] for r in rows), '/', len(rows), '| env failed', su
 for key in ('year', 'rebench_python', 'fallback_latest'):
     print(key, {k: f"{sum(r['valid'] for r in rows if r[key] == k)}/{n}" for k, n in sorted(Counter(r[key] for r in rows).items())})'''
 
-cells = ["# Training-pool validity: SWE-rebench -> competition layout, gold/empty in scorer-like sandboxes\n"
-         "Built by `kaggle/pool-validity/build.py`. Measures conversion validity only; no training data.",
-         install, convert, envs, run, summarize]
-nb = {"nbformat": 4, "nbformat_minor": 5,
-      "metadata": {"kernelspec": {"name": "python3", "display_name": "Python 3", "language": "python"},
-                   "language_info": {"name": "python"}},
-      "cells": [{"cell_type": "markdown" if i == 0 else "code", "metadata": {}, "source": c,
-                 **({} if i == 0 else {"outputs": [], "execution_count": None})} for i, c in enumerate(cells)]}
-(HERE / "pool-validity.ipynb").write_text(json.dumps(nb, indent=1))
-meta = json.loads((ROOT / "kaggle" / "calibration" / "kernel-metadata.json").read_text())
-meta.update({"id": "ozdogant/pool-validity", "title": "pool validity", "code_file": "pool-validity.ipynb"})
-(HERE / "kernel-metadata.json").write_text(json.dumps(meta, indent=2))
-print("wrote", HERE, "N =", N)
+if __name__ == "__main__":  # imported by kaggle/teacher-pilot/build.py for its cells, without writing anything
+    cells = ["# Training-pool validity: SWE-rebench -> competition layout, gold/empty in scorer-like sandboxes\n"
+             "Built by `kaggle/pool-validity/build.py`. Measures conversion validity only; no training data.",
+             install, convert, envs, run, summarize]
+    nb = {"nbformat": 4, "nbformat_minor": 5,
+          "metadata": {"kernelspec": {"name": "python3", "display_name": "Python 3", "language": "python"},
+                       "language_info": {"name": "python"}},
+          "cells": [{"cell_type": "markdown" if i == 0 else "code", "metadata": {}, "source": c,
+                     **({} if i == 0 else {"outputs": [], "execution_count": None})} for i, c in enumerate(cells)]}
+    (HERE / "pool-validity.ipynb").write_text(json.dumps(nb, indent=1))
+    meta = json.loads((ROOT / "kaggle" / "calibration" / "kernel-metadata.json").read_text())
+    meta.update({"id": "ozdogant/pool-validity", "title": "pool validity", "code_file": "pool-validity.ipynb"})
+    (HERE / "kernel-metadata.json").write_text(json.dumps(meta, indent=2))
+    print("wrote", HERE, "N =", N)

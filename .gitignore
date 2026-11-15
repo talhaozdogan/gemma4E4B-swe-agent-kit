@@ -16,3 +16,4 @@ eval/calibration/*/cal/*/traces/
 kaggle/teacher-ceiling/teacher-ceiling.ipynb
 # hold the embedded key at push time
 kaggle/teacher-ceiling-*/*.ipynb
+kaggle/teacher-pilot/teacher-pilot.ipynb
