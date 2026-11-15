@@ -128,6 +128,44 @@ def ended_by(context, agent_error: str | None) -> str:
     return "unsubmitted_diff" if not err else "other"
 
 
+LOGGED_PARAMS = ("temperature", "top_p", "top_k", "max_tokens", "max_completion_tokens", "reasoning_effort", "thinking",
+                 "tool_choice", "parallel_tool_calls")  # never api_key, api_base or headers
+
+
+def log_llm_requests(out: Path, task_var, secret: str | None) -> None:
+    """Training data: every LLM call ADK makes (agent, sub-agents, compaction summaries) as one JSON line in
+    out/<instance_id>.jsonl: the exact messages sent (after compaction), a hash of the tool schemas (saved once as
+    tools-<sha12>.json), the sampling params and the full response. ATIF traces miss the compaction summaries and
+    ranges (fastapi_13713 compacted 3 times, 0 compaction entries), so the context each call saw comes from here."""
+    import hashlib
+    from google.adk.models import lite_llm
+
+    out.mkdir(parents=True, exist_ok=True)
+    orig = lite_llm.LiteLLMClient.acompletion
+
+    def plain(o):
+        return o.model_dump() if hasattr(o, "model_dump") else dict(o) if hasattr(o, "keys") else str(o)
+
+    async def logged(self, model, messages, tools, **kwargs):
+        t0 = time.time()
+        resp = await orig(self, model, messages, tools, **kwargs)
+        cur = task_var.get()
+        tools_json = json.dumps(tools or [], default=plain, sort_keys=True)
+        sha = hashlib.sha256(tools_json.encode()).hexdigest()[:12]
+        if not (out / f"tools-{sha}.json").exists():
+            (out / f"tools-{sha}.json").write_text(tools_json)
+        line = json.dumps({"t": t0, "latency_s": round(time.time() - t0, 2), "model": model, "tools_sha": sha,
+                           "params": {k: kwargs[k] for k in LOGGED_PARAMS if k in kwargs},
+                           "messages": messages, "response": resp}, default=plain)
+        if secret and secret in line:
+            raise RuntimeError("request log would contain the API key; not written")
+        with open(out / f"{cur[0] if cur else '_unknown'}.jsonl", "a") as f:
+            f.write(line + "\n")
+        return resp
+
+    lite_llm.LiteLLMClient.acompletion = logged
+
+
 def run_split(args) -> int:
     teacher_key = os.environ.pop("TEACHER_API_KEY", None)  # out of the environment before any sandbox starts
     sys.path.insert(0, str(Path(__file__).parent))
@@ -184,6 +222,8 @@ def run_split(args) -> int:
         models.register(model, LiteLlm(model=f"openai/{args.teacher_model}", api_base=args.teacher_base,
                                        api_key=teacher_key))
         server = None
+        if args.log_requests:
+            log_llm_requests(out / "requests", scorer_env.CURRENT_TASK, teacher_key)
     else:
         server, model, adapters = vllm_server(args.bundle, args.model_path)
         models = server.create_model_registry(aliases=[model], model_prefix="openai/",
@@ -323,8 +363,11 @@ def main() -> int:
     r.add_argument("--skip-canaries", action="store_true",
                    help="data without the dev canaries (training pool, validated by gold/empty beforehand); "
                         "check_git runs on the first task instead")
+    r.add_argument("--log-requests", action="store_true",
+                   help="teacher training data: every LLM request and response per task under OUT/requests/")
     args = ap.parse_args()
     assert args.model_path or args.teacher_base, "--model-path (vLLM) or --teacher-base"
+    assert not args.log_requests or (args.keep_text and args.teacher_base), "--log-requests: teacher runs with --keep-text"
     return run_split(args)
 
 

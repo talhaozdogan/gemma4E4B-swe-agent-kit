@@ -6,7 +6,8 @@ are excluded upstream) go through the pool-validity steps (kaggle/pool-validity/
 environments as of the task date, gold and empty patches through the official Evaluator; deps builds run in parallel
 here), and every valid task (gold resolves, empty does not) is then run once by the teacher inside the competition
 harness with the given bundle (tools/agent_eval.py --teacher-base: same tools, skills, prompts and call cap as E4B;
-wall clock scaled for API latency). Output per task: ATIF trace, patch, resolved flag, plus provenance.json (teacher,
+wall clock scaled for API latency). Output per task: ATIF trace, every LLM request and response (teacher/pool-s0/requests/: the exact
+context of each call after compaction), patch, resolved flag, plus provenance.json (teacher,
 bundle sha256, git commit, sources and licences). The API key is embedded at push time from VAR (private kernel, never
 printed; agent_eval removes it from the environment before any sandbox starts); without it the notebook expects the
 Kaggle secret DEEP_SEEK_API_KEY. Rebuild without the key right after the push. Writes kaggle/teacher-pilot/."""
@@ -106,7 +107,7 @@ if os.environ.get('TEACHER_API_KEY'):
   deadline = T_START + {a.hours} * 3600
   p = subprocess.run([sys.executable, str(W / 'agent_eval.py'), 'run', '--bundle', str(W / 'bundle'), '--data', str(POOL),
                       '--ids', str(W / 'valid.txt'), '--split', 'pool', '--out', str(W / 'teacher' / 'pool-s0'),
-                      '--keep-text', '--concurrency', '{a.concurrency}', '--time-scale', '{a.time_scale}',
+                      '--keep-text', '--log-requests', '--concurrency', '{a.concurrency}', '--time-scale', '{a.time_scale}',
                       '--teacher-base', API, '--teacher-model', {a.teacher_model!r}, '--skip-canaries',
                       '--deadline', str(deadline)], capture_output=True, text=True, env=dict(os.environ))
   print(p.stdout[-8000:]); print(p.stderr[-6000:])
