@@ -228,3 +228,20 @@ scorer-like env differs). Decision: no change to the screening plan; keep public
 - Decision: no evidence that the call cap or the turn-count line limits the teacher; keep the E013 harness for the
   pilot. Spend: the key's balance (~$4.85 on Oct 31) is used up by the three teacher runs (~$1.5 per 31-task run,
   ~$0.05 per task); the pilot needs a top-up.
+
+## 2026-11-15 screen-skills: E013 eval 14/87, E014 eval 16/87, E004 control 10/87 (NOISE vs E004's other runs)
+
+- Kernel ozdogant/screen-skills (pushed 11:15 UTC, done ~15:58; concurrency 4, seed 0, time scale as in screen-1031;
+  skills v3.1; ~10 quota hours). Results eval/results/<arm>/screen-skills/{dev,eval}-s0.
+- Eval (87): E004 10, E013 14, E014 16. Dev (31): 3, 3, 4. tools/paired_stats.py on eval:
+  E013 vs E004 discordant 3/7, NOISE (p 0.34); E014 vs E004 2/8 (80%), REAL by the rule (p 0.11); E014 vs E013 5/7, NOISE.
+- The REAL is against E004's lowest eval run of four (screen-1031 13, screen-1101 13, screen-1101b 16, this 10). E014
+  against the other three: 5/8, 4/7, 4/4, all NOISE. Not a proven gain; E014 never loses on discordant pairs (+0 to +6).
+- Mechanism (dev, tools/skill_usage.py): run-tests in 27/31 tasks, FIX -> edit 17/18, PASS -> submit 19/19;
+  check-patch before 30/30 submits, 6 submits despite FIX. Skills work as designed; resolves barely move, as the
+  ceiling test predicted (the cap is E4B's ability).
+- ended_by sandbox_error (eval 4/3/5, dev 4/2/1) is ContextWindowExceededError every time (16,384 output tokens reserved,
+  prompt > 16,384). E005 (8k output) removed these in screen-1031 but scored 10 vs 13 (hold), so no change here.
+- Decision: E014 is the provisional prompt-only finalist 1 (best point estimate, never behind its parent); confirming
+  it needs two more eval seeds of E014 and E004 together (~10 quota hours) or the public score. Prompt tuning stays
+  closed; the training lane (teacher pilot, LoRA) is the lever.
