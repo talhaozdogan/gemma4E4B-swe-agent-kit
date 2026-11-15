@@ -65,6 +65,9 @@ BUNDLE_FILES = {str(p.relative_to(BUNDLE)): p.read_text() for p in sorted(BUNDLE
 bundle_sha = hashlib.sha256("".join(f"{k}\0{v}\0" for k, v in sorted(BUNDLE_FILES.items())).encode()).hexdigest()
 AGENT_EVAL = (ROOT / "tools" / "agent_eval.py").read_text()
 commit = subprocess.run(["git", "rev-parse", "--short", "HEAD"], cwd=ROOT, capture_output=True, text=True).stdout.strip()
+if subprocess.run(["git", "status", "--porcelain", "--untracked-files=no"], cwd=ROOT, capture_output=True,
+                  text=True).stdout.strip():
+    commit += "-dirty"  # uncommitted changes are in the notebook; commit before the real run
 PROVENANCE = {"kind": "teacher trajectories (training data)", "teacher_model": a.teacher_model, "api_base": a.api_base,
               "harness_bundle": a.bundle, "bundle_sha256_of_files": bundle_sha, "git_commit": commit,
               "built_utc": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),

@@ -245,3 +245,20 @@ scorer-like env differs). Decision: no change to the screening plan; keep public
 - Decision: E014 is the provisional prompt-only finalist 1 (best point estimate, never behind its parent); confirming
   it needs two more eval seeds of E014 and E004 together (~10 quota hours) or the public score. Prompt tuning stays
   closed; the training lane (teacher pilot, LoRA) is the lever.
+
+## 2026-11-15 teacher pilot dry runs (training pool, no API key)
+
+- Kernel ozdogant/teacher-pilot, CPU, 200 pool tasks (one per repo, 2022+, seed 3; no dev/eval repo).
+  v1 crashed after 1.8 h of deps builds: one repo's requirements file includes a missing `-r requirements.txt`. Fixed in
+  scorer_env (skip a missing include; unparseable requirements -> failed env, not a crash) and per-repo error capture in
+  the parallel builds (d4ec50a).
+- v2 (done 18:35 UTC): converted 200/200; deps envs 9,071 s with 4 workers (46 failed, 59 on the newest-versions
+  fallback); gold/empty 36 min; VALID 79/200 (gold 79, empty 0); by year 2022 11/43, 2023 22/57, 2024 28/70,
+  2025 18/30. Teacher step skipped as designed (no key). ~3.3 h before the teacher; the teacher on 79 tasks adds ~2 h
+  (estimate), ~$4 at ~$0.05/task.
+- Found before spending: ATIF traces omit ADK compaction summaries and ranges (dev trace fastapi_13713: 3 compactions,
+  0 entries), so the teacher's real context per call was unrecoverable. agent_eval --log-requests now records every
+  LLM request/response per task (no api_key/api_base; a line containing the key is refused); training/sft/convert.py
+  turns those logs into E4B SFT rows (format-tested on a synthetic log from one dev trace: 4 examples for 3
+  compactions, 39k tokens, 8% trained; no row written, dev refused).
+- Next: push the real pilot with the key when credits arrive (same 200 tasks; ~$4, under the $20 line).
