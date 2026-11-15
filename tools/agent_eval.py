@@ -129,7 +129,7 @@ def ended_by(context, agent_error: str | None) -> str:
 
 
 LOGGED_PARAMS = ("temperature", "top_p", "top_k", "max_tokens", "max_completion_tokens", "reasoning_effort", "thinking",
-                 "tool_choice", "parallel_tool_calls")  # never api_key, api_base or headers
+                 "tool_choice", "parallel_tool_calls", "seed", "extra_body")  # never api_key, api_base or headers
 
 
 def log_llm_requests(out: Path, task_var, secret: str | None) -> None:

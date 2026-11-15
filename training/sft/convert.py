@@ -1,0 +1,258 @@
+#!/usr/bin/env python3
+"""Teacher request logs -> E4B SFT examples. Training data only: refuses dev/eval tasks and the four dev repos.
+
+    python training/sft/convert.py --run <teacher run dir> [--run ...] --out data/sft/<name>.jsonl
+
+A run dir comes from tools/agent_eval.py --log-requests (results.jsonl, requests/<iid>.jsonl, requests/tools-*.json);
+its provenance.json (teacher-pilot kernel) is read from the dir or its parents. Writes <out> (one row per example:
+input_ids, labels with -100 = no loss, provenance) and <out>.card.json (counts, drops, masks).
+
+Rendering is what E4B sees in the scorer: vLLM renders the OpenAI messages with the model's chat_template.jinja
+(enable_thinking as the bundle sets it; tool-call arguments parsed to dicts, as vLLM does), so one agent run is one
+model turn of thought channel, tool calls and tool responses. Each main-agent call k gives a context C_k (the exact
+prompt string, generation prompt included) and an output O_k (thought + tool calls + <|tool_response>, or thought +
+answer + <turn|>). Calls chain into one example while C_{k+1} starts with C_k + O_k; ADK compaction (14,336-token
+threshold) or a template quirk starts a new example, so every trained span follows exactly the context it was
+generated from. Loss only on O_k; retained events and compaction summaries are context.
+
+Normalised to E4B's output format: text a teacher writes next to tool calls goes into the thought channel (the
+template would render it after the tool responses). Masked (context, no loss): calls whose tool call returned
+status "error", calls whose thought exceeds the thinking budget. Dropped: unresolved or unsubmitted tasks, examples
+over 32,768 tokens.
+"""
+import argparse
+import json
+import sys
+from collections import Counter
+from datetime import datetime
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+MODEL_DIR = ROOT / "harness/tokenizers/.kh/models/google/gemma-4/other/gemma-4-e4b-it-qat-w4a16-ct/2"
+DEV_REPOS = {"fastapi/fastapi", "Textualize/rich", "psf/requests", "encode/httpx"}
+MAX_LEN = 32768
+
+
+def forbidden_ids() -> set[str]:
+    out = set()
+    for name in ("dev.txt", "eval.txt", "invalid.txt"):
+        p = ROOT / "eval" / name
+        if p.exists():
+            out |= {l.split()[0] for l in p.read_text().splitlines() if l.strip() and not l.startswith("#")}
+    return out
+
+
+def template():
+    """The chat template in a jinja environment set up like transformers' apply_chat_template (which vLLM uses)."""
+    import jinja2
+    import jinja2.ext
+    from jinja2.sandbox import ImmutableSandboxedEnvironment
+
+    def raise_exception(message):
+        raise jinja2.exceptions.TemplateError(message)
+
+    def tojson(x, ensure_ascii=False, indent=None, separators=None, sort_keys=False):
+        return json.dumps(x, ensure_ascii=ensure_ascii, indent=indent, separators=separators, sort_keys=sort_keys)
+
+    env = ImmutableSandboxedEnvironment(trim_blocks=True, lstrip_blocks=True, extensions=[jinja2.ext.loopcontrols])
+    env.filters["tojson"] = tojson
+    env.globals["raise_exception"] = raise_exception
+    env.globals["strftime_now"] = lambda fmt: datetime.now().strftime(fmt)
+    tpl = env.from_string((MODEL_DIR / "chat_template.jinja").read_text())
+    cfg = json.loads((MODEL_DIR / "tokenizer_config.json").read_text())
+    return lambda messages, tools, gen, thinking: tpl.render(
+        messages=messages, tools=tools or None, add_generation_prompt=gen, enable_thinking=thinking,
+        bos_token=cfg["bos_token"], eos_token=cfg["eos_token"])
+
+
+def text_of(content) -> str:
+    if isinstance(content, str):
+        return content
+    if isinstance(content, list):
+        return "".join(p.get("text") or "" for p in content if isinstance(p, dict) and p.get("type") == "text")
+    return ""
+
+
+def normalize(m: dict) -> dict:
+    """One message as vLLM hands it to the template, in E4B's output format."""
+    m = dict(m)
+    if m.get("role") != "assistant":
+        return m
+    calls = []
+    for tc in m.get("tool_calls") or []:
+        fn = dict(tc.get("function") or {})
+        if isinstance(fn.get("arguments"), str):
+            try:
+                fn["arguments"] = json.loads(fn["arguments"] or "{}")
+            except json.JSONDecodeError:
+                pass
+        calls.append({"id": tc.get("id"), "type": "function", "function": fn})
+    thought = (m.get("reasoning") or m.get("reasoning_content") or "").strip()
+    content = text_of(m.get("content")).strip()
+    if calls and content:
+        thought, content = (thought + "\n\n" + content).strip(), ""
+    out = {"role": "assistant", "content": content}
+    if thought:
+        out["reasoning"] = thought
+    if calls:
+        out["tool_calls"] = calls
+    return out
+
+
+def response_message(resp: dict) -> dict:
+    return (resp.get("choices") or [{}])[0].get("message") or {}
+
+
+def output_text(render, msgs, resp, tools, thinking) -> tuple[str, str]:
+    """(C_k, O_k): the prompt string the model saw and its output in the template's own rendering."""
+    ctx = render(msgs, tools, True, thinking)
+    full = render(msgs + [resp], tools, False, thinking)
+    base = ctx if full.startswith(ctx) else render(msgs, tools, False, thinking)  # quirk: no 2nd <|turn>model
+    assert full.startswith(base), "history render is not a prefix"
+    out = full[len(base):]
+    if not resp.get("tool_calls"):  # a final answer: the template drops its thought from history; E4B generates it
+        out = out[:-1] if out.endswith("<turn|>\n") else out
+        if resp.get("reasoning"):
+            out = "<|channel>thought\n" + resp["reasoning"] + "\n<channel|>" + out
+    return ctx, out
+
+
+def tool_errors(next_msgs: list, resp: dict) -> bool:
+    ids = {tc["id"] for tc in resp.get("tool_calls") or []}
+    for m in next_msgs:
+        if m.get("role") == "tool" and m.get("tool_call_id") in ids:
+            try:
+                if json.loads(text_of(m.get("content"))).get("status") == "error":
+                    return True
+            except (json.JSONDecodeError, AttributeError):
+                pass
+    return False
+
+
+def convert_task(render, tok, calls, tools_by_sha, thinking_budget, card) -> list[dict]:
+    main = [c for c in calls if any((t.get("function") or {}).get("name") == "submit_patch"
+                                    for t in tools_by_sha[c["tools_sha"]])]
+    card["calls_other"] += len(calls) - len(main)
+    examples, cur = [], None
+    for k, c in enumerate(main):
+        thinking = bool(((c["params"].get("extra_body") or {}).get("chat_template_kwargs") or {}).get(
+            "enable_thinking", True))
+        msgs = [normalize(m) for m in c["messages"]]
+        resp = normalize(response_message(c["response"]))
+        tools = tools_by_sha[c["tools_sha"]]
+        ctx, out = output_text(render, msgs, resp, tools, thinking)
+        train, why = True, None
+        if k + 1 < len(main) and tool_errors([normalize(m) for m in main[k + 1]["messages"]], resp):
+            train, why = False, "tool_error"
+        elif len(tok.encode(resp.get("reasoning") or "", add_special_tokens=False).ids) > thinking_budget:
+            train, why = False, "thought_over_budget"
+        if why:
+            card["masked_" + why] += 1
+        if cur is not None and ctx.startswith(cur["text"]):
+            cur["text"] = ctx
+        else:
+            if cur is not None:
+                examples.append(cur)
+            cur = {"text": ctx, "spans": [], "calls": []}
+        if train:
+            cur["spans"].append((len(cur["text"]), len(cur["text"]) + len(out)))
+        cur["text"] += out
+        cur["calls"].append(k)
+    if cur is not None:
+        examples.append(cur)
+    card["calls_main"] += len(main)
+    return examples
+
+
+def tokenize(tok, ex: dict) -> tuple[list[int], list[int], int]:
+    enc = tok.encode(ex["text"], add_special_tokens=False)
+    labels, straddle = [], 0
+    for tid, (a, b) in zip(enc.ids, enc.offsets):
+        inside = any(s <= a < e for s, e in ex["spans"])
+        if inside and not any(s <= a and b <= e for s, e in ex["spans"]):
+            straddle += 1
+        labels.append(tid if inside else -100)
+    return enc.ids, labels, straddle
+
+
+def provenance_for(run: Path) -> dict:
+    for d in [run, *run.parents]:
+        if (d / "provenance.json").exists():
+            return json.loads((d / "provenance.json").read_text())
+    return {}
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--run", type=Path, action="append", required=True)
+    ap.add_argument("--out", type=Path, required=True)
+    ap.add_argument("--thinking-budget", type=int, default=4096, help="the bundle's thinking_config.thinking_budget")
+    ap.add_argument("--allow-any-task", action="store_true", help="format tests on synthetic logs only; no output row")
+    a = ap.parse_args()
+    from tokenizers import Tokenizer
+
+    tok = Tokenizer.from_file(str(MODEL_DIR / "tokenizer.json"))
+    render = template()
+    banned = forbidden_ids()
+    card = Counter()
+    rows = []
+    for run in a.run:
+        prov = provenance_for(run)
+        results = {r["instance_id"]: r for r in map(json.loads, (run / "results.jsonl").read_text().splitlines())}
+        repos = {r["instance_id"]: r.get("repo") for r in map(json.loads, (run / "task_results.jsonl").read_text().splitlines())}
+        tools_by_sha = {p.stem[len("tools-"):]: json.loads(p.read_text()) for p in (run / "requests").glob("tools-*.json")}
+        for iid, r in sorted(results.items()):
+            card["tasks"] += 1
+            log = run / "requests" / f"{iid}.jsonl"
+            task_repo = repos.get(iid)
+            if iid in banned or task_repo in DEV_REPOS or task_repo is None:
+                if not a.allow_any_task:
+                    raise SystemExit(f"{iid}: dev/eval task in training input; refusing")
+            if not r.get("resolved"):
+                card["drop_unresolved"] += 1
+                continue
+            if r.get("ended_by") not in (None, "submitted"):
+                card["drop_not_submitted"] += 1
+                continue
+            if not log.exists():
+                card["drop_no_request_log"] += 1
+                continue
+            calls = sorted(map(json.loads, log.read_text().splitlines()), key=lambda c: c["t"])
+            try:
+                examples = convert_task(render, tok, calls, tools_by_sha, a.thinking_budget, card)
+            except (AssertionError, KeyError) as e:  # one odd log drops its task, not the conversion
+                card["drop_render_error"] += 1
+                print(f"{iid}: dropped ({type(e).__name__}: {e})", file=sys.stderr)
+                continue
+            for i, ex in enumerate(examples):
+                ids, labels, straddle = tokenize(tok, ex)
+                card["straddling_tokens"] += straddle
+                if len(ids) > MAX_LEN:
+                    card["drop_example_over_32k"] += 1
+                    continue
+                if not any(l != -100 for l in labels):
+                    card["drop_example_no_trained_tokens"] += 1
+                    continue
+                card["examples"] += 1
+                card["tokens"] += len(ids)
+                card["trained_tokens"] += sum(l != -100 for l in labels)
+                rows.append({"id": f"{iid}/{i}", "instance_id": iid, "repo": task_repo, "calls": ex["calls"],
+                             "n_tokens": len(ids), "input_ids": ids, "labels": labels,
+                             "provenance": {"run": str(run), "teacher": prov.get("teacher_model"),
+                                            "bundle_sha256_of_files": prov.get("bundle_sha256_of_files"),
+                                            "git_commit": prov.get("git_commit"), "sources": prov.get("task_sources")}})
+            card["tasks_used"] += 1
+    if a.allow_any_task:
+        print("format test:", dict(card))
+        return 0
+    a.out.parent.mkdir(parents=True, exist_ok=True)
+    with open(a.out, "w") as f:
+        for row in rows:
+            f.write(json.dumps(row) + "\n")
+    Path(str(a.out) + ".card.json").write_text(json.dumps({"runs": [str(r) for r in a.run], **dict(card)}, indent=1))
+    print(dict(card))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
