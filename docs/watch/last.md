@@ -1,32 +1,19 @@
-# Watch report, 2026-10-30 (checked ~07:00 UTC via Kaggle MCP and CSV of the pinned notebook)
+# Watch report, 2026-11-16 (forum-watcher, checked 08:19 UTC via Kaggle CLI and mcp__kaggle__ tools; kaggle-discussions MCP down)
 
-Data: pinned notebook ryanholbrook/gemma-4-developer-agent-small-model-leaderboard, latest session output
-"Last Updated: 2026-10-28 23:57 UTC" (leaderboard.csv, 354 teams). Saved notebook blob is stale (data 2026-10-20).
+1. Small-model leaderboard: pinned notebook output leaderboard.csv, "Last Updated: 2026-11-14 23:55 UTC", 1,066 rows.
+- Best 0.12 (2 teams). 26 teams at or above 0.10 (was 23 on Nov 13 data).
+- Ours: ozdogant 0.03, rank 799 of 1,066 (was 778 of 1,035).
 
-1. Small-model leaderboard (E2B/E4B, public)
-- Top: 0.10, 4 teams (Amanie El-Hajj, Smart Manoj, Civitasmass, Aji Samudra).
-- At or above 0.08: 33 teams (4 at 0.10, 29 at 0.08). Previously recorded as 25 at 0.08.
-- Ours: ozdogant, 0.03, rank 288 of 354 (89 teams at 0.03). Ref 57705122. Also a TalhaBacak row at 0.03 (rank 222), not us.
-- Rows: 354 (previously recorded 311).
+2. Main public leaderboard (CLI, live 08:18 UTC): best 0.29 (submitted Oct 29). Ours: rank 5,477 of 5,857.
 
-2. Host (Kaggle staff) posts since Oct 29
-- None new. Latest host posts are Oct 8 (747519, queue update) and Oct 11 (748287, smaller variants).
-- 747519 (Oct 8) rule to note: a pending-submission limit applies separately from the 1/day limit; a new submission is rejected while the team's previous one is still scoring.
-- Participants report stuck pending submissions (753989, Oct 30, 57754507 pending about 24 h; 754000, 754023 Oct 30). Participants also report scoring over 1 day (747519 comment, Oct 28). No host reply yet.
-- 748287 (Oct 29) is a participant asking Ryan Holbrook to look at 753973.
+3. Host posts since Nov 15: none found. Admin thread 747519 has participant comments up to Nov 16 08:08.
+- 753973 (parser loop): no host reply. A participant points to vLLM PR #41991 and asks whether the scorer will get it.
+- 754594 (non-LoRA adaptations): no host reply.
+- 754783 (compaction drops tool calls): no host reply. A participant says, citing 748287, that the hosts will not upgrade to ADK v2.
+- 759388 (12 h limit, scorer freeze, submissions after Nov 25; Nov 15): no replies.
+- New: 759514 (five LoRA probes with identical scores), 759427 (SFT trajectories from the hosted Gemma 31B API: compliant?),
+  759322, 759305, 759162 (submissions pending about 5 days). No host replies. All unofficial.
 
-3. Harness and wheelhouse
-- metric/gemma-4-developer-agent-wheelhouse: current v31, "Update 2026-10-12" (no change since Oct 12). Pins unchanged in the notes: v30 swegemma 0.2.11, v29 adk-submission 0.2.13. vLLM 0.19.1 is not named in the version notes; not verified against the wheel source.
+4. Harness and wheelhouse: metric/gemma-4-developer-agent-wheelhouse v31, updated 2026-10-12, unchanged.
 
-4. Forum threads relevant to us (all unofficial, participant-written)
-- 753973 (Oct 29, bug report): gemma4 tool parser loops forever on an array argument with an unquoted element containing "]" in vLLM 0.19.1; freezes the server for the rest of the run. Our E4B is directly exposed to this failure mode (array tool args). Repro given; no host reply.
-- 753521 (Oct 28, MRE on vLLM 0.19.1 dropping tool calls before the thought channel closes): no new replies since Oct 28; still needs host confirmation.
-- 753388 (LoRA serving, PEFT claims): no new content in this scan.
-- 753793 (Oct 29-30, "Is LoRA really helpful?"): several users report no adapter beats base in repeated runs; adapters learn style (fewer calls) not skill. Unofficial, anecdotal. Fits our internal checkpoint concern (Nov 15).
-- No thread found on budget settings changes.
-
-5. Public notebooks with E4B entries
-- Not re-scanned this run (no MCP notebook search performed). Carry over from prior scans.
-
-6. Main public leaderboard
-- Not retrieved: get_competition_leaderboard returned "Unauthenticated" (kaggle MCP auth needed; not attempted).
+5. Public notebooks: not scanned this run.
