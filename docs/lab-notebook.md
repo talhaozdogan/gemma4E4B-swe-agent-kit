@@ -301,3 +301,19 @@ scorer-like env differs). Decision: no change to the screening plan; keep public
   reasoning_content into reasoning when include_thoughts is on, as in E014), so training contexts keep prior thoughts.
 - Ready for data: kaggle/trainer --mode train (private SFT dataset -> train -> gate), A/B arms with an adapter from
   the trainer kernel (experiments/<id>/adapter-source.json), training/sft/stage_dataset.py.
+
+## 2026-11-16 quality-selected pool: 144/300 valid (ozdogant/teacher-pilot v3, CPU, no key)
+
+- Input: the 300 tasks from training/pool/select.py (one per repo, 2023+, permissive licence, py-only gold, clear
+  spec, aligned tests, no thin/leaked/implicit-name statements). Validity: gold twice, empty once, as-of-date deps.
+- Outcome: 144 valid; 99 gold fails (exit 1: 43, exit 2: 27, exit 4: 19, timeouts 3), 49 deps environment failed,
+  7 slow (gold > 120 s), 1 flaky. The notebook's own column says 146; two of those had a failed environment build
+  and are excluded (an agent in a half-built environment hits import errors unrelated to the task).
+- The 144 (144 repos): 2023 22, 2024 75, 2025 47; V1 87, V2 57; issue 30, PR 114; gold lines p25/p50/p75 4/9/19;
+  gold verification p50 20 s, p90 69 s; 18 above the agent's 60 s command limit (full grading run; the agent runs
+  targeted tests), kept.
+- Pass rates are flat across year, source, statement kind and difficulty (42-56%), so validity did not skew the mix.
+- List: data/pool/select/valid.txt (md5 3411dd07), from training/pool/validity_report.py. The paid run re-validates
+  in-notebook before the teacher starts. Estimate ~$7 at the pilot's per-task cost.
+- Download note: `kernels output` with a broad --file-pattern lists files one request each and hit a 429 that lasted
+  over 30 min; fetch the CSV alone or from the Output tab.
