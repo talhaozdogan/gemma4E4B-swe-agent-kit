@@ -1,0 +1,255 @@
+"""Build the E4B LoRA trainer notebooks: `python kaggle/trainer/build.py --mode cpu-check|smoke`.
+
+Embeds training/sft/train_lora.py, training/sft/convert.py, tools/serving_check.py, tools/agent_eval.py,
+tools/scorer_env.py and the E014 bundle verbatim; installs the competition wheelhouse (torch, transformers 5.13.1,
+compressed-tensors, vLLM 0.19.1) as the Getting Started notebook does. Writes kaggle/trainer/<mode>/.
+
+cpu-check (CPU session, no GPU quota):
+  1. Template fidelity: convert.py's jinja render vs transformers apply_chat_template on a synthetic agent
+     conversation (tool calls with nested and quoted arguments, tool responses, thoughts, final answer), and
+     tokenizers-library ids vs the HF tokenizer's.
+  2. train_lora.py on CPU: QAT checkpoint decompressed to bf16, manual int4 unpack of one q_proj vs the
+     decompressed weight, chunked-head logits vs the model's own, one 256-token LoRA step, adapter saved.
+  3. Saved adapter keys and shapes vs serving_check.make_probe_adapter's (the format vLLM loaded on Oct 29).
+smoke (4x L4, about 1.2 quota h):
+  1. train_lora.py random-token steps at 4k-32k tokens: peak memory per GPU and seconds per step.
+  2. Serving gate on that adapter (lora_B random, so outputs must change) in the E014 bundle as
+     adapters/main_lora with `adapter: main_lora`, served with the scorer's flags (agent_eval.vllm_server):
+     serving_check.checks (5 greedy diffs, ~28k-token prompt, tokens/s).
+  3. Wire-format fidelity: vLLM's /tokenize on OpenAI-format messages (arguments as JSON strings; thoughts as
+     `reasoning`, `reasoning_content`, both or none) vs convert.py's render, so we know what context vLLM builds.
+"""
+import argparse
+import json
+from pathlib import Path
+
+HERE = Path(__file__).parent
+ROOT = HERE.parent.parent
+ap = argparse.ArgumentParser()
+ap.add_argument("--mode", choices=("cpu-check", "smoke"), required=True)
+ap.add_argument("--bundle", default="E014-check-patch-skill")
+ap.add_argument("--smoke-lengths", default="4096,8192,16384,24576,32768")
+a = ap.parse_args()
+
+FILES = {n: (ROOT / p).read_text() for n, p in {
+    "train_lora.py": "training/sft/train_lora.py", "convert.py": "training/sft/convert.py",
+    "serving_check.py": "tools/serving_check.py", "agent_eval.py": "tools/agent_eval.py",
+    "scorer_env.py": "tools/scorer_env.py"}.items()}
+BUNDLE = ROOT / "experiments" / a.bundle / "bundle"
+BUNDLE_FILES = {str(p.relative_to(BUNDLE)): p.read_text() for p in sorted(BUNDLE.rglob("*"))
+                if p.is_file() and "__pycache__" not in p.parts}
+GPU = a.mode == "smoke"
+
+setup = r'''import glob, importlib, json, os, re, shutil, subprocess, sys, time
+from pathlib import Path
+T0 = time.time()
+W = Path('/kaggle/working')
+GPU = ''' + repr(GPU) + r'''
+gpus = subprocess.run(['nvidia-smi', '-L'], capture_output=True, text=True).stdout if shutil.which('nvidia-smi') else ''
+print(gpus or 'no GPU')
+if GPU:
+    assert gpus.count('L4') == 4, 'need 4x L4; wrong accelerator, stopping before any work'
+for k, v in {'TRANSFORMERS_NO_TF': '1', 'TRANSFORMERS_NO_FLAX': '1', 'TRANSFORMERS_OFFLINE': '1', 'HF_HUB_OFFLINE': '1',
+             'VLLM_NO_USAGE_STATS': '1', 'VLLM_WORKER_MULTIPROC_METHOD': 'spawn', 'VLLM_ENGINE_READY_TIMEOUT_S': '1200',
+             'VLLM_MEMORY_PROFILER_ESTIMATE_CUDAGRAPHS': '1', 'NCCL_DEBUG': 'WARN', 'LITELLM_LOCAL_MODEL_COST_MAP': 'True',
+             'LITELLM_TELEMETRY': 'False', 'LITELLM_LOG': 'WARNING', 'OPENAI_API_KEY': 'EMPTY', 'LOCAL_API_KEY': 'EMPTY',
+             'PYTORCH_CUDA_ALLOC_CONF': 'expandable_segments:True', 'OTEL_SDK_DISABLED': 'true'}.items():
+    os.environ.setdefault(k, v)
+WHEELHOUSE_DIR = Path(sorted(glob.glob('/kaggle/input/**/gemma-4-developer-agent-wheelhouse', recursive=True))[0])
+for pth in glob.glob('/usr/local/lib/python*/*-packages/*cutlass*.pth'):
+    try: os.unlink(pth)
+    except OSError: pass
+tmp_whl = Path('/tmp/wheelhouse'); tmp_whl.mkdir(parents=True, exist_ok=True)
+for w in WHEELHOUSE_DIR.glob('*.whl'):
+    if 'cutlass' in w.name.lower(): continue
+    name = w.name.replace('cu128', '+cu128') if ('cu128' in w.name and '+' not in w.name) else w.name
+    if not (tmp_whl / name).exists(): os.symlink(w, tmp_whl / name)
+wheels = sorted(str(w) for w in tmp_whl.glob('*.whl'))
+subprocess.run([sys.executable, '-m', 'pip', 'install', '-q', '--no-deps', '--force-reinstall', *wheels], check=True)
+importlib.invalidate_caches()
+(W / 'pip-freeze.txt').write_text(subprocess.run([sys.executable, '-m', 'pip', 'freeze'], capture_output=True, text=True).stdout)
+MODEL_PATH = Path('/kaggle/input/models/google/gemma-4/other/gemma-4-e4b-it-qat-w4a16-ct/2')
+if not MODEL_PATH.exists():
+    MODEL_PATH = Path(sorted(glob.glob('/kaggle/input/**/gemma-4-e4b-it-qat-w4a16-ct/*/config.json', recursive=True))[0]).parent
+print('model', MODEL_PATH, sorted(p.name for p in MODEL_PATH.iterdir()), '| wheels', len(wheels), f'| setup {time.time() - T0:.0f} s')'''
+
+write = "\n".join([
+    "FILES = " + repr(FILES),
+    "BUNDLE_FILES = " + repr(BUNDLE_FILES),
+    r'''for n, src in FILES.items(): (W / n).write_text(src)
+sys.path.insert(0, str(W))
+BUNDLE = W / 'bundle'
+for rel, src in BUNDLE_FILES.items():
+    (BUNDLE / rel).parent.mkdir(parents=True, exist_ok=True); (BUNDLE / rel).write_text(src)
+REPORT = {'mode': ''' + repr(a.mode) + r'''}
+def save_report():
+    (W / 'report.json').write_text(json.dumps(REPORT, indent=1, default=str))
+import convert, train_lora, serving_check
+assert train_lora.TARGET_REGEX == serving_check.TARGET_REGEX
+convert.MODEL_DIR = MODEL_PATH  # template() and the tokenizer read the checkpoint's own files
+TOOLS = [
+  {'type': 'function', 'function': {'name': 'run_command', 'description': 'Run a shell command in /workspace.',
+   'parameters': {'type': 'object', 'properties': {'command': {'type': 'string'}, 'timeout': {'type': 'integer'}},
+                  'required': ['command']}}},
+  {'type': 'function', 'function': {'name': 'edit_file', 'description': 'Replace old_string with new_string.',
+   'parameters': {'type': 'object', 'properties': {'path': {'type': 'string'}, 'old_string': {'type': 'string'},
+                  'new_string': {'type': 'string'}}, 'required': ['path', 'old_string', 'new_string']}}},
+  {'type': 'function', 'function': {'name': 'submit_patch', 'description': 'Submit the patch.',
+   'parameters': {'type': 'object', 'properties': {'summary': {'type': 'string'}, 'files': {'type': 'array',
+                  'items': {'type': 'string'}}}, 'required': ['summary']}}}]
+EDIT = {'path': 'pkg/mod.py', 'old_string': "    return x.get('a')\n", 'new_string': '    return x.get("a", {"b": [1, 2]})  # é\n'}
+def conversation(wire, thought_field):
+    """A synthetic two-step agent run. wire: OpenAI format as the scorer's client sends it (arguments as JSON
+    strings); else the normalised form convert.py renders (arguments as dicts, thoughts under 'reasoning')."""
+    def call(i, name, args):
+        return {'id': f'c{i}', 'type': 'function', 'function': {'name': name,
+                'arguments': json.dumps(args) if wire else args}}
+    def asst(thought, calls):
+        m = {'role': 'assistant', 'content': '', 'tool_calls': calls}
+        if thought and thought_field in ('reasoning', 'both'): m['reasoning'] = thought
+        if thought and thought_field in ('reasoning_content', 'both'): m['reasoning_content'] = thought
+        return m
+    return [
+        {'role': 'system', 'content': 'You are a coding agent.\nUse the tools; submit with submit_patch.'},
+        {'role': 'user', 'content': "Fix pkg/mod.py: `f({})` returns None instead of {'b': [1, 2]}."},
+        asst('Run the failing call first.', [call(1, 'run_command', {'command': 'python -c "import pkg.mod as m; print(m.f({}))"', 'timeout': 60})]),
+        {'role': 'tool', 'tool_call_id': 'c1', 'name': 'run_command', 'content': json.dumps({'status': 'ok', 'output': 'None\n'})},
+        asst('Edit the default, then submit.', [call(2, 'edit_file', EDIT), call(3, 'run_command', {'command': 'pytest -q tests/test_mod.py'})]),
+        {'role': 'tool', 'tool_call_id': 'c2', 'name': 'edit_file', 'content': json.dumps({'status': 'ok'})},
+        {'role': 'tool', 'tool_call_id': 'c3', 'name': 'run_command', 'content': json.dumps({'status': 'ok', 'output': '1 passed'})},
+    ]
+print('files written; bundle', len(BUNDLE_FILES), 'files')''',
+])
+
+fidelity = r'''# Template fidelity: convert.py's jinja environment vs transformers' apply_chat_template
+from transformers import AutoTokenizer
+from tokenizers import Tokenizer
+hf = AutoTokenizer.from_pretrained(MODEL_PATH)
+tk = Tokenizer.from_file(str(MODEL_PATH / 'tokenizer.json'))
+render = convert.template()
+msgs = conversation(False, 'reasoning')
+final = {'role': 'assistant', 'content': 'Fixed: f() now returns the default dict.', 'reasoning': 'Tests pass.'}
+fid = []
+for label, m, gen in (('prompt', msgs[:2], True), ('mid-run', msgs, True), ('finished', msgs + [final], False)):
+    for thinking in (True, False):
+        ours = render(m, TOOLS, gen, thinking)
+        theirs = hf.apply_chat_template(m, tools=TOOLS, add_generation_prompt=gen, tokenize=False, enable_thinking=thinking)
+        ids_ours = tk.encode(ours, add_special_tokens=False).ids
+        ids_hf = hf(ours, add_special_tokens=False)['input_ids']
+        r = {'case': label, 'thinking': thinking, 'text_equal': ours == theirs, 'ids_equal': ids_ours == ids_hf,
+             'tokens': len(ids_ours)}
+        if ours != theirs:
+            i = next((k for k, (x, y) in enumerate(zip(ours, theirs)) if x != y), min(len(ours), len(theirs)))
+            r['first_diff'] = {'at': i, 'ours': ours[max(0, i - 80):i + 80], 'hf': theirs[max(0, i - 80):i + 80]}
+        fid.append(r); print(r)
+REPORT['template_fidelity'] = fid
+REPORT['template_fidelity_ok'] = all(r['text_equal'] and r['ids_equal'] for r in fid)
+print('sample render (mid-run, thinking):\n', render(msgs, TOOLS, True, True)[-1200:])
+save_report()'''
+
+cpu_train = r'''# train_lora.py on CPU: decompression, numerics, one LoRA step, adapter format
+t = time.time()
+p = subprocess.run([sys.executable, str(W / 'train_lora.py'), '--model', str(MODEL_PATH), '--out', str(W / 'cpu-run'),
+                    '--device', 'cpu', '--smoke-lengths', '256', '--smoke-trained', '64', '--smoke-steps', '1',
+                    '--init', 'random', '--check-numerics'], capture_output=True, text=True)
+print(p.stdout[-6000:]); print(p.stderr[-6000:])
+REPORT['cpu_train'] = {'returncode': p.returncode, 'seconds': round(time.time() - t)}
+if (W / 'cpu-run' / 'report.json').exists():
+    REPORT['cpu_train']['report'] = json.loads((W / 'cpu-run' / 'report.json').read_text())
+save_report()
+assert p.returncode == 0, 'train_lora.py failed on CPU'
+from safetensors import safe_open
+def shapes(f):
+    with safe_open(str(f), 'pt') as sf:
+        return {k: tuple(sf.get_slice(k).get_shape()) for k in sf.keys()}
+probe = serving_check.make_probe_adapter(MODEL_PATH, W / 'probe-adapter')
+ours, theirs = shapes(W / 'cpu-run/adapter/adapter_model.safetensors'), shapes(W / 'probe-adapter/adapter_model.safetensors')
+REPORT['adapter_format'] = {'ours': len(ours), 'probe': len(theirs), 'keys_and_shapes_equal': ours == theirs,
+                            'only_ours': sorted(set(ours) - set(theirs))[:5], 'only_probe': sorted(set(theirs) - set(ours))[:5],
+                            'probe_source': probe['source'], 'probe_modules': probe['n_modules']}
+print(REPORT['adapter_format'])
+save_report()'''
+
+smoke_train = r'''# train_lora.py on 4x L4: random-token steps at increasing lengths
+t = time.time()
+p = subprocess.run([sys.executable, str(W / 'train_lora.py'), '--model', str(MODEL_PATH), '--out', str(W / 'smoke-run'),
+                    '--smoke-lengths', ''' + repr(a.smoke_lengths) + r''', '--smoke-steps', '2', '--init', 'random',
+                    '--check-numerics'], capture_output=True, text=True)
+print(p.stdout[-8000:]); print(p.stderr[-6000:])
+REPORT['smoke_train'] = {'returncode': p.returncode, 'seconds': round(time.time() - t)}
+if (W / 'smoke-run' / 'report.json').exists():
+    REPORT['smoke_train']['report'] = json.loads((W / 'smoke-run' / 'report.json').read_text())
+save_report()
+assert p.returncode == 0 and (W / 'smoke-run/adapter/adapter_model.safetensors').exists(), 'smoke training failed'
+print(subprocess.run(['nvidia-smi', '--query-gpu=memory.used', '--format=csv'], capture_output=True, text=True).stdout)'''
+
+gate = r'''# Serving gate on the trainer's own adapter, in the bundle as the scorer would serve it
+import agent_eval as ae
+from swegemma.models import load_tasks
+from swegemma.deduplication import resolve_task_snapshot_paths
+DATA = Path(sorted(glob.glob('/kaggle/input/**/gemma-4-developer-agent/tasks.jsonl', recursive=True))[0]).parent
+GB = W / 'bundle-lora'
+shutil.rmtree(GB, ignore_errors=True); shutil.copytree(BUNDLE, GB)
+shutil.copytree(W / 'smoke-run/adapter', GB / 'adapters/main_lora', ignore=shutil.ignore_patterns('training_meta.json'))
+ay = GB / 'agent.yaml'
+txt = ay.read_text(); assert txt.count('model: gemma-4-e4b-it-qat-w4a16-ct\n') == 1
+ay.write_text(txt.replace('model: gemma-4-e4b-it-qat-w4a16-ct\n', 'model: gemma-4-e4b-it-qat-w4a16-ct\nadapter: main_lora\n'))
+server, model, adapters = ae.vllm_server(GB, MODEL_PATH)
+REPORT['gate'] = {'cmd': server.build_cmd(), 'adapters': sorted(adapters.adapters)}
+t = time.time()
+try:
+    server.start(); REPORT['gate']['startup_s'] = round(time.time() - t)
+    task = next(x for x in load_tasks(DATA / 'tasks.jsonl') if x.instance_id == 'rich_3061')
+    snap = resolve_task_snapshot_paths(DATA / 'snapshots', task.instance_id, task.repo)[0]
+    REPORT['gate'].update(serving_check.checks('http://127.0.0.1:8000', 'main_lora', server.log_path, snap,
+                                               (BUNDLE / 'prompts/system.md').read_text()))
+    # Wire-format fidelity: what context vLLM builds from the scorer's OpenAI-format messages
+    from tokenizers import Tokenizer
+    tk = Tokenizer.from_file(str(MODEL_PATH / 'tokenizer.json'))
+    render = convert.template()
+    norm_with = [convert.normalize(m) for m in conversation(True, 'reasoning')]
+    norm_without = [convert.normalize(m) for m in conversation(True, 'none')]
+    ours = {k: tk.encode(render(m, TOOLS, True, True), add_special_tokens=False).ids
+            for k, m in (('with_thoughts', norm_with), ('without_thoughts', norm_without))}
+    wire = []
+    base_id = next(m for m in REPORT['gate']['served'] if m != 'main_lora')
+    for field in ('reasoning', 'reasoning_content', 'both', 'none'):
+        r = serving_check._post('http://127.0.0.1:8000/tokenize', {'model': base_id,
+            'messages': conversation(True, field), 'tools': TOOLS, 'add_generation_prompt': True,
+            'chat_template_kwargs': {'enable_thinking': True}})
+        toks = r.get('tokens') or []
+        wire.append({'field': field, 'count': r.get('count'), 'equals_ours_with_thoughts': toks == ours['with_thoughts'],
+                     'equals_ours_without_thoughts': toks == ours['without_thoughts']})
+        print(wire[-1])
+    REPORT['wire_fidelity'] = wire
+except Exception as e:
+    REPORT['gate']['error'] = f'{type(e).__name__}: {e}'[-3000:]
+finally:
+    shutil.copy(server.log_path, W / 'vllm-gate.log')
+    server.stop()
+save_report()
+print(json.dumps({k: v for k, v in REPORT['gate'].items() if k not in ('cmd', 'kv_cache_log')}, indent=1, default=str)[:5000])
+assert REPORT['gate'].get('PASS'), 'serving gate failed'
+print(f'smoke + gate PASSED at {(time.time() - T0) / 60:.0f} min')'''
+
+title = {"cpu-check": "trainer cpu check", "smoke": "trainer smoke"}[a.mode]
+md = (f"# {title}\nE4B LoRA trainer ({'4x L4' if GPU else 'CPU'}). Built by `kaggle/trainer/build.py --mode {a.mode}`; "
+      "no task data: synthetic conversations and random tokens only.")
+cells = [md, setup, write] + ([fidelity, cpu_train] if a.mode == "cpu-check" else [smoke_train, gate])
+out = HERE / a.mode
+out.mkdir(parents=True, exist_ok=True)
+nb = {"nbformat": 4, "nbformat_minor": 5,
+      "metadata": {"kernelspec": {"name": "python3", "display_name": "Python 3", "language": "python"},
+                   "language_info": {"name": "python"}},
+      "cells": [{"cell_type": "markdown" if i == 0 else "code", "metadata": {}, "source": c,
+                 **({} if i == 0 else {"outputs": [], "execution_count": None})} for i, c in enumerate(cells)]}
+(out / "notebook.ipynb").write_text(json.dumps(nb, indent=1))
+meta = {"id": f"ozdogant/trainer-{a.mode}", "title": title, "code_file": "notebook.ipynb", "language": "python",
+        "kernel_type": "notebook", "is_private": True, "enable_gpu": GPU, "enable_tpu": False, "enable_internet": False,
+        "dataset_sources": ["metric/gemma-4-developer-agent-wheelhouse"], "competition_sources": ["gemma-4-developer-agent"],
+        "kernel_sources": [], "model_sources": ["google/gemma-4/Other/gemma-4-e4b-it-qat-w4a16-ct/2"],
+        "docker_image": "gcr.io/kaggle-private-byod/python@sha256:37c64f7dd9c54116ecd1bcc88817c5469b88387388fade02bfa8bf3fc647d461"}
+if GPU:
+    meta["machine_shape"] = "NvidiaL4"
+(out / "kernel-metadata.json").write_text(json.dumps(meta, indent=2))
+print("wrote", out, "|", len(cells), "cells |", "GPU 4x L4" if GPU else "CPU")
