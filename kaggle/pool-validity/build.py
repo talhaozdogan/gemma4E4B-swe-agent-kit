@@ -1,5 +1,7 @@
 """Build the training-pool validity notebook (CPU, internet on, no GPU quota):
-`python kaggle/pool-validity/build.py [N] [MIN_YEAR] [SEED] [FALLBACK] [SOURCE] [BUILD_REQ]` (defaults 50 2016 0 0 v1 0).
+`python kaggle/pool-validity/build.py [N] [MIN_YEAR] [SEED] [FALLBACK] [SOURCE] [BUILD_REQ] [IDS]` (defaults 50 2016 0 0 v1 0).
+IDS (SOURCE pool only) = a file of instance ids (training/pool/select.py ids.txt): exactly those tasks, in that
+order; N, MIN_YEAR and SEED are then ignored.
 BUILD_REQ 1 = scorer_env SCORER_BUILD_REQUIRES (repo build backends in the deps env, editable install redone).
 SOURCE v2 = SWE-rebench-V2 Python rows with clean labels (code A, intent complete); their statement is the raw PR
 title + body (`pr_description`), like the competition's, and hints are empty (training/PLAN.md 6b).
@@ -21,6 +23,7 @@ HERE = Path(__file__).parent
 ROOT = HERE.parent.parent
 ARGS = sys.argv[1:] + ["50", "2016", "0", "0", "v1", "0"][len(sys.argv) - 1:]
 BUILD_REQ = int(ARGS[5])
+IDS = ARGS[6] if len(ARGS) > 6 else ""
 N, MIN_YEAR, SEED, FALLBACK = [int(x) for x in ARGS[:4]]
 SOURCE = ARGS[4]
 assert SOURCE in ("v1", "v2", "pool"), SOURCE
@@ -28,7 +31,13 @@ POOL_SEL = []
 if SOURCE == "pool":
     import random
     cands = [json.loads(l) for l in open(ROOT / "data" / "pool" / "candidates.jsonl")]
-    random.Random(SEED).shuffle(cands)
+    if IDS:  # an explicit, already selected list (one per repo is the selector's job)
+        by_id = {c["instance_id"]: c for c in cands}
+        ids = [l.split()[0] for l in Path(IDS).read_text().splitlines() if l.strip()]
+        assert len(set(ids)) == len(ids) and all(i in by_id for i in ids), "unknown or duplicate ids"
+        cands, N, MIN_YEAR = [by_id[i] for i in ids], len(ids), 0
+    else:
+        random.Random(SEED).shuffle(cands)
     seen = set()
     for c in cands:
         if c["repo"] not in seen and int(c["created_at"][:4]) >= MIN_YEAR and len(POOL_SEL) < N:
@@ -151,9 +160,9 @@ envs = "\n".join([
 
 run = r'''OUT = Path('/kaggle/working/cal')
 procs = {}
-for mode in ['gold', 'empty']:
+for mode in ['gold', 'empty', 'gold2']:  # gold twice: a task whose gold run flips is flaky, not valid
     log = open(f'/kaggle/working/{mode}.log', 'w')
-    procs[mode] = subprocess.Popen([sys.executable, '/kaggle/working/calibrate.py', '--mode', mode, '--data', str(POOL),
+    procs[mode] = subprocess.Popen([sys.executable, '/kaggle/working/calibrate.py', '--mode', mode.rstrip('2'), '--data', str(POOL),
                                     '--out', str(OUT / mode), '--concurrency', '2', '--skip-canaries'],
                                    stdout=log, stderr=subprocess.STDOUT)
 t0 = time.time()
@@ -169,11 +178,12 @@ from collections import Counter
 def load(m):
     p = OUT / m / 'task_results.jsonl'
     return {r['instance_id']: r for r in map(json.loads, open(p))} if p.exists() else {}
-gold, empty = load('gold'), load('empty')
+gold, empty, gold2 = load('gold'), load('empty'), load('gold2')
+SLOW_SEC = 120  # gold verification slower than this: the agent's tests would eat its 4-minute budget
 tasks = [json.loads(l) for l in open(POOL / 'tasks.jsonl')]
 rows = []
 for t in tasks:
-    g, e = gold.get(t['instance_id'], {}), empty.get(t['instance_id'], {})
+    g, e, g2 = gold.get(t['instance_id'], {}), empty.get(t['instance_id'], {}), gold2.get(t['instance_id'], {})
     key = scorer_env.deps_key(t['repo'], t['created_at'])
     env_failed, fallback = key in failed_envs, key in fallback_envs
     rows.append({'instance_id': t['instance_id'], 'repo': t['repo'], 'year': t['created_at'][:4],
@@ -181,11 +191,16 @@ for t in tasks:
                  'gold_resolved': g.get('resolved'), 'empty_resolved': e.get('resolved'),
                  'gold_exit': g.get('test_exit_code'), 'gold_sec': round(g.get('duration_seconds') or 0, 1),
                  'gold_error': (g.get('error') or '')[:200],
-                 'valid': bool(g.get('resolved')) and e.get('resolved') is False})
+                 'gold2_resolved': g2.get('resolved'), 'gold2_sec': round(g2.get('duration_seconds') or 0, 1),
+                 'flaky': bool(g.get('resolved')) != bool(g2.get('resolved')),
+                 'slow': max(g.get('duration_seconds') or 0, g2.get('duration_seconds') or 0) > SLOW_SEC,
+                 'valid': bool(g.get('resolved')) and bool(g2.get('resolved')) and e.get('resolved') is False
+                          and max(g.get('duration_seconds') or 0, g2.get('duration_seconds') or 0) <= SLOW_SEC})
 with open('/kaggle/working/pool-validity.csv', 'w', newline='') as f:
     w = csv.DictWriter(f, fieldnames=list(rows[0])); w.writeheader(); w.writerows(rows)
 print('VALID', sum(r['valid'] for r in rows), '/', len(rows), '| env failed', sum(r['env_failed'] for r in rows),
-      '| gold resolved', sum(bool(r['gold_resolved']) for r in rows), '| empty resolved', sum(bool(r['empty_resolved']) for r in rows))
+      '| gold resolved', sum(bool(r['gold_resolved']) for r in rows), '| empty resolved', sum(bool(r['empty_resolved']) for r in rows),
+      '| flaky', sum(r['flaky'] for r in rows), '| slow (>', SLOW_SEC, 's)', sum(r['slow'] for r in rows))
 for key in ('year', 'rebench_python', 'fallback_latest'):
     print(key, {k: f"{sum(r['valid'] for r in rows if r[key] == k)}/{n}" for k, n in sorted(Counter(r[key] for r in rows).items())})'''
 

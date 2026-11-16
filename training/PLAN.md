@@ -168,3 +168,13 @@ build requires on): VALID 25/50 (95% CI ~36-64%); env failed 11 (compiled/heavy 
 silx, sunpy, ...); gold failed 14; empty resolved 0. By source: V1 after label filters 15/26, V2 clean 10/24.
 By year: 2022 5/7, 2023 6/17, 2024 6/15, 2025 8/11. Estimate: 1,583 x 0.58 + 1,572 x 0.42 ~ 1,580 valid
 (~1,260 capped at 10 per repo). The V1 label filters look worthwhile (v3 V1 2022+ before them: 21/50).
+
+### 6d. Quality selection for paid teacher runs (2026-11-16, user: "top quality, not garbage in garbage out")
+
+`training/pool/select.py` over candidates.jsonl (3,155) with SWE-rebench labels, gold patches and tests: permissive
+licence, 2023+, gold edits .py only (dev 129/129), V1 issue_text_score <= 1 and test_score <= 1, V2 no test-alignment
+issues, 1-10 FAIL_TO_PASS, no screenshots/commit-hash specs, no docs/devops PRs, no thin statement, no fix leaked
+into the statement, no new public name the tests need that the statement never mentions. Kept 927 / 350 repos;
+one per repo, 300 to the validity run. Validity now = gold resolves twice (flaky out), empty fails, gold
+verification <= 120 s. After the teacher: training/sft/convert.py drops resolved runs whose patch edits no gold
+file, edits a test file, or exceeds 3 x gold + 10 lines. The teacher runs in the bundle we ship (E014).

@@ -18,8 +18,12 @@ generated from. Loss only on O_k; retained events and compaction summaries are c
 Normalised to E4B's output format: text a teacher writes next to tool calls goes into the thought channel (the
 template would render it after the tool responses). Masked (context, no loss): calls whose tool call returned
 status "error", calls whose thought exceeds the thinking budget. Dropped: unresolved or unsubmitted tasks, examples
-over 32,768 tokens.
+over 32,768 tokens, and resolved runs that passed weak tests rather than fixing the issue (SWE-bench+: ~31% of
+"resolved" patches were wrong or incomplete): the final patch (<run>/patches/<iid>.patch) edits none of the gold
+patch's files, edits a test file (test dirs, test_*.py, *_test.py, conftest.py, or a file of the task's
+test_patch), or changes more than 3 x gold + 10 lines. Gold patches come from the run's pool/tasks.jsonl.
 """
+import re
 import argparse
 import json
 import sys
@@ -175,6 +179,37 @@ def tokenize(tok, ex: dict) -> tuple[list[int], list[int], int]:
     return enc.ids, labels, straddle
 
 
+TESTY = re.compile(r"(^|/)(tests?|testing)/|(^|/)test_[^/]*\.py$|_test\.py$|(^|/)conftest\.py$")
+
+
+def patch_files(p: str) -> set[str]:
+    return set(re.findall(r"^\+\+\+ b/(\S+)", p, re.M)) | set(re.findall(r"^--- a/(\S+)", p, re.M))
+
+
+def patch_lines(p: str) -> int:
+    return sum(1 for l in p.splitlines() if l[:1] in "+-" and not l.startswith(("+++", "---")))
+
+
+def weak_fix(agent: str, gold: str, test_patch: str) -> str | None:
+    """Why a resolved patch should not be trained on, or None."""
+    a, g = patch_files(agent), patch_files(gold)
+    if not a & g:
+        return "no_gold_file"
+    if any(TESTY.search(f) for f in a) or a & patch_files(test_patch):
+        return "test_edit"
+    if patch_lines(agent) > 3 * patch_lines(gold) + 10:
+        return "patch_bloat"
+    return None
+
+
+def tasks_for(run: Path) -> dict:
+    for d in [run, *run.parents]:
+        for f in (d / "tasks.jsonl", d / "pool" / "tasks.jsonl"):
+            if f.exists():
+                return {t["instance_id"]: t for t in map(json.loads, f.read_text().splitlines())}
+    return {}
+
+
 def provenance_for(run: Path) -> dict:
     for d in [run, *run.parents]:
         if (d / "provenance.json").exists():
@@ -198,6 +233,7 @@ def main() -> int:
     rows = []
     for run in a.run:
         prov = provenance_for(run)
+        gold = tasks_for(run)
         results = {r["instance_id"]: r for r in map(json.loads, (run / "results.jsonl").read_text().splitlines())}
         repos = {r["instance_id"]: r.get("repo") for r in map(json.loads, (run / "task_results.jsonl").read_text().splitlines())}
         tools_by_sha = {p.stem[len("tools-"):]: json.loads(p.read_text()) for p in (run / "requests").glob("tools-*.json")}
@@ -216,6 +252,15 @@ def main() -> int:
                 continue
             if not log.exists():
                 card["drop_no_request_log"] += 1
+                continue
+            pf = run / "patches" / f"{iid.replace('/', '__')}.patch"
+            if (iid not in gold or not pf.exists()) and not a.allow_any_task:  # format tests have no patches
+                card["drop_no_patch_or_gold"] += 1
+                continue
+            why = weak_fix(pf.read_text(), gold[iid].get("patch") or "", gold[iid].get("test_patch") or "") \
+                if iid in gold and pf.exists() else None
+            if why:
+                card["drop_weak_" + why] += 1
                 continue
             calls = sorted(map(json.loads, log.read_text().splitlines()), key=lambda c: c["t"])
             try:

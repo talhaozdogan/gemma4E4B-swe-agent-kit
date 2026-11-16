@@ -1,5 +1,7 @@
 """Build the teacher-pilot notebook (CPU, internet on, no GPU quota):
-`python kaggle/teacher-pilot/build.py [--n 200] [--seed 3] [--bundle E013-run-tests-skill] [--key-from-env VAR]`.
+`python kaggle/teacher-pilot/build.py [--ids data/pool/select/ids.txt | --n 200 --seed 3] [--bundle ...] [--key-from-env VAR]`.
+--ids = an explicit task list from training/pool/select.py (quality filters; its card.json goes into provenance);
+without it, N tasks are sampled one per repo from data/pool/candidates.jsonl.
 
 Training data, not evaluation: N training-pool tasks (one per repo, from data/pool/candidates.jsonl; the 4 dev/eval repos
 are excluded upstream) go through the pool-validity steps (kaggle/pool-validity/build.py: competition layout, deps
@@ -27,20 +29,21 @@ ap = argparse.ArgumentParser()
 ap.add_argument("--n", type=int, default=200, help="pool tasks to convert and validate (about half are valid)")
 ap.add_argument("--min-year", type=int, default=2022)
 ap.add_argument("--seed", type=int, default=3)
-ap.add_argument("--bundle", default="E013-run-tests-skill")
+ap.add_argument("--bundle", default="E014-check-patch-skill")  # the bundle we ship: trajectories match its tools and skills
 ap.add_argument("--teacher-model", default="deepseek-v4-pro")
 ap.add_argument("--api-base", default="https://api.deepseek.com/v1")
 ap.add_argument("--time-scale", type=float, default=5.0)
 ap.add_argument("--concurrency", type=int, default=4)
-ap.add_argument("--env-workers", type=int, default=4)
+ap.add_argument("--env-workers", type=int, default=6)
 ap.add_argument("--hours", type=float, default=11.0, help="no new teacher task after this many hours of the session")
+ap.add_argument("--ids", type=Path, help="instance ids (training/pool/select.py ids.txt)")
 ap.add_argument("--key-from-env")
 ap.add_argument("--secret", default="DEEP_SEEK_API_KEY")
 a = ap.parse_args()
 
 # The pool-validity cells (install, convert, envs, run, summarize) for N pool tasks, fallback 1, build requires 1 (v7)
 argv = sys.argv
-sys.argv = ["build.py", str(a.n), str(a.min_year), str(a.seed), "1", "pool", "1"]
+sys.argv = ["build.py", str(a.n), str(a.min_year), str(a.seed), "1", "pool", "1"] + ([str(a.ids.resolve())] if a.ids else [])
 PV = runpy.run_path(str(ROOT / "kaggle" / "pool-validity" / "build.py"), run_name="pool_validity_cells")
 sys.argv = argv
 serial = "t0 = time.time(); status = scorer_env.prepare(POOL)"
@@ -73,7 +76,12 @@ PROVENANCE = {"kind": "teacher trajectories (training data)", "teacher_model": a
               "built_utc": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
               "task_sources": ["nebius/SWE-rebench filtered (cc-by-4.0)", "nebius/SWE-rebench-V2 train (cc-by-4.0)"],
               "statements": "training/pool/statements.py (PR title + body, dev format)",
-              "selection": {"n": a.n, "min_year": a.min_year, "seed": a.seed, "one_per_repo": True},
+              "selection": ({"ids_file": str(a.ids), "n": len(PV["POOL_SEL"]),
+                             "ids_sha256": hashlib.sha256(a.ids.read_bytes()).hexdigest()[:16],
+                             "select_card": json.loads((a.ids.parent / "card.json").read_text())
+                             if (a.ids.parent / "card.json").exists() else None,
+                             "validity": "gold resolves twice, empty fails, gold verification <= 120 s"}
+                            if a.ids else {"n": a.n, "min_year": a.min_year, "seed": a.seed, "one_per_repo": True}),
               "budget": {"time_scale": a.time_scale, "concurrency": a.concurrency}}
 if a.key_from_env:
     _k = os.environ.get(a.key_from_env) or os.environ.get("DEEPSEEK_API_KEY")
@@ -137,4 +145,4 @@ meta.update({"id": "ozdogant/teacher-pilot", "title": "teacher pilot", "code_fil
              "is_private": True})
 assert meta.get("enable_internet") and not meta.get("enable_gpu"), meta
 (HERE / "kernel-metadata.json").write_text(json.dumps(meta, indent=2))
-print("wrote", HERE, "| n", a.n, "| bundle", a.bundle, bundle_sha[:12], "| key embedded" if a.key_from_env else "| no key")
+print("wrote", HERE, "| tasks", len(PV["POOL_SEL"]), "| bundle", a.bundle, bundle_sha[:12], "| key embedded" if a.key_from_env else "| no key")
