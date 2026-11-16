@@ -262,3 +262,24 @@ scorer-like env differs). Decision: no change to the screening plan; keep public
   turns those logs into E4B SFT rows (format-tested on a synthetic log from one dev trace: 4 examples for 3
   compactions, 39k tokens, 8% trained; no row written, dev refused).
 - Next: push the real pilot with the key when credits arrive (same 200 tasks; ~$4, under the $20 line).
+
+## 2026-11-16 E014 public 0.10; LoRA routing verified; trainer CPU check passed
+
+- E014-check-patch-skill probe (ref 58400105, sha 8ac71358b2b1): public 0.10, up from 0.03 for E001 (57705122) and
+  E002 (57811776). One submission each, on ~60 public tasks (about 6 vs 2 solved), so a single sample, not a
+  verdict. It is the small-model leaderboard's second tier: best 0.12 (2 teams), 26 teams >= 0.10 (data Nov 14).
+  Local eval 16/87 (18%) vs public 10%: the gap seen with E001/E002 (11-18% local vs 3%) mostly closed.
+- LoRA routing (CPU compile of the E014 bundle with dummy adapters, wheelhouse v31): root -> openai/main_lora,
+  analyzer -> openai/tool_lora, vLLM gets --enable-lora --lora-modules. With serving-run1 (Oct 29: vLLM applies a
+  rank-16 adapter, 5/5 greedy diffs), routing is not why forum 759514's LoRA probes scored identically (unofficial).
+- training/sft/train_lora.py (no peft): Kaggle CPU check (ozdogant/trainer-cpu-check v1):
+  - QAT checkpoint decompressed to bf16 in 92 s; one q_proj vs a manual int4 unpack (symmetric, group 32): max abs
+    diff 4.9e-4, rel 1.4e-3 (bf16 rounding). Chunked-head logits vs the model's: max diff 0.12 at softcap 30
+    (the model's bf16 softcap rounding).
+  - 258 LoRA modules, 34.9M params; adapter keys and shapes equal the Oct 29 probe adapter's (516/516).
+  - convert.py render == transformers 5.13.1 apply_chat_template, 6/6 cases, text and ids.
+  - One 256-token step on CPU took 2.7 h (CPU only; no quota). Decompressed Linears keep a quantization_scheme,
+    so compressed-tensors may still wrap their forward: watch speed in the GPU smoke run.
+- Next: GPU smoke (kaggle/trainer/smoke, ~1.2 quota h, needs the user's OK): memory and s/step at 4k-32k tokens
+  (head_dim 512 global layers may push SDPA to the math kernel), serving gate on the trainer's own adapter,
+  wire-format check of what vLLM renders from the scorer's messages.
