@@ -7,7 +7,11 @@ commands match. Concurrency 1 reproduces the scorer (E001 baseline settings; tim
 Concurrency > 1 is for screening only: put the parent in the same session as a control arm. agent_eval disables
 the /workspace link at concurrency > 1 (it sent file tools into other sandboxes); skill scripts must then find the repo via $PWD.
 --hours stops starting new tasks after H hours so the session ends cleanly and its output is saved (quota).
-Writes kaggle/ab-run/<name>/ (notebook + kernel-metadata.json, kernel ozdogant/<name lowercased>)."""
+Writes kaggle/ab-run/<name>/ (notebook + kernel-metadata.json, kernel ozdogant/<name lowercased>).
+LoRA arms: experiments/<id>/adapter-source.json = {"adapter": "main_lora", "kernel": "ozdogant/trainer-<name>",
+"path": "train-run/adapter", "sha256": "<adapter_model.safetensors sha256>"}; the bundle's text files are embedded as
+usual (adapters/ is skipped), the trainer kernel is attached via kernel_sources and the notebook copies the adapter
+from its output into bundle-<id>/adapters/<adapter>/ after checking the sha256 (binary files cannot be embedded)."""
 import argparse
 import json
 from pathlib import Path
@@ -36,7 +40,14 @@ TOOLS["scorer_env.py"] = subprocess.run(["git", "show", f"{PACK_SCORER_ENV_REF}:
                                         capture_output=True, text=True, check=True).stdout
 SPLITS = {n: (ROOT / "eval" / n).read_text() for n in ("dev.txt", "eval.txt")}
 ARMS = {arm: {str(p.relative_to(ROOT / "experiments" / arm / "bundle")): p.read_text()
-               for p in sorted((ROOT / "experiments" / arm / "bundle").rglob("*")) if p.is_file()} for arm in A.arms}
+               for p in sorted((ROOT / "experiments" / arm / "bundle").rglob("*"))
+               if p.is_file() and "adapters" not in p.relative_to(ROOT / "experiments" / arm / "bundle").parts
+               and "__pycache__" not in p.parts} for arm in A.arms}
+ADAPTERS = {arm: json.loads((ROOT / "experiments" / arm / "adapter-source.json").read_text())
+            for arm in A.arms if (ROOT / "experiments" / arm / "adapter-source.json").exists()}
+for arm, src in ADAPTERS.items():
+    assert {"adapter", "kernel", "path", "sha256"} <= set(src), src
+    assert f"adapter: {src['adapter']}" in ARMS[arm]["agent.yaml"], f"{arm}: agent.yaml does not declare the adapter"
 
 setup = f"HOURS = {A.hours!r}\nCONCURRENCY = {A.concurrency!r}\nTIME_SCALE = {A.time_scale!r}\nSPLIT_ORDER = {A.splits.split(',')!r}\n" + r'''import glob, hashlib, importlib, io, json, os, shutil, subprocess, sys, time, zipfile
 from pathlib import Path
@@ -78,6 +89,7 @@ write = "\n".join([
     "TOOLS = " + repr(TOOLS),
     "SPLITS = " + repr(SPLITS),
     "ARMS = " + repr(ARMS),
+    "ADAPTERS = " + repr(ADAPTERS),
     r'''for n, src in TOOLS.items(): (W / n).write_text(src)
 for n, src in SPLITS.items(): (W / n).write_text(src)
 BUNDLES = {}
@@ -85,6 +97,14 @@ for arm, files in ARMS.items():
     b = BUNDLES[arm] = W / f'bundle-{arm}'
     for rel, src in files.items():
         (b / rel).parent.mkdir(parents=True, exist_ok=True); (b / rel).write_text(src)
+    if arm in ADAPTERS:  # the trainer kernel's output, attached via kernel_sources
+        src = ADAPTERS[arm]
+        hits = [Path(f).parent for f in glob.glob(f"/kaggle/input/**/{src['path']}/adapter_model.safetensors", recursive=True)
+                if hashlib.sha256(Path(f).read_bytes()).hexdigest() == src['sha256']]
+        assert hits, f"{arm}: adapter {src['path']} with sha256 {src['sha256'][:12]} not found in /kaggle/input"
+        dst = b / 'adapters' / src['adapter']; dst.mkdir(parents=True, exist_ok=True)
+        for n in ('adapter_config.json', 'adapter_model.safetensors'): shutil.copy(hits[0] / n, dst / n)
+        print(arm, 'adapter', src['adapter'], 'from', hits[0], src['sha256'][:12])
     buf = io.BytesIO()
     with zipfile.ZipFile(buf, 'w', zipfile.ZIP_STORED) as zf:
         for path in sorted(b.rglob('*')):
@@ -235,7 +255,8 @@ nb = {"nbformat": 4, "nbformat_minor": 5,
     "code_file": "notebook.ipynb", "language": "python", "kernel_type": "notebook", "is_private": True,
     "enable_gpu": True, "enable_tpu": False, "enable_internet": False,
     "dataset_sources": ["metric/gemma-4-developer-agent-wheelhouse"],
-    "competition_sources": ["gemma-4-developer-agent"], "kernel_sources": ["ozdogant/scorer-env-pack"],
+    "competition_sources": ["gemma-4-developer-agent"],
+    "kernel_sources": ["ozdogant/scorer-env-pack"] + sorted({s["kernel"] for s in ADAPTERS.values()}),
     "model_sources": ["google/gemma-4/Other/gemma-4-e4b-it-qat-w4a16-ct/2"],
     "docker_image": "gcr.io/kaggle-private-byod/python@sha256:37c64f7dd9c54116ecd1bcc88817c5469b88387388fade02bfa8bf3fc647d461",
     "machine_shape": "NvidiaL4",

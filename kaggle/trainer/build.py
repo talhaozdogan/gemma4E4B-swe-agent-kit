@@ -1,4 +1,4 @@
-"""Build the E4B LoRA trainer notebooks: `python kaggle/trainer/build.py --mode cpu-check|smoke`.
+"""Build the E4B LoRA trainer notebooks: `python kaggle/trainer/build.py --mode cpu-check|smoke|train`.
 
 Embeds training/sft/train_lora.py, training/sft/convert.py, tools/serving_check.py, tools/agent_eval.py,
 tools/scorer_env.py and the E014 bundle verbatim; installs the competition wheelhouse (torch, transformers 5.13.1,
@@ -18,6 +18,10 @@ smoke (4x L4, about 1.2 quota h):
      serving_check.checks (5 greedy diffs, ~28k-token prompt, tokens/s).
   3. Wire-format fidelity: vLLM's /tokenize on OpenAI-format messages (arguments as JSON strings; thoughts as
      `reasoning`, `reasoning_content`, both or none) vs convert.py's render, so we know what context vLLM builds.
+train (4x L4): `--mode train --name NAME --data-dataset OWNER/SLUG [--hours 10 --lr 1e-4 --epochs 1 ...]`
+  train_lora.py on the convert.py rows of a private Kaggle dataset (one or more *.jsonl), stopping after the step
+  that crosses the deadline; then the same serving gate on the trained adapter. Output train-run/adapter/ (PEFT
+  files + training_meta.json), train_log.jsonl, report.json; attach the kernel to an A/B run via kernel_sources.
 """
 import argparse
 import json
@@ -26,7 +30,15 @@ from pathlib import Path
 HERE = Path(__file__).parent
 ROOT = HERE.parent.parent
 ap = argparse.ArgumentParser()
-ap.add_argument("--mode", choices=("cpu-check", "smoke"), required=True)
+ap.add_argument("--mode", choices=("cpu-check", "smoke", "train"), required=True)
+ap.add_argument("--name", help="train: kernel ozdogant/trainer-<name>")
+ap.add_argument("--data-dataset", help="train: private Kaggle dataset OWNER/SLUG with convert.py rows (*.jsonl)")
+ap.add_argument("--hours", type=float, default=10.0, help="train: no new step after this many hours of the session")
+ap.add_argument("--lr", type=float, default=1e-4)
+ap.add_argument("--epochs", type=int, default=1)
+ap.add_argument("--rank", type=int, default=16)
+ap.add_argument("--alpha", type=int, default=16)
+ap.add_argument("--grad-accum", type=int, default=8)
 ap.add_argument("--bundle", default="E014-check-patch-skill")
 ap.add_argument("--smoke-lengths", default="4096,8192,16384,24576,32768")
 a = ap.parse_args()
@@ -38,7 +50,9 @@ FILES = {n: (ROOT / p).read_text() for n, p in {
 BUNDLE = ROOT / "experiments" / a.bundle / "bundle"
 BUNDLE_FILES = {str(p.relative_to(BUNDLE)): p.read_text() for p in sorted(BUNDLE.rglob("*"))
                 if p.is_file() and "__pycache__" not in p.parts}
-GPU = a.mode == "smoke"
+GPU = a.mode in ("smoke", "train")
+if a.mode == "train":
+    assert a.name and a.data_dataset, "--mode train needs --name and --data-dataset"
 
 setup = r'''import glob, importlib, json, os, re, shutil, subprocess, sys, time
 from pathlib import Path
@@ -181,6 +195,7 @@ if (W / 'smoke-run' / 'report.json').exists():
     REPORT['smoke_train']['report'] = json.loads((W / 'smoke-run' / 'report.json').read_text())
 save_report()
 assert p.returncode == 0 and (W / 'smoke-run/adapter/adapter_model.safetensors').exists(), 'smoke training failed'
+ADAPTER = W / 'smoke-run/adapter'
 print(subprocess.run(['nvidia-smi', '--query-gpu=memory.used', '--format=csv'], capture_output=True, text=True).stdout)'''
 
 gate = r'''# Serving gate on the trainer's own adapter, in the bundle as the scorer would serve it
@@ -190,7 +205,7 @@ from swegemma.deduplication import resolve_task_snapshot_paths
 DATA = Path(sorted(glob.glob('/kaggle/input/**/gemma-4-developer-agent/tasks.jsonl', recursive=True))[0]).parent
 GB = W / 'bundle-lora'
 shutil.rmtree(GB, ignore_errors=True); shutil.copytree(BUNDLE, GB)
-shutil.copytree(W / 'smoke-run/adapter', GB / 'adapters/main_lora', ignore=shutil.ignore_patterns('training_meta.json'))
+shutil.copytree(ADAPTER, GB / 'adapters/main_lora', ignore=shutil.ignore_patterns('training_meta.json'))
 ay = GB / 'agent.yaml'
 txt = ay.read_text(); assert txt.count('model: gemma-4-e4b-it-qat-w4a16-ct\n') == 1
 ay.write_text(txt.replace('model: gemma-4-e4b-it-qat-w4a16-ct\n', 'model: gemma-4-e4b-it-qat-w4a16-ct\nadapter: main_lora\n'))
@@ -230,13 +245,41 @@ finally:
 save_report()
 print(json.dumps({k: v for k, v in REPORT['gate'].items() if k not in ('cmd', 'kv_cache_log')}, indent=1, default=str)[:5000])
 assert REPORT['gate'].get('PASS'), 'serving gate failed'
-print(f'smoke + gate PASSED at {(time.time() - T0) / 60:.0f} min')'''
+print(f'gate PASSED at {(time.time() - T0) / 60:.0f} min')'''
 
-title = {"cpu-check": "trainer cpu check", "smoke": "trainer smoke"}[a.mode]
+train = r'''# train_lora.py on the attached SFT rows
+DATA_FILES = sorted(glob.glob('/kaggle/input/**/*.jsonl', recursive=True))
+DATA_FILES = [f for f in DATA_FILES if not f.endswith('tasks.jsonl')]
+print('SFT row files:', DATA_FILES)
+assert DATA_FILES, 'no SFT rows attached'
+for f in DATA_FILES:
+    card = Path(f + '.card.json')
+    if card.exists(): print(Path(f).name, json.loads(card.read_text()))
+t = time.time()
+cmd = [sys.executable, str(W / 'train_lora.py'), '--model', str(MODEL_PATH), '--out', str(W / 'train-run'),
+       '--deadline', str(T0 + ''' + repr(a.hours) + r''' * 3600), '--save-every', '25',
+       '--lr', ''' + repr(str(a.lr)) + r''', '--epochs', ''' + repr(str(a.epochs)) + r''', '--rank', ''' + repr(str(a.rank)) + r''',
+       '--alpha', ''' + repr(str(a.alpha)) + r''', '--grad-accum', ''' + repr(str(a.grad_accum)) + r''']
+for f in DATA_FILES: cmd += ['--data', f]
+p = subprocess.run(cmd, capture_output=True, text=True)
+print(p.stdout[-12000:]); print(p.stderr[-6000:])
+REPORT['train'] = {'returncode': p.returncode, 'seconds': round(time.time() - t), 'data_files': DATA_FILES}
+if (W / 'train-run' / 'report.json').exists():
+    REPORT['train']['report'] = json.loads((W / 'train-run' / 'report.json').read_text())
+save_report()
+assert p.returncode == 0 and (W / 'train-run/adapter/adapter_model.safetensors').exists(), 'training failed'
+import hashlib
+REPORT['adapter_sha256'] = hashlib.sha256((W / 'train-run/adapter/adapter_model.safetensors').read_bytes()).hexdigest()
+print('adapter sha256', REPORT['adapter_sha256']); save_report()
+ADAPTER = W / "train-run" / "adapter"'''
+
+title = {"cpu-check": "trainer cpu check", "smoke": "trainer smoke", "train": f"trainer {a.name}"}[a.mode]
 md = (f"# {title}\nE4B LoRA trainer ({'4x L4' if GPU else 'CPU'}). Built by `kaggle/trainer/build.py --mode {a.mode}`; "
-      "no task data: synthetic conversations and random tokens only.")
-cells = [md, setup, write] + ([fidelity, cpu_train] if a.mode == "cpu-check" else [smoke_train, gate])
-out = HERE / a.mode
+      + ("training rows from the attached private dataset (training-pool tasks only; convert.py refuses dev/eval)."
+         if a.mode == "train" else "no task data: synthetic conversations and random tokens only."))
+cells = [md, setup, write] + {"cpu-check": [fidelity, cpu_train], "smoke": [smoke_train, gate],
+                              "train": [train, gate]}[a.mode]
+out = HERE / (a.mode if a.mode != "train" else f"train-{a.name}")
 out.mkdir(parents=True, exist_ok=True)
 nb = {"nbformat": 4, "nbformat_minor": 5,
       "metadata": {"kernelspec": {"name": "python3", "display_name": "Python 3", "language": "python"},
@@ -244,9 +287,10 @@ nb = {"nbformat": 4, "nbformat_minor": 5,
       "cells": [{"cell_type": "markdown" if i == 0 else "code", "metadata": {}, "source": c,
                  **({} if i == 0 else {"outputs": [], "execution_count": None})} for i, c in enumerate(cells)]}
 (out / "notebook.ipynb").write_text(json.dumps(nb, indent=1))
-meta = {"id": f"ozdogant/trainer-{a.mode}", "title": title, "code_file": "notebook.ipynb", "language": "python",
+meta = {"id": f"ozdogant/trainer-{a.mode if a.mode != 'train' else a.name}", "title": title, "code_file": "notebook.ipynb", "language": "python",
         "kernel_type": "notebook", "is_private": True, "enable_gpu": GPU, "enable_tpu": False, "enable_internet": False,
-        "dataset_sources": ["metric/gemma-4-developer-agent-wheelhouse"], "competition_sources": ["gemma-4-developer-agent"],
+        "dataset_sources": ["metric/gemma-4-developer-agent-wheelhouse"] + ([a.data_dataset] if a.mode == "train" else []),
+        "competition_sources": ["gemma-4-developer-agent"],
         "kernel_sources": [], "model_sources": ["google/gemma-4/Other/gemma-4-e4b-it-qat-w4a16-ct/2"],
         "docker_image": "gcr.io/kaggle-private-byod/python@sha256:37c64f7dd9c54116ecd1bcc88817c5469b88387388fade02bfa8bf3fc647d461"}
 if GPU:
