@@ -283,3 +283,21 @@ scorer-like env differs). Decision: no change to the screening plan; keep public
 - Next: GPU smoke (kaggle/trainer/smoke, ~1.2 quota h, needs the user's OK): memory and s/step at 4k-32k tokens
   (head_dim 512 global layers may push SDPA to the math kernel), serving gate on the trainer's own adapter,
   wire-format check of what vLLM renders from the scorer's messages.
+
+## 2026-11-16 trainer smoke on 4x L4 (ozdogant/trainer-smoke v1, ~0.7 quota h): PASS; converter fixed to vLLM's render
+
+- train_lora.py, random tokens, 2048 trained tokens per example, balanced device map (GPUs 1-3 hold the layers):
+  4k 6.7 s/step (peak 13 GiB), 8k 16.7 s (14), 16k 46 s (15), 24k 88 s (16), 32k 142 s (18 GiB). 32k fits; time
+  grows faster than length (likely the head_dim 512 global layers, which flash attention does not support). Estimate:
+  ~30 s per average 10-15k-token example, so ~1,000 examples per 8-9 h session (16-18 quota h on L4x4).
+- Serving gate on the trainer's own adapter (E014 bundle + adapters/main_lora, scorer LoRA flags): PASS. Startup
+  344 s, 5/5 greedy outputs differ, 24k-token tool prompt completes with a tool call, decode 90 vs 116 tok/s
+  (adapter 22% slower, as on Oct 29: re-run /budget-check on any adapter bundle).
+- Wire format (vLLM /tokenize on OpenAI-format messages vs convert.py): one token off (463 vs 462 with thoughts, 440
+  vs 439 without). Cause, reproduced locally with transformers 5.13.1: vLLM passes string content as text parts, and
+  the template then puts a space between the system prompt and the tool declarations. convert.normalize now does the
+  same (counts 463/440 match; fixture contexts +1 token each, trained tokens unchanged). Thoughts reach the template
+  only as `reasoning`, which the scorer sends (adk_submission install_litellm_reasoning_patch mirrors
+  reasoning_content into reasoning when include_thoughts is on, as in E014), so training contexts keep prior thoughts.
+- Ready for data: kaggle/trainer --mode train (private SFT dataset -> train -> gate), A/B arms with an adapter from
+  the trainer kernel (experiments/<id>/adapter-source.json), training/sft/stage_dataset.py.

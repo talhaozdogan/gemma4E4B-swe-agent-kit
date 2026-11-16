@@ -81,6 +81,9 @@ def normalize(m: dict) -> dict:
     """One message as vLLM hands it to the template, in E4B's output format."""
     m = dict(m)
     if m.get("role") != "assistant":
+        c = m.get("content")
+        if isinstance(c, str) and c:  # vLLM passes string content as text parts (openai content format); the template
+            m["content"] = [{"type": "text", "text": c}]  # then puts a space before the tool declarations (smoke, Nov 16)
         return m
     calls = []
     for tc in m.get("tool_calls") or []:
