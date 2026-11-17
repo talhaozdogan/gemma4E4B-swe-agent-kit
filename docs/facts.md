@@ -5,6 +5,9 @@ forum post: re-verify against the official pages or the wheelhouse source before
 
 ## Needs re-verification
 
+- [2026-11-17 watch] Small-model leaderboard, pinned notebook data 2026-11-15 23:55 UTC (1,103 rows): top 0.12 (2 teams), 27 teams at or above 0.10, 142 at or above 0.08. Ours shows ozdogant 0.03 at rank 833, but our CLI submissions list has E014 (ref 58400105) at public 0.10, so the notebook row is stale or mismatched. Checked 2026-11-17 09:07 UTC.
+- [2026-11-17 watch] Main public leaderboard: 5,952 teams, best 0.29 (Yurnero). Ours ozdogant 0.10 at rank 4,790 (E014, ref 58400105). Checked 2026-11-17 09:07 UTC.
+- [2026-11-17 watch] Host post 747519 (Ashley Oldacre, Nov 16 18:15 UTC) says the team is looking into stuck submissions, no timeline. Not a scorer or rule change. Thread 753973, 754594, 759388 have no host reply; 754783 has none either (only a participant claim citing 748287 that hosts will not upgrade ADK v2, unverified). Checked 2026-11-17.
 - [2026-10-30 watch] Small-model leaderboard, latest pinned-notebook data 2026-10-28 23:57 UTC (354 teams): top 0.10 (4 teams), 33 teams at or above 0.08, ozdogant 0.03 at rank 288 of 354. Supersedes the 2026-10-29 counts (25 at 0.08, 311 rows, 3 teams at top). Source: pinned notebook session output leaderboard.csv (unofficial data copy). Checked 2026-10-30.
 - [2026-10-30 watch] Pending-submission limit: host post 747519 (Ryan Holbrook/Kaggle, Oct 8) says a new submission is rejected while the team's previous submission is still scoring, separately from the 1/day limit. Participants report pending for ~24 h (753989). Checked 2026-10-30.
 - [2026-10-30 watch] Tool parser infinite loop on unquoted array argument containing "]" in wheelhouse vLLM 0.19.1 (UNOFFICIAL, forum thread 753973, participant, 2026-10-29; repro given). No host reply yet. Checked 2026-10-30 07:00 UTC.
