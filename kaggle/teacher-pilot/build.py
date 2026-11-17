@@ -24,7 +24,6 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent.parent
-HERE = ROOT / "kaggle" / "teacher-pilot"
 ap = argparse.ArgumentParser()
 ap.add_argument("--n", type=int, default=200, help="pool tasks to convert and validate (about half are valid)")
 ap.add_argument("--min-year", type=int, default=2022)
@@ -39,7 +38,11 @@ ap.add_argument("--hours", type=float, default=11.0, help="no new teacher task a
 ap.add_argument("--ids", type=Path, help="instance ids (training/pool/select.py ids.txt)")
 ap.add_argument("--key-from-env")
 ap.add_argument("--secret", default="DEEP_SEEK_API_KEY")
+ap.add_argument("--kernel", default="teacher-pilot", help="kernel slug; another slug (e.g. pool-validity-b2) builds a "
+                "validity-only run in kaggle/<slug>/ and leaves the teacher-pilot kernel free")
 a = ap.parse_args()
+HERE = ROOT / "kaggle" / a.kernel
+assert a.kernel == "teacher-pilot" or not a.key_from_env, "a key goes only into the teacher-pilot kernel"
 
 # The pool-validity cells (install, convert, envs, run, summarize) for N pool tasks, fallback 1, build requires 1 (v7)
 argv = sys.argv
@@ -141,7 +144,7 @@ nb = {"nbformat": 4, "nbformat_minor": 5,
                  **({} if i == 0 else {"outputs": [], "execution_count": None})} for i, c in enumerate(cells)]}
 (HERE / "teacher-pilot.ipynb").write_text(json.dumps(nb, indent=1))
 meta = json.loads((ROOT / "kaggle" / "calibration" / "kernel-metadata.json").read_text())
-meta.update({"id": "ozdogant/teacher-pilot", "title": "teacher pilot", "code_file": "teacher-pilot.ipynb",
+meta.update({"id": f"ozdogant/{a.kernel}", "title": a.kernel.replace("-", " "), "code_file": "teacher-pilot.ipynb",
              "is_private": True})
 assert meta.get("enable_internet") and not meta.get("enable_gpu"), meta
 (HERE / "kernel-metadata.json").write_text(json.dumps(meta, indent=2))

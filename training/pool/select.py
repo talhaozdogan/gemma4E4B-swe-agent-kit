@@ -22,6 +22,8 @@ Hard filters, each counted in the card (first failing reason only):
               ours does not)
 Then one task per repo (newest first, then the clearest V1 statement or the most confident V2 label, then a hash),
 repos in hash order, the first N. Writes <out>/selected.jsonl (features), <out>/ids.txt, <out>/card.json.
+A later batch: --exclude <earlier ids.txt> (those tasks are skipped but count toward the cap) --per-repo K (at most K
+tasks per repo across all batches, ranked as above) --out data/pool/select<k>.
 Validity (gold resolves twice, empty fails, gold tests fast) is measured later on Kaggle, not here.
 """
 import argparse
@@ -86,6 +88,8 @@ def main() -> int:
     ap.add_argument("v2", type=Path)
     ap.add_argument("--n", type=int, default=300)
     ap.add_argument("--out", type=Path, default=ROOT / "data" / "pool" / "select")
+    ap.add_argument("--exclude", type=Path, action="append", default=[], help="ids.txt of earlier batches")
+    ap.add_argument("--per-repo", type=int, default=1, help="cap per repo, earlier batches included")
     a = ap.parse_args()
     cand = {c["instance_id"]: c for c in map(json.loads, open(ROOT / "data" / "pool" / "candidates.jsonl"))}
     v1 = pd.read_parquet(a.v1)
@@ -142,11 +146,16 @@ def main() -> int:
                      "licence": lic, "categories": s.get("categories", []),
                      "clarity": -s["issue_text_score"] if v1row else s["confidence"]})
 
+    excluded = {l.strip() for f in a.exclude for l in f.read_text().splitlines() if l.strip()}
     by_repo = {}
     for k in kept:
         by_repo.setdefault(k["repo"], []).append(k)
-    best = [sorted(v, key=lambda k: (-k["year"], -k["clarity"], h(k["instance_id"])))[0] for v in by_repo.values()]
-    best.sort(key=lambda k: h(k["repo"]))
+    best = []
+    for v in by_repo.values():
+        v = sorted(v, key=lambda k: (-k["year"], -k["clarity"], h(k["instance_id"])))
+        room = a.per_repo - sum(k["instance_id"] in excluded for k in v)
+        best += [k for k in v if k["instance_id"] not in excluded][: max(room, 0)]
+    best.sort(key=lambda k: (h(k["repo"]), -k["year"], -k["clarity"], h(k["instance_id"])))
     sel = best[: a.n]
 
     a.out.mkdir(parents=True, exist_ok=True)
@@ -162,12 +171,14 @@ def main() -> int:
         return [x[int(len(x) * p)] for p in (0.1, 0.25, 0.5, 0.75, 0.9)] if x else []
 
     card = {"candidates": len(cand), "drops": dict(drops.most_common()), "kept": len(kept), "repos_kept": len(by_repo),
-            "selected": len(sel),
+            "selected": len(sel), "per_repo": a.per_repo, "excluded": len(excluded),
+            "selected_repos": len({k["repo"] for k in sel}),
             "selected_by": {k: dist(sel, k) for k in ("year", "source", "statement_kind", "gold_files", "difficulty")},
             "selected_quantiles": {k: q(sel, k) for k in ("gold_lines", "f2p", "statement_chars")},
             "kept_by_year": dist(kept, "year"),
             "inputs": {"candidates_sha256": hashlib.sha256((ROOT / "data/pool/candidates.jsonl").read_bytes()).hexdigest()[:16],
-                       "v1": a.v1.name, "v2": a.v2.name}}
+                       "v1": a.v1.name, "v2": a.v2.name,
+                       "exclude": [f.name for f in a.exclude]}}
     (a.out / "card.json").write_text(json.dumps(card, indent=1))
     print(json.dumps(card, indent=1))
     return 0

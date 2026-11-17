@@ -31,7 +31,7 @@ POOL_SEL = []
 if SOURCE == "pool":
     import random
     cands = [json.loads(l) for l in open(ROOT / "data" / "pool" / "candidates.jsonl")]
-    if IDS:  # an explicit, already selected list (one per repo is the selector's job)
+    if IDS:  # an explicit, already selected list, taken whole (the per-repo cap is the selector's job)
         by_id = {c["instance_id"]: c for c in cands}
         ids = [l.split()[0] for l in Path(IDS).read_text().splitlines() if l.strip()]
         assert len(set(ids)) == len(ids) and all(i in by_id for i in ids), "unknown or duplicate ids"
@@ -40,7 +40,7 @@ if SOURCE == "pool":
         random.Random(SEED).shuffle(cands)
     seen = set()
     for c in cands:
-        if c["repo"] not in seen and int(c["created_at"][:4]) >= MIN_YEAR and len(POOL_SEL) < N:
+        if (IDS or c["repo"] not in seen) and int(c["created_at"][:4]) >= MIN_YEAR and len(POOL_SEL) < N:
             seen.add(c["repo"])
             POOL_SEL.append({k: c[k] for k in ("source", "instance_id", "problem_statement", "statement_kind")})
 CALIBRATE = (ROOT / "tools" / "calibrate.py").read_text()
