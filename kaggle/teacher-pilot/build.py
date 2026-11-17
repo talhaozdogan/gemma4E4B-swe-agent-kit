@@ -90,6 +90,8 @@ if a.key_from_env:
     _k = os.environ.get(a.key_from_env) or os.environ.get("DEEPSEEK_API_KEY")
     assert _k, f"{a.key_from_env} not set"
     KEY_LINE = f"os.environ['TEACHER_API_KEY'] = {_k!r}  # private kernel; never printed"
+elif a.kernel != "teacher-pilot":  # validity-only kernel: no secret lookup, so the teacher step can never start
+    KEY_LINE = "os.environ.pop('TEACHER_API_KEY', None); print('validity-only run: the teacher step is skipped')"
 else:
     KEY_LINE = (f"from kaggle_secrets import UserSecretsClient\ntry:\n"
                 f"    os.environ['TEACHER_API_KEY'] = UserSecretsClient().get_secret({a.secret!r})  # never printed\n"
