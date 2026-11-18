@@ -130,9 +130,25 @@ if os.environ.get('TEACHER_API_KEY'):
   assert p.returncode == 0''',
 ])
 
-cleanup = r'''import shutil
+cleanup = r'''import shutil, tarfile
 shutil.rmtree(POOL / 'snapshots', ignore_errors=True)  # keep the output small; tasks.jsonl has base_commit and repo
-print('output kept: pool/tasks.jsonl, pool-validity.csv, deps-meta/, cal/, teacher/, provenance.json')'''
+W = Path('/kaggle/working')
+# One archive per folder: the output listing is paged (20 files per request by default), and ~800 loose logs got
+# `kernels output` rate-limited for hours (Nov 16-18). A folder is removed only after its archive reads back whole.
+for d in ['teacher', 'cal', 'deps-meta', 'bundle']:
+    src = W / d
+    if not src.is_dir():
+        continue
+    files = [p for p in src.rglob('*') if p.is_file()]
+    with tarfile.open(W / f'{d}.tgz', 'w:gz') as tf:
+        tf.add(src, arcname=d)
+    with tarfile.open(W / f'{d}.tgz') as tf:
+        n = sum(1 for m in tf.getmembers() if m.isfile())
+    assert n == len(files), (d, n, len(files))
+    shutil.rmtree(src)
+    print(f'{d}.tgz: {n} files, {(W / f"{d}.tgz").stat().st_size / 1e6:.1f} MB')
+print('output kept: pool/tasks.jsonl, pool-validity.csv, valid.txt, provenance.json, *.log, teacher.tgz, cal.tgz, '
+      'deps-meta.tgz, bundle.tgz')'''
 
 cells = [f"# teacher pilot\nTraining-pool tasks -> validity (gold/empty) -> one {a.teacher_model} run per valid task in "
          f"the {a.bundle} harness. Training data with provenance; no dev or eval task.",

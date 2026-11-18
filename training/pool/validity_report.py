@@ -1,7 +1,7 @@
 """Summarise a pool-validity.csv (teacher-pilot or pool-validity kernel output) for the tasks from select.py and write
 data/pool/select/valid.txt, the list for the paid teacher run.
 
-    python3 -I training/pool/validity_report.py <pool-validity.csv> .
+    python3 -I training/pool/validity_report.py <pool-validity.csv> . [data/pool/select2]
 
 Valid = both gold runs resolve, the empty patch fails, gold verification <= 120 s, and the deps environment built
 (stricter than the notebook's `valid` column, which also counts a task whose environment failed but whose gold passed).
@@ -13,7 +13,8 @@ from collections import Counter
 from pathlib import Path
 
 csv_path, root = Path(sys.argv[1]), Path(sys.argv[2])
-sel = {r["instance_id"]: r for r in map(json.loads, open(root / "data/pool/select/selected.jsonl"))}
+sdir = root / (sys.argv[3] if len(sys.argv) > 3 else "data/pool/select")  # the select.py --out of this batch
+sel = {r["instance_id"]: r for r in map(json.loads, open(sdir / "selected.jsonl"))}
 rows = list(csv.DictReader(open(csv_path)))
 T = lambda v: v == "True"
 ids = {r["instance_id"] for r in rows}
@@ -55,6 +56,6 @@ err = Counter((r["gold_error"] or f"exit {r['gold_exit']}")[:70] for r in rows i
 print("gold_fails top causes:")
 for e, n in err.most_common(8):
     print(f"  {n:3d}  {e}")
-out = root / "data/pool/select/valid.txt"
+out = sdir / "valid.txt"
 out.write_text("".join(r["instance_id"] + "\n" for r in valid))
 print("wrote", out, len(valid))
