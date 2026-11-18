@@ -12,8 +12,8 @@ Samples N tasks (one per repo, created in MIN_YEAR or later) from SWE-rebench's 
 section 6 filters (our 4 dev/eval repos excluded; gold patch 1-2 files and <= 60 changed lines; test_patch present),
 converts them to the competition layout (tasks.jsonl + snapshots/<id>.tgz from a depth-1 fetch of base_commit),
 builds scorer-like environments with tools/scorer_env.py (Python 3.13, deps as of the task date; DEFAULT_RECIPE plus
-SWE-rebench's pip_packages as extra_requirements; FALLBACK=1 retries a failed install with the newest versions), and runs tools/calibrate.py gold and empty. Valid = gold resolves
-and empty does not. Output: pool-validity.csv, the converted tasks.jsonl, deps meta, logs. Nothing here is training
+SWE-rebench's pip_packages as extra_requirements; FALLBACK=1 retries a failed install with the newest versions), and runs tools/calibrate.py gold and empty. Valid = the deps env built, gold
+resolves twice and empty does not, gold verification <= 120 s. Output: pool-validity.csv, the converted tasks.jsonl, deps meta, logs. Nothing here is training
 data; it measures whether the conversion works before any teacher spend."""
 import json
 import sys
@@ -194,7 +194,7 @@ for t in tasks:
                  'gold2_resolved': g2.get('resolved'), 'gold2_sec': round(g2.get('duration_seconds') or 0, 1),
                  'flaky': bool(g.get('resolved')) != bool(g2.get('resolved')),
                  'slow': max(g.get('duration_seconds') or 0, g2.get('duration_seconds') or 0) > SLOW_SEC,
-                 'valid': bool(g.get('resolved')) and bool(g2.get('resolved')) and e.get('resolved') is False
+                 'valid': not env_failed and bool(g.get('resolved')) and bool(g2.get('resolved')) and e.get('resolved') is False
                           and max(g.get('duration_seconds') or 0, g2.get('duration_seconds') or 0) <= SLOW_SEC})
 with open('/kaggle/working/pool-validity.csv', 'w', newline='') as f:
     w = csv.DictWriter(f, fieldnames=list(rows[0])); w.writeheader(); w.writerows(rows)
