@@ -331,3 +331,10 @@ scorer-like env differs). Decision: no change to the screening plan; keep public
 - Fixed on the way: pool-validity cut explicit id lists to one per repo (would have dropped ~100 of batch 2);
   teacher-pilot outputs are now one .tgz per folder (loose logs made `kernels output` rate-limit us for ~16 h; with
   --page-size 200 the single-file fetch works).
+- Paid run ready (1a1930d): data/pool/paid1/ids.txt = the 246 valid tasks, split by whole repos into two kernels
+  (teacher-pilot-s1/-s2: 123 tasks, 90/91 repos, ~118 deps envs each). Each rebuilds its envs (estimate ~4-5 h,
+  half of batch 2's 8.5 h and without its 45 failing builds), re-checks gold once (~30 min), then the teacher runs
+  3 canary tasks; the rest run only if each canary task logged >= 3 calls with messages and response, a results row
+  and no requests/_unknown.jsonl. HTTP 402 at the reachability check stops before any task. Output is packed even
+  when the teacher fails, and the session then ends in error. Tested locally with stubs (good canary, calls without
+  a task, too few calls, 402). GPU quota: user reports 20 h left of 30 (Nov 18).
