@@ -5,6 +5,10 @@ forum post: re-verify against the official pages or the wheelhouse source before
 
 ## Needs re-verification
 
+- [2026-11-18 watch] Small-model leaderboard, pinned notebook run 2026-11-17 23:57 UTC (data "Last Updated: 2026-11-16 23:55 UTC", 1,143 rows): top 0.12 (2 teams), 30 teams at or above 0.10, 152 at or above 0.08. Ours ozdogant 0.10 at rank 28 (E014, ref 58400105); the Nov 17 mismatch (notebook showing 0.03) is resolved. Checked 2026-11-18 ~09:05 UTC.
+- [2026-11-18 watch] Main public leaderboard: 6,040 teams, best 0.29 (Yurnero). Ours ozdogant 0.10 at rank 4850. Checked 2026-11-18.
+- [2026-11-18 watch] No new host post since Nov 16 18:17 UTC (Ashley Oldacre, thread 747519, "looking into this"). 753973, 754594, 754783, 759388 still have no host reply. Thread 759848 "Host ruling" on SVD-derived PEFT LoRA is by Marco Pereira, role and body unverified. Checked 2026-11-18.
+- [2026-11-18 watch] Wheelhouse metric/gemma-4-developer-agent-wheelhouse unchanged (lastUpdated 2026-10-12). Competition pages not re-read (kaggle MCP unauthenticated). Checked 2026-11-18.
 - [2026-11-17 watch] Small-model leaderboard, pinned notebook data 2026-11-15 23:55 UTC (1,103 rows): top 0.12 (2 teams), 27 teams at or above 0.10, 142 at or above 0.08. Ours shows ozdogant 0.03 at rank 833, but our CLI submissions list has E014 (ref 58400105) at public 0.10, so the notebook row is stale or mismatched. Checked 2026-11-17 09:07 UTC.
 - [2026-11-17 watch] Main public leaderboard: 5,952 teams, best 0.29 (Yurnero). Ours ozdogant 0.10 at rank 4,790 (E014, ref 58400105). Checked 2026-11-17 09:07 UTC.
 - [2026-11-17 watch] Host post 747519 (Ashley Oldacre, Nov 16 18:15 UTC) says the team is looking into stuck submissions, no timeline. Not a scorer or rule change. Thread 753973, 754594, 759388 have no host reply; 754783 has none either (only a participant claim citing 748287 that hosts will not upgrade ADK v2, unverified). Checked 2026-11-17.

@@ -317,3 +317,17 @@ scorer-like env differs). Decision: no change to the screening plan; keep public
   in-notebook before the teacher starts. Estimate ~$7 at the pilot's per-task cost.
 - Download note: `kernels output` with a broad --file-pattern lists files one request each and hit a 429 that lasted
   over 30 min; fetch the CSV alone or from the Output tab.
+
+## 2026-11-18 pool batch 2: 102/262 valid; 246 valid tasks in all (181 repos); validity session 11.3 h
+
+- Batch 2 = select.py --exclude batch 1 --per-repo 3 (same filters; 262 tasks, 50 repos new, no overlap).
+  ozdogant/pool-validity-b2 (CPU, no key): 102 valid (stricter rule; notebook 105, 3 with a failed env build),
+  99 gold fails (exit 1: 46, exit 4: 19, exit 2: 18, timeouts 11), 48 env failed, 13 slow, 0 flaky.
+- All valid (batch 1 + 2): 246 tasks, 181 repos (132 with 1, 33 with 2, 16 with 3); 2023 53, 2024 118, 2025 75;
+  V1 132, V2 114; issue 55, PR 191.
+- Session: 40,613 s (11.3 h of the 12 h limit). Deps builds 30,636 s with 6 workers (45 failed), gold/empty/gold2
+  158 min. Consequence: the paid notebook (rebuild envs, re-check three times, then the teacher) cannot fit 246 tasks
+  in one session. Next: shard the paid run and replace the three re-check passes with one gold check.
+- Fixed on the way: pool-validity cut explicit id lists to one per repo (would have dropped ~100 of batch 2);
+  teacher-pilot outputs are now one .tgz per folder (loose logs made `kernels output` rate-limit us for ~16 h; with
+  --page-size 200 the single-file fetch works).
