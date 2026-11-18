@@ -338,3 +338,7 @@ scorer-like env differs). Decision: no change to the screening plan; keep public
   and no requests/_unknown.jsonl. HTTP 402 at the reachability check stops before any task. Output is packed even
   when the teacher fails, and the session then ends in error. Tested locally with stubs (good canary, calls without
   a task, too few calls, 402). GPU quota: user reports 20 h left of 30 (Nov 18).
+- Paid run pushed 2026-11-18 23:08 UTC (credits confirmed by the user): ozdogant/teacher-pilot-s1 and -s2 v1, both
+  RUNNING; teacher deepseek-v4-pro, bundle E014-check-patch-skill (5426d71e0b7c), 123 tasks each. Key embedded in
+  the private kernels only; local notebooks rebuilt without it (checked). Expect the teacher to start ~03:30-04:00
+  UTC after env builds (estimate) and the 11 h deadline at ~10:08 UTC Nov 19. Rotate the DeepSeek key after.
