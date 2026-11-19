@@ -247,8 +247,8 @@ print(json.dumps({k: v for k, v in REPORT['gate'].items() if k not in ('cmd', 'k
 assert REPORT['gate'].get('PASS'), 'serving gate failed'
 print(f'gate PASSED at {(time.time() - T0) / 60:.0f} min')'''
 
-train = r'''# train_lora.py on the attached SFT rows
-DATA_FILES = sorted(glob.glob('/kaggle/input/**/*.jsonl', recursive=True))
+train = r'''# train_lora.py on the attached SFT rows (only the SFT dataset's files, never other attached inputs)
+DATA_FILES = sorted(glob.glob('/kaggle/input/**/''' + (a.data_dataset or "").split("/")[-1] + r'''/**/*.jsonl', recursive=True))
 DATA_FILES = [f for f in DATA_FILES if not f.endswith('tasks.jsonl')]
 print('SFT row files:', DATA_FILES)
 assert DATA_FILES, 'no SFT rows attached'
