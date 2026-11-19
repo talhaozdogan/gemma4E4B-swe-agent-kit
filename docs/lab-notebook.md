@@ -392,3 +392,9 @@ scorer-like env differs). Decision: no change to the screening plan; keep public
   Convert (6 runs, rule masks on) -> data/sft/paid1r.jsonl: 154 tasks in 127 repos (max 3 per repo), 415 examples,
   5.55 M tokens, 536,131 trained; masked stale_edit 63, submit_unchecked 9, tool_error 260; no task from two runs;
   one teacher (deepseek-v4-pro), one bundle sha. This is the training set unless the user decides otherwise.
+- 2026-11-19 training pushed (user OK): dataset ozdogant/e4b-sft-paid1r (private; paid1r.jsonl, 154 tasks, 415
+  examples) -> kernel ozdogant/trainer-paid1r v1 (4x L4): LoRA r16 alpha16, lr 1e-4 cosine, 1 epoch, grad-accum 8
+  (52 optimizer steps), short-first order, no new step after 5 h, then the serving gate. Estimate from smoke s/step
+  over the real lengths: ~4.1 h training, ~5-5.5 h session, ~10-11 quota h (user had 20 h). 1 epoch, not 2, leaves
+  quota for the paired eval this week. Builder fix first: data glob limited to the SFT dataset (any other attached
+  *.jsonl would have been read as rows).
