@@ -475,3 +475,34 @@ scorer-like env differs). Decision: no change to the screening plan; keep public
 - 2026-11-19 trainer-paid1r-actions v1 pushed (user: 9 h 40 min quota left): v1 timeline (last step start 4.15 h,
   training end 4.27 h, gate end 4.39 h) + ~8 min of new checks -> ~4.52 h session, ~9.05 quota h (estimate). Step
   cutoff 4.25 h instead of 5 h: a normal run still trains all 52 steps; worst case ~4.63 h (~9.26 quota h) < 9.67.
+
+## 2026-11-19 DAgger pipeline (user: "yes to both, build the DAgger pipeline")
+
+- Why (docs/context/research.md, "Distillation into small agents"): SFT trains only on the teacher's states; v1 looped
+  where the student left them. Revisiting DAgger (2605.12913; Qwen3-4B, SWE-bench Verified): SFT 22.9 -> DAgger
+  27.3, OPD 23.4. User approved ~$15-30 of DeepSeek labels for one round and a rented GPU for training.
+- Design: the student acts in every turn (DAgger with the student in control, beta = 0); the teacher's next turn at
+  each state the student reached is labelled offline from the request logs (L4 sessions have no internet, and API
+  latency costs no quota this way). Task set: the 154 SFT tasks (data/dagger/ids.txt; teacher-resolved, so its
+  labels come from a policy that solved the task). Rows (convert.py --labels, --loss-on actions as v2): where the
+  teacher agrees (same tool calls and arguments) the student's own action is trained in place in its trajectory;
+  where it disagrees, a row of the student's context + the teacher's action, at most 4 per task: the first
+  disagreement, then states where the student repeated its previous call, then the rest. Teacher labels are not
+  executed, so they are checked statically: text answers, unknown tools, edits whose old_string the context does
+  not contain, and the bundle rules (stale_edit, submit_unchecked) on the student's history + the label.
+- Pieces: kaggle/pool-env-pack (CPU, 2 shards pushed 21:55 CET as ozdogant/pool-env-pack-s1/-s2: pool layout, deps
+  envs with the paid runs' FALLBACK/BUILD_REQUIRES, one gold pass, packed for offline GPU kernels);
+  kaggle/dagger-rollout (4xL4: student bundle + adapter, agent_eval --split pool --log-requests, concurrency 4,
+  time-scale 1.6, canary stops the session if request logs are missing); training/dagger/label.py (same client
+  path as the paid teacher runs: litellm, openai/deepseek-v4-pro, the logged messages, tools and params; per-task
+  order for cache hits; usage-based cost, hard cap $30, resumable; key from DEEPSEEK_API_KEY, never written);
+  convert.py --labels. agent_eval: --log-requests now also for vLLM runs on --split pool (refused on dev/eval).
+- Tests: label.py dry run on paid-s1 main (stand-in student): 96 tasks, 2,381 states, ~$5 estimate, so ~$8-10 for
+  154 student runs (estimate); mock run (litellm mock_response) 56 states, format OK. convert.py on synthetic labels
+  (4 tasks; every 4th state labelled with the next call's response): 94 states, 68 agree, 26 disagree, 5 skipped
+  (teacher text answers), 14 disagreement rows; decoded: context ends at the student's state, only the teacher's
+  tool calls are trained, no thought marker in any trained span, 0 straddling tokens.
+- Key: loading .env from this session was refused by the permission classifier; the paid labelling step is run by
+  the user (`!` command). Raw teacher runs copied from the session scratchpad to data/teacher/ (gitignored).
+- Next: env packs finish (CPU, free); v2 result tonight decides the student (v2 if its gate passes, else E014
+  base); the rollout needs ~2.5-3 h of 4xL4 (~5-6 quota h, estimate) after the weekly reset, with the user's OK.

@@ -216,7 +216,8 @@ def action_start(out: str) -> int | None:
     return None
 
 
-def convert_task(render, tok, calls, tools_by_sha, thinking_budget, card, loss_on="all") -> list[dict]:
+def convert_task(render, tok, calls, tools_by_sha, thinking_budget, card, loss_on="all", keep=None) -> list[dict]:
+    """keep (DAgger): main-call indices whose output may be trained (the teacher's label agrees); others are context."""
     main = [c for c in calls if any((t.get("function") or {}).get("name") == "submit_patch"
                                     for t in tools_by_sha[c["tools_sha"]])]
     card["calls_other"] += len(calls) - len(main)
@@ -230,7 +231,9 @@ def convert_task(render, tok, calls, tools_by_sha, thinking_budget, card, loss_o
         tools = tools_by_sha[c["tools_sha"]]
         ctx, out = output_text(render, msgs, resp, tools, thinking)
         train, why = True, None
-        if k + 1 < len(main) and tool_errors([normalize(m) for m in main[k + 1]["messages"]], resp):
+        if keep is not None and k not in keep:
+            train = False
+        elif k + 1 < len(main) and tool_errors([normalize(m) for m in main[k + 1]["messages"]], resp):
             train, why = False, "tool_error"
         elif len(tok.encode(resp.get("reasoning") or "", add_special_tokens=False).ids) > thinking_budget:
             train, why = False, "thought_over_budget"
@@ -260,6 +263,118 @@ def convert_task(render, tok, calls, tools_by_sha, thinking_budget, card, loss_o
         examples.append(cur)
     card["calls_main"] += len(main)
     return examples
+
+
+def main_of(calls, tools_by_sha) -> list:
+    return [c for c in calls if any((t.get("function") or {}).get("name") == "submit_patch"
+                                    for t in tools_by_sha[c["tools_sha"]])]
+
+
+def action_sig(resp: dict):
+    """A normalized response's tool calls as comparable (name, sorted-json args) pairs; None for a text answer."""
+    calls = resp.get("tool_calls") or []
+    if not calls:
+        return None
+    return tuple(((tc.get("function") or {}).get("name"),
+                  json.dumps((tc.get("function") or {}).get("arguments"), sort_keys=True)) for tc in calls)
+
+
+def _seen_text(msgs: list) -> str:
+    """Everything the model could copy from at this state, whitespace-normalised: decoded tool outputs, the
+    arguments of earlier calls (edits change files after their last read) and message text."""
+    parts = []
+    for m in msgs:
+        c = text_of(m.get("content")) if m.get("role") != "assistant" else (m.get("content") or "")
+        if m.get("role") == "tool":
+            try:
+                parts += [v for v in json.loads(c).values() if isinstance(v, str)]
+            except (json.JSONDecodeError, AttributeError):
+                parts.append(c)
+        else:
+            parts.append(c if isinstance(c, str) else "")
+        for tc in m.get("tool_calls") or []:
+            args = (tc.get("function") or {}).get("arguments")
+            parts += [v for v in args.values() if isinstance(v, str)] if isinstance(args, dict) else [str(args)]
+    return " ".join(" ".join(parts).split())
+
+
+def label_problem(main: list, k: int, label: dict, msgs: list, tools: list) -> str | None:
+    """Why the teacher's label at student state k is not trained on, or None. The label is never executed, so the
+    checks are static: a text answer (no action), an unknown tool or unparsed arguments, an edit whose old_string
+    the context does not contain, and the bundle rules (rule_breaks) applied to the student's history + the label."""
+    sig = action_sig(label)
+    if sig is None:
+        return "teacher_answer"
+    names = {(t.get("function") or {}).get("name") for t in tools}
+    seen = None
+    for tc in label["tool_calls"]:
+        fn = tc.get("function") or {}
+        args = fn.get("arguments")
+        if fn.get("name") not in names:
+            return "unknown_tool"
+        if not isinstance(args, dict):
+            return "bad_arguments"
+        if fn.get("name") == "edit_file":
+            old = " ".join(str(args.get("old_string") or "").split())
+            seen = _seen_text(msgs) if seen is None else seen
+            if not old or old not in seen:
+                return "edit_unseen"
+    synthetic = main[:k] + [{"messages": main[k]["messages"], "response": {"choices": [{"message": label}]}}]
+    return rule_breaks(synthetic).get(k)
+
+
+def dagger_task(render, tok, calls, labels: dict, tools_by_sha, thinking_budget, card, loss_on, max_rows) -> list[dict]:
+    """DAgger rows for one student run. labels: main-call index -> the teacher's response at that state.
+    Agreement (same tool calls and arguments): the student's own output is the teacher's label, so it is trained in
+    place, inside the student's trajectory (one chain per compaction segment, as convert_task). Disagreement: a row
+    of the student's context C_k + the teacher's output, up to max_rows per task, in this order: the first
+    disagreement (the student's earliest departure from the teacher), states where the student repeated its previous
+    call exactly (loops: adapter v1's failure), then the rest in order. Loss as --loss-on (actions: no thought)."""
+    main = main_of(calls, tools_by_sha)
+    agree, cand = set(), []
+    prev_sig = None
+    for k, c in enumerate(main):
+        own = normalize(response_message(c["response"]))
+        sig = action_sig(own)
+        if k in labels:
+            card["dagger_states_labelled"] += 1
+            lab = normalize(response_message(labels[k]))
+            if sig is not None and action_sig(lab) == sig:
+                agree.add(k)
+            else:
+                cand.append((k, lab, sig is not None and sig == prev_sig))
+        prev_sig = sig
+    card["dagger_agree"] += len(agree)
+    card["dagger_disagree"] += len(cand)
+    examples = convert_task(render, tok, calls, tools_by_sha, thinking_budget, card, loss_on, keep=agree)
+    for ex in examples:
+        ex["kind"] = "agree"
+    picked, ok = [], []
+    for k, lab, repeat in cand:
+        msgs = [normalize(m) for m in main[k]["messages"]]
+        why = label_problem(main, k, lab, msgs, tools_by_sha[main[k]["tools_sha"]])
+        if why:
+            card["dagger_skip_" + why] += 1
+        else:
+            ok.append((k, lab, repeat))
+    order = ok[:1] + [x for x in ok[1:] if x[2]] + [x for x in ok[1:] if not x[2]]
+    for k, lab, repeat in order[:max_rows]:
+        c = main[k]
+        thinking = bool(((c["params"].get("extra_body") or {}).get("chat_template_kwargs") or {}).get(
+            "enable_thinking", True))
+        msgs = [normalize(m) for m in c["messages"]]
+        ctx, out = output_text(render, msgs, lab, tools_by_sha[c["tools_sha"]], thinking)
+        skip = 0
+        if loss_on == "actions":
+            skip = action_start(out)
+            if skip is None:
+                card["dagger_skip_answer_without_thought"] += 1
+                continue
+        picked.append({"text": ctx + out, "spans": [(len(ctx) + skip, len(ctx) + len(out))], "calls": [k],
+                       "kind": "repeat" if repeat else "disagree"})
+        card["dagger_rows_repeat" if repeat else "dagger_rows_disagree"] += 1
+    card["dagger_disagree_unused"] += max(0, len(ok) - max_rows)
+    return examples + picked
 
 
 def tokenize(tok, ex: dict) -> tuple[list[int], list[int], int]:
@@ -319,7 +434,12 @@ def main() -> int:
     ap.add_argument("--allow-any-task", action="store_true", help="format tests on synthetic logs only; no output row")
     ap.add_argument("--loss-on", choices=("all", "actions"), default="all",
                     help="all: thought + action (v1); actions: no loss on thoughts or the think-or-act choice")
+    ap.add_argument("--labels", type=Path, action="append",
+                    help="DAgger: training/dagger/label.py output for the student run given as the same-position --run")
+    ap.add_argument("--dagger-rows", type=int, default=4, help="DAgger: disagreement rows per task at most")
     a = ap.parse_args()
+    labels_for = dict(zip(a.run, a.labels or []))
+    assert not a.labels or len(a.labels) == len(a.run), "--labels: one per --run (DAgger runs only; no mixing)"
     from tokenizers import Tokenizer
 
     tok = Tokenizer.from_file(str(MODEL_DIR / "tokenizer.json"))
@@ -340,6 +460,44 @@ def main() -> int:
             if iid in banned or task_repo in DEV_REPOS or task_repo is None:
                 if not a.allow_any_task:
                     raise SystemExit(f"{iid}: dev/eval task in training input; refusing")
+            if run in labels_for:  # DAgger: the student's run, any outcome; the teacher's labels decide the loss
+                lab_file = labels_for[run] / f"{iid}.jsonl"
+                if r.get("skipped") or r.get("ended_by") == "sandbox_error" or not log.exists() or not lab_file.exists():
+                    card["dagger_drop_task"] += 1
+                    continue
+                labels = {x["k"]: x["response"] for x in map(json.loads, lab_file.read_text().splitlines())
+                          if "response" in x}
+                calls = sorted(map(json.loads, log.read_text().splitlines()), key=lambda c: c["t"])
+                try:
+                    examples = dagger_task(render, tok, calls, labels, tools_by_sha, a.thinking_budget, card,
+                                           a.loss_on, a.dagger_rows)
+                except (AssertionError, KeyError) as e:
+                    card["drop_render_error"] += 1
+                    print(f"{iid}: dropped ({type(e).__name__}: {e})", file=sys.stderr)
+                    continue
+                lprov = provenance_for(labels_for[run])
+                for i, ex in enumerate(examples):
+                    ids, labels_, straddle = tokenize(tok, ex)
+                    card["straddling_tokens"] += straddle
+                    if len(ids) > MAX_LEN:
+                        card["drop_example_over_32k"] += 1
+                        continue
+                    if not any(l != -100 for l in labels_):
+                        card["drop_example_no_trained_tokens"] += 1
+                        continue
+                    card["examples"] += 1
+                    card[f"examples_{ex['kind']}"] += 1
+                    card["tokens"] += len(ids)
+                    card["trained_tokens"] += sum(l != -100 for l in labels_)
+                    rows.append({"id": f"{iid}/dagger-{ex['kind']}-{i}", "instance_id": iid, "repo": task_repo,
+                                 "calls": ex["calls"], "kind": "dagger-" + ex["kind"], "n_tokens": len(ids),
+                                 "input_ids": ids, "labels": labels_,
+                                 "provenance": {"run": str(run), "labels": str(labels_for[run]),
+                                                "teacher": lprov.get("teacher_model"),
+                                                "student": (lprov.get("student_env") or {}).get("bundle"),
+                                                "git_commit": lprov.get("git_commit"), "sources": prov.get("task_sources")}})
+                card["tasks_used"] += 1
+                continue
             if not r.get("resolved"):
                 card["drop_unresolved"] += 1
                 continue
