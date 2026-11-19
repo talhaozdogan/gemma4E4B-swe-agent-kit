@@ -409,3 +409,8 @@ scorer-like env differs). Decision: no change to the screening plan; keep public
   allows either, one sample; watch the tool-call rate on dev). Decode 89.8 tok/s adapter vs 116.1 base (-23%, as in
   the smoke). Next: adapter experiment (parent E014, one variable: this adapter), dev timing check and
   /budget-check, then the paired eval.
+- 2026-11-19 E015-sft-paid1r created (parent E014; one variable: `adapter: main_lora` on the main agent, adapter
+  from trainer-paid1r v1, sha256 e50b18d7b797). Dev timing run pushed (user OK): kernel ozdogant/e015-dev v1 at
+  14:30 UTC, dev only, concurrency 1 (scorer timings), seed 0, no new task after 1.5 h (session <= ~1.6 h, <= ~3.2
+  quota h). Stop rule before eval: /budget-check not SAFE at 4 min, calls per task below half of E014 dev, or more
+  no-patch endings than E014 dev.
