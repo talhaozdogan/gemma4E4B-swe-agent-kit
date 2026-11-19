@@ -17,7 +17,9 @@ generated from. Loss only on O_k; retained events and compaction summaries are c
 
 Normalised to E4B's output format: text a teacher writes next to tool calls goes into the thought channel (the
 template would render it after the tool responses). Masked (context, no loss): calls whose tool call returned
-status "error", calls whose thought exceeds the thinking budget. Dropped: unresolved or unsubmitted tasks, examples
+status "error", calls whose thought exceeds the thinking budget, and calls that break a written rule of the bundle
+prompt (rule_breaks: an edit of a file not viewed since other files were read; a submit_patch without a check-patch
+OK since the last edit). Dropped: unresolved or unsubmitted tasks, examples
 over 32,768 tokens, and resolved runs that passed weak tests rather than fixing the issue (SWE-bench+: ~31% of
 "resolved" patches were wrong or incomplete): the final patch (<run>/patches/<iid>.patch) edits none of the gold
 patch's files, edits a test file (test dirs, test_*.py, *_test.py, conftest.py, or a file of the task's
@@ -136,10 +138,69 @@ def tool_errors(next_msgs: list, resp: dict) -> bool:
     return False
 
 
+def _path(p) -> str:
+    p = str(p or "")
+    for pre in ("/workspace/", "./"):
+        p = p[len(pre):] if p.startswith(pre) else p
+    return p
+
+
+def rule_breaks(main: list) -> dict[int, str]:
+    """Main-call index -> the written rule of the bundle prompt its output breaks (loss masked, kept as context).
+
+    stale_edit: an edit_file of a file not viewed since other files were read: the latest read_file is of another
+    file, the call before is not an edit of this file, and no shell command in the 4 calls before names it. E4B's own
+    edits fail 39% from such views vs 28% right after a read (1,537 dev edits); the teacher does it in 21% of edits
+    vs E4B's 12%, so training on them would teach the riskier habit. submit_unchecked: submit_patch with no check-patch
+    ending in OK since the last successful edit."""
+    results = {}
+    for c in main:
+        for m in c["messages"]:
+            if m.get("role") == "tool":
+                try:
+                    results[m.get("tool_call_id")] = json.loads(text_of(m.get("content")))
+                except (json.JSONDecodeError, AttributeError):
+                    pass
+    seq = []
+    for k, c in enumerate(main):
+        for tc in response_message(c["response"]).get("tool_calls") or []:
+            fn = tc.get("function") or {}
+            args = fn.get("arguments")
+            if isinstance(args, str):
+                try:
+                    args = json.loads(args or "{}")
+                except json.JSONDecodeError:
+                    args = {}
+            r = results.get(tc.get("id"))
+            seq.append((k, fn.get("name"), args if isinstance(args, dict) else {}, r if isinstance(r, dict) else {}))
+    out, last_read, checked = {}, None, True
+    for j, (k, name, args, res) in enumerate(seq):
+        f = _path(args.get("filepath") or args.get("file_path"))
+        if name == "edit_file":
+            prev = seq[j - 1] if j else None
+            viewed = (last_read == f
+                      or (prev and prev[1] == "edit_file" and _path(prev[2].get("filepath") or prev[2].get("file_path")) == f)
+                      or any(s[1] == "run_command" and Path(f).name and Path(f).name in str(s[2].get("command", ""))
+                             for s in seq[max(0, j - 4):j]))
+            if not viewed:
+                out.setdefault(k, "stale_edit")
+            if res.get("status") != "error":
+                checked = False
+        elif name == "read_file":
+            last_read = f
+        elif name == "run_skill_script" and args.get("skill_name") == "check-patch":
+            lines = str(res.get("stdout") or "").strip().splitlines()
+            checked = bool(lines) and lines[-1].strip() == "OK"
+        elif name == "submit_patch" and not checked:
+            out.setdefault(k, "submit_unchecked")
+    return out
+
+
 def convert_task(render, tok, calls, tools_by_sha, thinking_budget, card) -> list[dict]:
     main = [c for c in calls if any((t.get("function") or {}).get("name") == "submit_patch"
                                     for t in tools_by_sha[c["tools_sha"]])]
     card["calls_other"] += len(calls) - len(main)
+    breaks = rule_breaks(main)
     examples, cur = [], None
     for k, c in enumerate(main):
         thinking = bool(((c["params"].get("extra_body") or {}).get("chat_template_kwargs") or {}).get(
@@ -153,6 +214,8 @@ def convert_task(render, tok, calls, tools_by_sha, thinking_budget, card) -> lis
             train, why = False, "tool_error"
         elif len(tok.encode(resp.get("reasoning") or "", add_special_tokens=False).ids) > thinking_budget:
             train, why = False, "thought_over_budget"
+        elif k in breaks:
+            train, why = False, breaks[k]
         if why:
             card["masked_" + why] += 1
         if cur is not None and ctx.startswith(cur["text"]):

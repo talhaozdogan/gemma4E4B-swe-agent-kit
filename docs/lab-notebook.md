@@ -377,3 +377,11 @@ scorer-like env differs). Decision: no change to the screening plan; keep public
   run_command calls (72): 30 bug-reproducing tracebacks, 9 failing tests, 10 grep no match, ~13 real mistakes (path,
   import, own script), 10 mixed. Statement kind: teacher resolves PR 107/190, issue 29/55; calls p50 19 vs 22.
   E010 (grep-localize) earlier cut search_similar_code use 35 -> 14 with no score change.
+- 2026-11-19 data fixes from the issue analysis (user: "do the best solution for all these problems"):
+  convert.py rule_breaks masks (context, no loss) an edit_file of a file not viewed since other files were read
+  (stale_edit) and a submit_patch without a check-patch OK since the last edit (submit_unchecked). paid1 ->
+  data/sft/paid1-rules.jsonl: masked_stale_edit 51, masked_submit_unchecked 8; trained spans 2,710 -> 2,651, trained
+  tokens 499,596 -> 469,062 (-6%); 131 tasks, 360 examples; mask integrity re-checked (labels equal input_ids on
+  trained spans, no tool output inside one); spot checks of 3 stale edits and 2 unchecked submits correct. Kept
+  unchanged, by decision: search_similar_code calls (already masked), terse thinking, failing-command masks, PR
+  statements. Timing gate after training added to docs/context/plan.md. paid1.jsonl kept for comparison.

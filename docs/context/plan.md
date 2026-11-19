@@ -37,6 +37,10 @@ Nov 28 – Dec 2 is validation and final selection only.
 
 - If fine-tuning wins: on-policy distillation from the 31B (confirm tokenizer match first) or GRPO-style RL with an
   execution reward; gates before any submission.
+- Adapter timing gate (Nov 19 data review): the teacher makes more calls than E4B (p50 20 vs 16) with shorter
+  outputs (117 vs 393 tokens per call). After training, measure per-task minutes and output tokens per call on dev,
+  then /budget-check before any eval or submission. If the slow tail hits the 4 min cap, test max_time_minutes as
+  its own experiment; don't change the data.
 - Watch the small-model leaderboard; adjust if the bar moves.
 
 ## Nov 25 – 27
