@@ -1,0 +1,29 @@
+id: E015-sft-paid1r
+created: 2026-11-19
+parent: E014-check-patch-skill
+variable: "LoRA adapter main_lora on the main agent (trainer-paid1r v1: r16 alpha16, 1 epoch on data/sft/paid1r.jsonl, 154 teacher-resolved training-pool tasks, deepseek-v4-pro in the E014 bundle; adapter_model.safetensors sha256 e50b18d7b797); agent.yaml gains `adapter: main_lora`, nothing else changes (sub-agent stays on the base model)"
+hypothesis: "Eval +2 to +6 tasks over E014 (16/87 in screen-skills). The adapter was trained on the same bundle, tools and prompts, so it should copy the teacher's habits there: fresh views before edits, shorter outputs (teacher 117 vs E4B 393 tokens per call), check-patch before submit. Prompt tuning stalled at E4B's ability (E004-E014 all within noise), so the gain has to come from the weights. Risks: 23% slower decode (90 vs 116 tok/s), fewer tool calls (one long-prompt gate sample answered in text), 154 tasks may be too few to move a 4.5B model."
+stop_rule: "Before eval: stop if dev shows the 12 h budget at risk (/budget-check not SAFE at max_time_minutes 4), or tool calls per task fall below half of E014 dev, or more no-patch endings than E014 dev. After eval: drop if eval is 2+ below an in-session E014 control."
+target: kaggle
+splits: [dev, eval]     # dev first, concurrency 1 (scorer timings for /budget-check, traces); eval only if dev passes
+seeds: [0]
+
+environment:
+  git_sha: ""
+  bundle_sha256: ""
+  model: gemma-4-e4b-it-qat-w4a16-ct
+  model_revision: "kaggle models google/gemma-4/other/gemma-4-e4b-it-qat-w4a16-ct/2"
+  adapter_sha256: "e50b18d7b79753462868a55a2cf008f27d333f40d5acae5be150330ea30ba379"
+  wheelhouse_version: "swegemma 0.2.11, adk-submission 0.2.13, google-adk 1.36.1"
+  sandbox_python: "3.13.13"
+  scorer_env_sha: ""
+  deps_envs: []
+  canaries_passed: false
+  vllm_version: "0.19.1"
+  eval_config: {timeout_seconds: 60, max_tool_calls: 40, max_time_minutes: 4, max_turns: 50}
+  sampling: {temperature: 0.2, top_p: 0.95, max_output_tokens: 16384, thinking_budget: 4096, include_thoughts: true}
+  hardware: kaggle-L4x4
+
+results: {}
+verdict: ""
+decision: ""
