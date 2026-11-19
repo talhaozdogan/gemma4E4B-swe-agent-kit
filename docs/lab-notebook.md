@@ -342,3 +342,10 @@ scorer-like env differs). Decision: no change to the screening plan; keep public
   RUNNING; teacher deepseek-v4-pro, bundle E014-check-patch-skill (5426d71e0b7c), 123 tasks each. Key embedded in
   the private kernels only; local notebooks rebuilt without it (checked). Expect the teacher to start ~03:30-04:00
   UTC after env builds (estimate) and the 11 h deadline at ~10:08 UTC Nov 19. Rotate the DeepSeek key after.
+- 2026-11-19 paid run result (teacher-pilot-s1/-s2 v1, both COMPLETE after ~3 h, not the 11 h deadline): envs 0
+  failed; gold re-check 245/246 valid (1 slow); canary PASS in both (1/3 resolved each, 17-46 logged calls per task,
+  no _unknown). Main runs ran until DeepSeek returned "Insufficient Balance": 36 tasks hit it (s1 27, s2 9; all
+  unresolved or not submitted). Teacher deepseek-v4-pro: 136/245 resolved (55.5%), 5,386 LLM calls. Convert
+  (training/sft/convert.py, 4 runs) -> data/sft/paid1.jsonl: 131 tasks used, 360 examples, 4.82 M tokens, 0.50 M
+  trained; drops 109 unresolved, 1 not submitted, 2 patch bloat, 2 no gold file, 2 examples over 32k. Next: re-run
+  the 36 balance-hit tasks after a top-up (estimate ~$2-3), stage the dataset, train (needs GPU quota OK).
