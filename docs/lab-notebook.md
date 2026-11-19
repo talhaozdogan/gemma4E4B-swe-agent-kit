@@ -398,3 +398,14 @@ scorer-like env differs). Decision: no change to the screening plan; keep public
   over the real lengths: ~4.1 h training, ~5-5.5 h session, ~10-11 quota h (user had 20 h). 1 epoch, not 2, leaves
   quota for the paired eval this week. Builder fix first: data glob limited to the SFT dataset (any other attached
   *.jsonl would have been read as rows).
+- 2026-11-19 training result (ozdogant/trainer-paid1r v1, COMPLETE 15:23 CET; session 4.40 h, ~8.8 quota h,
+  estimate from the log span): 52/52 steps, 1 epoch, no deadline stop, no non-finite loss; train 4.21 h (s/step
+  69 -> 434 with short-first order); peak 15.1 GiB on one L4. Loss (token-weighted per quarter of steps) 1.133,
+  1.156, 1.170, 1.193; mean grad norm 0.45, 0.30, 0.25, 0.22. One epoch means every batch is unseen, but the order
+  puts longer examples later, so this curve says nothing about learning either way; no held-out split (next run:
+  hold out ~5% of tasks for an eval loss). Adapter: 258 modules, 34.9 M params, 69.8 MB, sha256 e50b18d7b797...
+  Serving gate PASS (vLLM, exact QAT checkpoint): adapter listed, greedy output differs on 5/5 prompts, 24,020-token
+  prompt OK for both; there the base called read_file and the adapter answered in text (57 tokens; the prompt
+  allows either, one sample; watch the tool-call rate on dev). Decode 89.8 tok/s adapter vs 116.1 base (-23%, as in
+  the smoke). Next: adapter experiment (parent E014, one variable: this adapter), dev timing check and
+  /budget-check, then the paired eval.
