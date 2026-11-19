@@ -435,3 +435,29 @@ scorer-like env differs). Decision: no change to the screening plan; keep public
   Not yet checked: whether the training forward (transformers 5.13.1, no KV cache, E4B's shared-KV layers) equals
   vLLM's forward, and whether vLLM applies the adapter as trained (the serving gate only checks that outputs differ).
   Decision: E015 (adapter v1) dropped before eval. Next: train/serve parity check before any retrain.
+
+## 2026-11-19 Why adapter v1 loops: it learned the teacher's silent reads (investigation, no GPU)
+
+- Ruled out, with evidence:
+  - Harness: fixed (/workspace link); v2 reads work.
+  - Training rows: no duplicated turns (0/415); trained call already in context 10/3,041; teacher exact repeats 0/3,462.
+  - Prompt format at serving = training: argument order (template dictsort; base E4B already generates sorted
+    keys: 182 `end_line filepath start_line` reads in E014), thoughts in history (LiteLLM 1.83.14 keeps `reasoning`
+    in the body sent to vLLM, captured offline), no new turn after a tool response (template), `<|think|>` on
+    (adk_submission sends chat_template_kwargs.enable_thinking + thinking_token_budget 4096).
+  - Training forward (transformers 5.13.1 source from PyPI, sha256 53f0ea8a...): KV sharing via shared_kv_states,
+    sliding-window masks for local layers (SDPA skip only below the window), PLE from input_ids; text-only input
+    takes create_masks_for_generate.
+  - Gross adapter misapplication: vLLM gate log ignores only vision/audio tower modules (136 lines), loads
+    main_lora without warnings; adapter 516 bf16 tensors, 258 modules, ||BA|| 0.04-0.24, no anomalies. (vLLM's
+    GitHub v0.19.1 gemma4_mm.py lacks SupportsLoRA, unlike the deployed build, so source reading there is not
+    authoritative; numerical parity HF vs vLLM is still unmeasured.)
+- Cause (best supported): the teacher's style. DeepSeek V4 Pro reports 0 reasoning tokens on 716/3,266 turns (22%),
+  concentrated on reads (483/1,249 = 39%; run_command 8%, final 0%); median reasoning on the rest 33.5 tokens.
+  E4B base thinks on every call (median thought 695 chars). The served adapter copies the teacher's pattern by
+  tool: no thought on 88/174 reads (51%) and 1/85 commands, median thought 41 chars. Without its own reasoning E4B
+  continues surface patterns (paging, the previous call) instead of reading results: 36% exact repeats. Low
+  temperature (0.2) amplifies the majority choice. The Nov 19 issue analysis flagged terse thinking (26% empty,
+  p50 18 tokens) and kept it; that call was wrong for a 4B student.
+- Not excluded: a subtle HF-vs-vLLM numeric difference on top. Measure it inside the next training run (vLLM
+  prompt_logprobs vs HF loss on a few rows, base and adapter), no separate session.
