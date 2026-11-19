@@ -231,6 +231,8 @@ def run_split(args) -> int:
         server, model, adapters = vllm_server(args.bundle, args.model_path)
         models = server.create_model_registry(aliases=[model], model_prefix="openai/",
                                               api_key=os.environ.get("LOCAL_API_KEY", "EMPTY"))
+        if args.log_requests:  # DAgger: the student's own states, for teacher labels (training/dagger/label.py)
+            log_llm_requests(out / "requests", scorer_env.CURRENT_TASK, None)
     ec_file = next((c for n in ("eval_config.yaml", "eval_config.yml") if (c := args.bundle / n).is_file()), None)
     raw = (yaml.safe_load(ec_file.read_text()) or {}) if ec_file else {}
     ev = raw.get("evaluation", raw)
@@ -367,10 +369,12 @@ def main() -> int:
                    help="data without the dev canaries (training pool, validated by gold/empty beforehand); "
                         "check_git runs on the first task instead")
     r.add_argument("--log-requests", action="store_true",
-                   help="teacher training data: every LLM request and response per task under OUT/requests/")
+                   help="training data: every LLM request and response per task under OUT/requests/ (teacher runs, "
+                        "or student runs on the training pool for DAgger labels)")
     args = ap.parse_args()
     assert args.model_path or args.teacher_base, "--model-path (vLLM) or --teacher-base"
-    assert not args.log_requests or (args.keep_text and args.teacher_base), "--log-requests: teacher runs with --keep-text"
+    assert not args.log_requests or (args.keep_text and (args.teacher_base or args.split == "pool")), \
+        "--log-requests: teacher runs, or student runs on --split pool, with --keep-text (never dev or eval)"
     return run_split(args)
 
 
