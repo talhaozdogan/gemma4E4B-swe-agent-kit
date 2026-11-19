@@ -43,8 +43,9 @@ TOOL_NAMES = ("run_command", "read_file", "edit_file", "write_file", "get_status
 CALL_MARKUP = re.compile(r"<\|tool_call>|<tool_call\|>|\bcall:\s*(?:%s)\b" % "|".join(TOOL_NAMES))
 
 
-def vllm_server(bundle: Path, model_path: Path):
-    """The Getting Started notebook's VllmServer for this bundle (not started)."""
+def vllm_server(bundle: Path, model_path: Path, gpu_memory_utilization: float = 0.90):
+    """The Getting Started notebook's VllmServer for this bundle (not started). gpu_memory_utilization is the
+    scorer's 0.90 except for the trainer's parity check (prompt logprobs need ~4 GiB free per GPU)."""
     import torch
     from adk_submission import VllmConfig, VllmServer, discover_adapters
     from adk_submission.discovery import discover_declared_models
@@ -62,7 +63,7 @@ def vllm_server(bundle: Path, model_path: Path):
         model=str(model_path), port=8000, host="127.0.0.1", tool_call_parser="gemma4", reasoning_parser="gemma4",
         max_model_len=32768,
         dtype="bfloat16" if (torch.cuda.is_available() and torch.cuda.is_bf16_supported()) else "auto",
-        gpu_memory_utilization=0.90, enable_auto_tool_choice=True, enable_lora=bool(adapter_map),
+        gpu_memory_utilization=gpu_memory_utilization, enable_auto_tool_choice=True, enable_lora=bool(adapter_map),
         max_loras=max(1, len(adapter_map)), max_lora_rank=max(ranks) if ranks else 128,
         scheduler_reserve_full_isl=False, tensor_parallel_size=4 if gpus >= 4 else (2 if gpus >= 2 else 1),
         startup_timeout=60 * 20, extra_args=MODEL_VLLM_EXTRA_ARGS.get(model, ()),

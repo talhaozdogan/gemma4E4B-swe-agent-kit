@@ -223,25 +223,30 @@ try:
     REPORT['gate'].update(serving_check.checks('http://127.0.0.1:8000', 'main_lora', server.log_path, snap,
                                                (BUNDLE / 'prompts/system.md').read_text()))
     from tokenizers import Tokenizer
-    if 'DATA_FILES' in globals():  # train mode: parity with the trainer's HF loss, and the behaviour probe
+    if 'DATA_FILES' in globals():  # train mode: the behaviour probe, then parity with the trainer's HF loss
         base_id = next(m for m in REPORT['gate']['served'] if m != 'main_lora')
         rows = [json.loads(l) for f in DATA_FILES for l in open(f) if l.strip()]
-        hf_path = W / 'train-run' / 'parity_hf.json'
-        try:
-            REPORT['gate']['parity'] = serving_check.parity('http://127.0.0.1:8000', 'main_lora', base_id, rows,
-                                                            json.loads(hf_path.read_text()))
-        except Exception as e:
-            REPORT['gate']['parity'] = {'error': f'{type(e).__name__}: {e}'[:600]}
-        print('parity', json.dumps(REPORT['gate']['parity'], default=str)[:3000]); save_report()
         tk0 = Tokenizer.from_file(str(MODEL_PATH / 'tokenizer.json'))
         special = {n: tk0.token_to_id(n) for n in ('<|tool_response>', '<tool_response|>', '<turn|>')}
-        try:
+        try:  # on the scorer-config server, before parity (parity's prompt logprobs killed it on Nov 19)
             REPORT['gate']['behavior'] = serving_check.behavior_probe(
                 'http://127.0.0.1:8000', base_id, 'main_lora', rows,
                 lambda ids: tk0.decode(ids, skip_special_tokens=False), special)
         except Exception as e:  # a probe bug is reported, not counted as a behaviour failure
             REPORT['gate']['behavior'] = {'error': f'{type(e).__name__}: {e}'[:600], 'ok': None}
         print('behavior', json.dumps(REPORT['gate']['behavior'], default=str)); save_report()
+        # Parity on a second server at gpu_memory_utilization 0.70: at 0.90 the fp32 log_softmax of a 2048-token
+        # prefill chunk over the 262k vocabulary (2 GiB) ran out of memory and the server died (Nov 19)
+        shutil.copy(server.log_path, W / 'vllm-gate.log'); server.stop()
+        server, _, _ = ae.vllm_server(GB, MODEL_PATH, gpu_memory_utilization=0.70)
+        hf_path = W / 'train-run' / 'parity_hf.json'
+        try:
+            server.start()
+            REPORT['gate']['parity'] = serving_check.parity('http://127.0.0.1:8000', 'main_lora', base_id, rows,
+                                                            json.loads(hf_path.read_text()))
+        except Exception as e:
+            REPORT['gate']['parity'] = {'error': f'{type(e).__name__}: {e}'[:600]}
+        print('parity', json.dumps(REPORT['gate']['parity'], default=str)[:3000]); save_report()
         REPORT['gate']['PASS'] = bool(REPORT['gate'].get('PASS') and REPORT['gate']['behavior'].get('ok') is not False
                                       and not REPORT['gate']['parity'].get('gross_mismatch'))
     # Wire-format fidelity: what context vLLM builds from the scorer's OpenAI-format messages
@@ -266,7 +271,7 @@ try:
 except Exception as e:
     REPORT['gate']['error'] = f'{type(e).__name__}: {e}'[-3000:]
 finally:
-    shutil.copy(server.log_path, W / 'vllm-gate.log')
+    shutil.copy(server.log_path, W / ('vllm-gate-parity.log' if (W / 'vllm-gate.log').exists() else 'vllm-gate.log'))
     server.stop()
 save_report()
 print(json.dumps({k: v for k, v in REPORT['gate'].items() if k not in ('cmd', 'kv_cache_log')}, indent=1, default=str)[:5000])

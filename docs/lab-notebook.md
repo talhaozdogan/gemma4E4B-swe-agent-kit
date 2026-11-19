@@ -506,3 +506,25 @@ scorer-like env differs). Decision: no change to the screening plan; keep public
   the user (`!` command). Raw teacher runs copied from the session scratchpad to data/teacher/ (gitignored).
 - Next: env packs finish (CPU, free); v2 result tonight decides the student (v2 if its gate passes, else E014
   base); the rollout needs ~2.5-3 h of 4xL4 (~5-6 quota h, estimate) after the weekly reset, with the user's OK.
+
+## 2026-11-19 adapter v2 trained; its loop check moved into the DAgger rollout session
+
+- ozdogant/trainer-paid1r-actions v1 COMPLETE (4.4 h session, ~8.8 quota h; ~0.9 quota h left by my count, below a
+  separate probe session's need). Training: 52/52 steps, 410 rows, 170k trained (action) tokens; HF loss on the
+  trained tokens of the 4 parity rows base 0.28/0.51/0.66/0.45 -> adapter 0.18/0.26/0.37/0.25. Adapter sha256
+  dbb3af2dbbc3. Serving checks pass: adapter listed, 5/5 greedy outputs differ, a 24k-token prompt gets a tool call,
+  decode 90.2 vs base 116.7 tok/s.
+- Bug (mine): the vLLM parity check ran out of GPU memory and killed the server, so the behaviour probe (the check
+  that would have caught v1's loops) never ran. vLLM computes prompt logprobs as an fp32 log_softmax over each
+  2048-token prefill chunk x 262k vocabulary (2 GiB); at the scorer's gpu_memory_utilization 0.9 only 1.4 GiB was
+  free (vllm-gate.log, OutOfMemoryError in _get_prompt_logprobs_dict). The report says PASS because the probe's
+  `ok: None` (error) is not counted as a failure; v2 is NOT gated yet.
+- Fixes: trainer gate runs the behaviour probe first on the scorer-config server, then parity on a second server
+  at gpu_memory_utilization 0.70 (agent_eval.vllm_server takes the value; default stays 0.90).
+  kaggle/dagger-rollout: with an adapter, the session starts with the behaviour probe (48 turn starts from the
+  paid1r-actions rows; checked offline: 48 contexts from 24 rows); if v2 fails it or the probe errors, the server
+  restarts on E014 (no adapter) and E014 is the student. Pre-registered here; the choice and the numbers go to
+  provenance.json. No extra session needed for the gate.
+- E016-sft-paid1r-actions created (parent E014, variable: adapter v2 on the main agent; bundle identical to E015's).
+- pool-env-pack-s1 COMPLETE: 77/77 tasks valid (gold resolves), 74 deps envs, pool-env.tar.gz 2.9 GB +
+  pool-data.tar 0.8 GB, scorer_env sha 6e5f59e2 = tools/scorer_env.py. s2 still running.

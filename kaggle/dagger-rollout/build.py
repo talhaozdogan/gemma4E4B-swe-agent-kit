@@ -8,7 +8,12 @@ is kept, so training/dagger/label.py can ask the teacher for its next turn at ea
 (offline, after this session; the L4 sessions have no internet). Sampling is the bundle's own (the deployed
 policy's states). Concurrency > 1 with --time-scale as in the screens; timings here are not budget numbers.
 --hours stops starting new tasks after H hours so the output is saved (quota). Output: student.tgz (results,
-requests/, traces, patches), provenance.json, vllm.log, run.log. Writes kaggle/<name>/."""
+requests/, traces, patches), provenance.json, vllm.log, run.log. Writes kaggle/<name>/.
+
+With an adapter, the session first runs serving_check.behavior_probe (48 turn starts from the --probe-data SFT rows,
+base vs adapter on the same server, ~10 min): if the adapter fails it (think rate < 80% of base or repeat rate > base
++ 10 points) or the probe errors, the server restarts on the --fallback arm's bundle (no adapter) and that arm is the
+student. The choice and the probe numbers are in provenance.json (student_arm, probe)."""
 import argparse
 import hashlib
 import json
@@ -23,6 +28,8 @@ ap.add_argument("--hours", type=float, default=3.0)
 ap.add_argument("--name", default="dagger-rollout")
 ap.add_argument("--ids", type=Path, default=Path("data/dagger/ids.txt"))
 ap.add_argument("--packs", default="ozdogant/pool-env-pack-s1,ozdogant/pool-env-pack-s2")
+ap.add_argument("--probe-data", default="ozdogant/e4b-sft-paid1r-actions", help="SFT rows dataset for the probe")
+ap.add_argument("--fallback", default="E014-check-patch-skill", help="student arm if the adapter fails the probe")
 A = ap.parse_args()
 ROOT = Path(__file__).resolve().parent.parent.parent
 HERE = ROOT / "kaggle" / A.name
@@ -40,14 +47,24 @@ banned = set()
 for n in ("dev.txt", "eval.txt", "invalid.txt"):
     banned |= {l.split()[0] for l in (ROOT / "eval" / n).read_text().splitlines() if l.strip() and not l.startswith("#")}
 assert not banned & set(ids), "dev/eval task in the DAgger ids"
-TOOLS = {n: (ROOT / "tools" / n).read_text() for n in ("agent_eval.py", "scorer_env.py")}
-FILES = {str(p.relative_to(BUNDLE)): p.read_text() for p in sorted(BUNDLE.rglob("*"))
-         if p.is_file() and "adapters" not in p.relative_to(BUNDLE).parts and "__pycache__" not in p.parts}
+TOOLS = {n: (ROOT / "tools" / n).read_text() for n in ("agent_eval.py", "scorer_env.py", "serving_check.py")}
+
+
+def bundle_files(b: Path) -> dict:
+    return {str(p.relative_to(b)): p.read_text() for p in sorted(b.rglob("*"))
+            if p.is_file() and "adapters" not in p.relative_to(b).parts and "__pycache__" not in p.parts}
+
+
+FILES = bundle_files(BUNDLE)
 src_file = ROOT / "experiments" / A.arm / "adapter-source.json"
 ADAPTER = json.loads(src_file.read_text()) if src_file.exists() else None
+FALLBACK_FILES = None
 if ADAPTER:
     assert {"adapter", "kernel", "path", "sha256"} <= set(ADAPTER), ADAPTER
     assert f"adapter: {ADAPTER['adapter']}" in FILES["agent.yaml"], "agent.yaml does not declare the adapter"
+    FALLBACK_FILES = bundle_files(ROOT / "experiments" / A.fallback / "bundle")
+    assert "adapter:" not in FALLBACK_FILES["agent.yaml"], "the fallback arm must be adapter-free"
+    assert not (ROOT / "experiments" / A.fallback / "adapter-source.json").exists(), A.fallback
 commit = subprocess.run(["git", "rev-parse", "--short", "HEAD"], cwd=ROOT, capture_output=True, text=True).stdout.strip()
 if subprocess.run(["git", "status", "--porcelain", "--untracked-files=no"], cwd=ROOT, capture_output=True,
                   text=True).stdout.strip():
@@ -56,12 +73,15 @@ PROVENANCE = {"kind": "DAgger student rollouts on training-pool tasks (states fo
               "adapter": ADAPTER, "git_commit": commit, "ids_sha256": hashlib.sha256((ROOT / A.ids).read_bytes()).hexdigest()[:16],
               "task_sources": ["nebius/SWE-rebench filtered (cc-by-4.0)", "nebius/SWE-rebench-V2 train (cc-by-4.0)"],
               "statements": "training/pool/statements.py (PR title + body, dev format)",
-              "budget": {"concurrency": A.concurrency, "time_scale": A.time_scale}}
+              "budget": {"concurrency": A.concurrency, "time_scale": A.time_scale},
+              "fallback_arm": A.fallback if ADAPTER else None}
 
 write = "\n".join([
     "TOOLS = " + repr(TOOLS),
     "FILES = " + repr(FILES),
     "ADAPTER = " + repr(ADAPTER),
+    "FALLBACK_FILES = " + repr(FALLBACK_FILES),
+    "PROBE_DATA = " + repr(A.probe_data.split("/")[-1]),
     "IDS = " + repr(ids),
     "PROVENANCE = " + repr(PROVENANCE),
     r'''import tarfile
@@ -113,6 +133,38 @@ server, startup_s, cmd = ae.serve(B, MODEL_PATH)
 (W / 'server_info.json').write_text(json.dumps({'vllm_cmd': cmd, 'startup_s': round(startup_s),
                                                  'vllm_version': version('vllm'), 'log': server.log_path}, indent=1))
 print('server up in', round(startup_s), 's', flush=True)
+if ADAPTER:  # behaviour probe (serving_check.behavior_probe): the student must not be a looping adapter
+    import serving_check
+    from tokenizers import Tokenizer
+    rows_files = [f for f in sorted(glob.glob(f'/kaggle/input/**/{PROBE_DATA}/**/*.jsonl', recursive=True))
+                  if not f.endswith('tasks.jsonl')]
+    t = time.time()
+    try:
+        assert rows_files, f'no probe rows ({PROBE_DATA}) attached'
+        rows = [json.loads(l) for f in rows_files for l in open(f) if l.strip()]
+        tk0 = Tokenizer.from_file(str(MODEL_PATH / 'tokenizer.json'))
+        special = {n: tk0.token_to_id(n) for n in ('<|tool_response>', '<tool_response|>', '<turn|>')}
+        served = [m['id'] for m in serving_check._get('http://127.0.0.1:8000/v1/models')['data']]
+        base_id = next(m for m in served if m != ADAPTER['adapter'])
+        probe = serving_check.behavior_probe('http://127.0.0.1:8000', base_id, ADAPTER['adapter'], rows,
+                                             lambda ids: tk0.decode(ids, skip_special_tokens=False), special)
+        del rows
+    except Exception as e:  # unknown behaviour: do not spend the session on it
+        probe = {'error': f'{type(e).__name__}: {e}'[:600], 'ok': None}
+    probe['seconds'] = round(time.time() - t)
+    PROVENANCE['probe'] = probe
+    print('PROBE', json.dumps(probe, default=str), flush=True)
+    if probe.get('ok') is not True:
+        shutil.copy(server.log_path, W / 'vllm-probe.log'); server.stop()
+        B = W / 'bundle-fallback'
+        for rel, src in FALLBACK_FILES.items():
+            (B / rel).parent.mkdir(parents=True, exist_ok=True); (B / rel).write_text(src)
+        PROVENANCE.update(student_arm=PROVENANCE['fallback_arm'], adapter=None)
+        server, startup_s, cmd = ae.serve(B, MODEL_PATH)
+        (W / 'server_info.json').write_text(json.dumps({'vllm_cmd': cmd, 'startup_s': round(startup_s),
+                                                         'vllm_version': version('vllm'), 'log': server.log_path}, indent=1))
+        print('adapter failed the probe: student is', PROVENANCE['student_arm'], '| server up in', round(startup_s), 's', flush=True)
+(W / 'provenance.json').write_text(json.dumps(PROVENANCE, indent=1, default=str))
 OUT = W / 'student'
 log = W / 'run.log'
 argv = [sys.executable, str(W / 'agent_eval.py'), 'run', '--bundle', str(B), '--data', str(POOL), '--model-path', str(MODEL_PATH),
@@ -152,7 +204,7 @@ print(f'resolved {sum(r["resolved"] for r in rows)}/{len(rows)}, ran {len(ran)},
 
 finish = r'''shutil.copy(server.log_path, W / 'vllm.log'); server.stop()
 PROVENANCE.update(session_h=round((time.time() - T0) / 3600, 2), tasks_run=len(RUN_IDS))
-(W / 'provenance.json').write_text(json.dumps(PROVENANCE, indent=1))
+(W / 'provenance.json').write_text(json.dumps(PROVENANCE, indent=1, default=str))
 shutil.copy(W / 'provenance.json', OUT / 'provenance.json')
 files = [p for p in OUT.rglob('*') if p.is_file()]
 with tarfile.open(W / 'student.tgz', 'w:gz') as tf:  # one archive: the output listing is paged
@@ -160,7 +212,7 @@ with tarfile.open(W / 'student.tgz', 'w:gz') as tf:  # one archive: the output l
 with tarfile.open(W / 'student.tgz') as tf:
     n = sum(1 for m in tf.getmembers() if m.isfile())
 assert n == len(files), (n, len(files))
-shutil.rmtree(OUT); shutil.rmtree(POOL, ignore_errors=True); shutil.rmtree(B / 'adapters', ignore_errors=True)
+shutil.rmtree(OUT); shutil.rmtree(POOL, ignore_errors=True); shutil.rmtree(W / 'bundle' / 'adapters', ignore_errors=True)
 print(f'student.tgz {n} files, {(W / "student.tgz").stat().st_size / 1e6:.1f} MB | session {(time.time() - T0) / 3600:.2f} h')'''
 
 cells = [f"# {A.name}: DAgger student rollouts, arm {A.arm}, {len(ids)} pool tasks, concurrency {A.concurrency}\n"
@@ -176,11 +228,12 @@ nb = {"nbformat": 4, "nbformat_minor": 5,
 (HERE / "kernel-metadata.json").write_text(json.dumps({
     "id": f"ozdogant/{A.name}", "title": A.name, "code_file": "notebook.ipynb", "language": "python",
     "kernel_type": "notebook", "is_private": True, "enable_gpu": True, "enable_tpu": False, "enable_internet": False,
-    "dataset_sources": ["metric/gemma-4-developer-agent-wheelhouse"],
+    "dataset_sources": ["metric/gemma-4-developer-agent-wheelhouse"] + ([A.probe_data] if ADAPTER else []),
     "competition_sources": ["gemma-4-developer-agent"],
     "kernel_sources": A.packs.split(",") + ([ADAPTER["kernel"]] if ADAPTER else []),
     "model_sources": ["google/gemma-4/Other/gemma-4-e4b-it-qat-w4a16-ct/2"],
     "docker_image": "gcr.io/kaggle-private-byod/python@sha256:37c64f7dd9c54116ecd1bcc88817c5469b88387388fade02bfa8bf3fc647d461",
     "machine_shape": "NvidiaL4",
 }, indent=2))
-print("wrote", HERE, "| arm", A.arm, "| adapter", (ADAPTER or {}).get("sha256", "none")[:12], "| tasks", len(ids))
+print("wrote", HERE, "| arm", A.arm, "| adapter", (ADAPTER or {}).get("sha256", "none")[:12], "| tasks", len(ids),
+      "| probe then fallback", A.fallback if ADAPTER else "-")

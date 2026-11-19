@@ -1,0 +1,34 @@
+id: E016-sft-paid1r-actions
+created: 2026-11-19
+parent: E014-check-patch-skill
+variable: "LoRA adapter main_lora on the main agent (trainer-paid1r-actions v1, adapter v2: r16 alpha16, 1 epoch, 52 steps on data/sft/paid1r-actions.jsonl = the same 154 teacher-resolved training-pool tasks as E015 with the loss on tool calls only, thoughts masked; adapter_model.safetensors sha256 dbb3af2dbbc3); agent.yaml gains `adapter: main_lora`, nothing else changes (sub-agent stays on the base model)"
+hypothesis: "Eval +1 to +4 tasks over E014 (16/87 in screen-skills). Adapter v1 (E015) copied the teacher's silent reads (no thought before a call), lost E4B's own reasoning and looped (36% exact repeats). With the loss only on the actions, E4B keeps its own thinking and learns the teacher's tool choices and arguments (fresh views before edits, short calls, check-patch before submit). Off-policy covariate shift remains (the student never saw its own mistakes in training); DAgger (kaggle/dagger-rollout) addresses that next. Risks: decode 23% slower (90 vs 116.7 tok/s, serving gate) against the 4 min cap; loops may persist."
+stop_rule: "Gate first: the behaviour probe (serving_check.behavior_probe, 48 turn starts) must pass (adapter think rate >= 80% of base, repeat rate <= base + 10 points); it failed to run in the trainer session (vLLM OOM in the parity check before it). Then dev: stop if /budget-check is not SAFE at max_time_minutes 4, tool calls per task fall below half of E014 dev, more no-patch endings than E014 dev, or exact repeats of the previous call above 10%. After eval: drop if eval is 2+ below an in-session E014 control."
+target: kaggle
+splits: [dev, eval]     # dev first, concurrency 1 (scorer timings for /budget-check, traces); eval only if dev passes
+seeds: [0]
+
+environment:
+  git_sha: ""
+  bundle_sha256: ""
+  model: gemma-4-e4b-it-qat-w4a16-ct
+  model_revision: "kaggle models google/gemma-4/other/gemma-4-e4b-it-qat-w4a16-ct/2"
+  adapter_sha256: "dbb3af2dbbc36379a85a72d8adb31859ffc80366e25dfbc4b643af99f17a7264"
+  wheelhouse_version: "swegemma 0.2.11, adk-submission 0.2.13, google-adk 1.36.1"
+  sandbox_python: "3.13.13"
+  scorer_env_sha: ""
+  deps_envs: []
+  canaries_passed: false
+  vllm_version: "0.19.1"
+  eval_config: {timeout_seconds: 60, max_tool_calls: 40, max_time_minutes: 4, max_turns: 50}
+  sampling: {temperature: 0.2, top_p: 0.95, max_output_tokens: 16384, thinking_budget: 4096, include_thoughts: true}
+  hardware: kaggle-L4x4
+
+results:
+  trainer: {kernel: "ozdogant/trainer-paid1r-actions v1", steps: "52/52", session_h: 4.4, rows: 410, trained_tokens: 170205,
+            parity_hf_nll_trained_tokens: "base 0.28-0.66 -> adapter 0.17-0.37 (4 rows)",
+            gate: "load, 5/5 greedy differ, 24k-token prompt ok (tool call), decode 90.2 vs base 116.7 tok/s",
+            parity_vllm: "not measured: prompt_logprobs OOM at gpu_memory_utilization 0.9 killed the server",
+            behaviour_probe: "not run (server down)"}
+verdict: ""
+decision: ""
