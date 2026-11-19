@@ -261,8 +261,10 @@ cmd = [sys.executable, str(W / 'train_lora.py'), '--model', str(MODEL_PATH), '--
        '--lr', ''' + repr(str(a.lr)) + r''', '--epochs', ''' + repr(str(a.epochs)) + r''', '--rank', ''' + repr(str(a.rank)) + r''',
        '--alpha', ''' + repr(str(a.alpha)) + r''', '--grad-accum', ''' + repr(str(a.grad_accum)) + r''']
 for f in DATA_FILES: cmd += ['--data', f]
-p = subprocess.run(cmd, capture_output=True, text=True)
-print(p.stdout[-12000:]); print(p.stderr[-6000:])
+p = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, bufsize=1)
+for line in p.stdout:  # streamed, so `kaggle kernels logs -f` shows each step while the session runs
+    print(line, end='', flush=True)
+p.wait()
 REPORT['train'] = {'returncode': p.returncode, 'seconds': round(time.time() - t), 'data_files': DATA_FILES}
 if (W / 'train-run' / 'report.json').exists():
     REPORT['train']['report'] = json.loads((W / 'train-run' / 'report.json').read_text())
