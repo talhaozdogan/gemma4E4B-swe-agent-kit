@@ -353,3 +353,15 @@ scorer-like env differs). Decision: no change to the screening plan; keep public
   tasks whose agent errors were DeepSeek "Insufficient Balance" (36) or its low-balance concurrency limit (3); all
   were unresolved or not submitted, so none is in paid1.jsonl. Same bundle, teacher, gold re-check and canary.
   Key embedded in the private kernel only; local notebook rebuilt without it (checked).
+- 2026-11-19 quality check of paid1.jsonl (131 tasks, 2,935 teacher calls; scratchpad qc.py/qc2.py/qc3.py, read-only).
+  Good: 122/131 patches touch exactly the gold files (size ratio to gold p50 1.0); all 131 submit; check-patch after
+  the last edit 123/131, a test or python run after it 119/131; no full-suite pytest, pip install, write_file
+  overwrite, repeated identical call, CJK text or unparsable tool args; 109 repos, max 3 per repo, top 10 tasks hold
+  21% of trained tokens. Loss masks: labels equal input_ids on 2,710 trained spans, each starting at a thought, tool
+  call or final answer and ending at <|tool_response> or <turn|>; no tool output inside a trained span.
+  Issues: (1) search_similar_code errors on every training repo (143/143 calls, 96 tasks; no embeddings index for
+  pool repos): masked, but the context shows it failing and the teacher falls back to grep, while it works in the
+  scorer. (2) 53/247 edits (21%) had no view of the file since its last read, against the bundle's re-read rule
+  (teacher edit errors 4%). (3) Thinking is terse: 26% of turns empty, p50 18 tokens. (4) Median 20 calls per task,
+  p90 37 (E4B cap 40 calls, 4 min): budget-check the adapter. (5) 72 masked run_command calls are failing
+  repro/test runs, some deliberate. (6) 34/131 statements name a gold file; none contain a diff.
