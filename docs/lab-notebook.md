@@ -385,3 +385,10 @@ scorer-like env differs). Decision: no change to the screening plan; keep public
   trained spans, no tool output inside one); spot checks of 3 stale edits and 2 unchecked submits correct. Kept
   unchanged, by decision: search_similar_code calls (already masked), terse thinking, failing-command masks, PR
   statements. Timing gate after training added to docs/context/plan.md. paid1.jsonl kept for comparison.
+- 2026-11-19 re-run result (ozdogant/teacher-pilot-r1 v1, COMPLETE ~1 h): 39/39 valid (envs 0 failed, gold 39/39);
+  canary PASS (0/3 resolved, logs OK); main 23/36 resolved; no balance errors, no _unknown. Teacher over the 245
+  unique tasks (the 39 counted from r1 only): 158 resolved (64%) = 135 from paid1 + 23 from r1; 4 of them dropped by
+  the weak-fix filters.
+  Convert (6 runs, rule masks on) -> data/sft/paid1r.jsonl: 154 tasks in 127 repos (max 3 per repo), 415 examples,
+  5.55 M tokens, 536,131 trained; masked stale_edit 63, submit_unchecked 9, tool_error 260; no task from two runs;
+  one teacher (deepseek-v4-pro), one bundle sha. This is the training set unless the user decides otherwise.
