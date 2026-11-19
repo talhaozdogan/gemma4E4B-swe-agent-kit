@@ -472,3 +472,6 @@ scorer-like env differs). Decision: no change to the screening plan; keep public
   probe at 48 turn starts (adapter think rate >= 80% of base, repeats <= base + 10 points), and train/serve parity
   (vLLM prompt logprobs vs HF loss on 4 rows, base and adapter; > 0.15 nats fails). Offline test with a fake
   server: teacher next turns think 0.90 / repeat 0; a v1-like adapter 0 / 1.0 -> fail.
+- 2026-11-19 trainer-paid1r-actions v1 pushed (user: 9 h 40 min quota left): v1 timeline (last step start 4.15 h,
+  training end 4.27 h, gate end 4.39 h) + ~8 min of new checks -> ~4.52 h session, ~9.05 quota h (estimate). Step
+  cutoff 4.25 h instead of 5 h: a normal run still trains all 52 steps; worst case ~4.63 h (~9.26 quota h) < 9.67.
