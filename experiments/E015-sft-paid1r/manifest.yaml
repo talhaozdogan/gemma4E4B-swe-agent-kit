@@ -24,6 +24,7 @@ environment:
   sampling: {temperature: 0.2, top_p: 0.95, max_output_tokens: 16384, thinking_budget: 4096, include_thoughts: true}
   hardware: kaggle-L4x4
 
-results: {}
+results:
+  dev-s0: {note: "e015-dev v1 harness bug (read_file broken at concurrency 1); v2 stopped by the guard after 7 tasks: 0 patches, 0 resolved; loops (36% exact repeat of the previous call vs E014 1%)"}
 verdict: ""
-decision: ""
+decision: "drop (adapter v1 fails the dev stop rule: no patches, call loops); no eval run"

@@ -423,3 +423,15 @@ scorer-like env differs). Decision: no change to the screening plan; keep public
   via $PWD; the blind-skill check now runs at every concurrency). Separately, the adapter looped on those errors
   and on good results (the same `find` 39 times after it returned the path; one trace paged read_file over a
   missing file 40 times). A loop on a broken tool is not a verdict on the adapter; v2 shows whether it persists.
+- 2026-11-19 e015-dev v2 ERROR after 24 min (~0.8 quota h; dev runs total ~1.6): the read fix works (read_file
+  ok again), but the guard stopped it again: 0/8 patches; endings ContextWindowExceeded 4, turn cap 3. The adapter
+  loops. Over v1 + v2 traces (dev): exact repeat of the previous call 36% of calls (E014 base dev 1%, teacher
+  training tasks 0/3,462); agent steps with no text 32% (E014 0%, teacher turns with no reasoning and no text 22%).
+  Repeats in empty steps 53%, in steps with a thought 23% (v1 copied its previous thought verbatim after the tool
+  result had changed). Examples: the same out-of-range read_file 48 times after "start_line (700) cannot be greater
+  than end_line (100)"; routing.py paged in 150-line reads to 4,600 lines until the context overflowed; 22 identical
+  edits to a test file. Training rows checked: no repeated model turns (0/415), trained span already in context
+  4/3,041, its tool call 10/3,041; layout matches the serving render. So the copying is not in the data.
+  Not yet checked: whether the training forward (transformers 5.13.1, no KV cache, E4B's shared-KV layers) equals
+  vLLM's forward, and whether vLLM applies the adapter as trained (the serving gate only checks that outputs differ).
+  Decision: E015 (adapter v1) dropped before eval. Next: train/serve parity check before any retrain.
