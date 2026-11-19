@@ -349,3 +349,7 @@ scorer-like env differs). Decision: no change to the screening plan; keep public
   (training/sft/convert.py, 4 runs) -> data/sft/paid1.jsonl: 131 tasks used, 360 examples, 4.82 M tokens, 0.50 M
   trained; drops 109 unresolved, 1 not submitted, 2 patch bloat, 2 no gold file, 2 examples over 32k. Next: re-run
   the 36 balance-hit tasks after a top-up (estimate ~$2-3), stage the dataset, train (needs GPU quota OK).
+- Re-run pushed 2026-11-19 (user topped up): ozdogant/teacher-pilot-r1 v1, data/pool/paid2/ids.txt = the 39 paid1
+  tasks whose agent errors were DeepSeek "Insufficient Balance" (36) or its low-balance concurrency limit (3); all
+  were unresolved or not submitted, so none is in paid1.jsonl. Same bundle, teacher, gold re-check and canary.
+  Key embedded in the private kernel only; local notebook rebuilt without it (checked).
