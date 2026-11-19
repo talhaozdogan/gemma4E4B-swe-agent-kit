@@ -182,14 +182,14 @@ def run_split(args) -> int:
     out.mkdir(parents=True, exist_ok=False)
     ids = [l.strip() for l in args.ids.read_text().splitlines() if l.strip() and not l.startswith("#")]
 
-    if args.concurrency > 1 and "skills:" in (args.bundle / "agent.yaml").read_text():
+    if "skills:" in (args.bundle / "agent.yaml").read_text():
         # Skill scripts run from a temp dir inside the task's sandbox (`cd <workspace> && python3 wrapper`); without the
-        # /workspace link they must find the repo through $PWD (find_repo in agent/skills/*/scripts, checked on the dev
-        # tasks by tools/skill_check.py at concurrency 4).
+        # /workspace link (disabled below at every concurrency) they must find the repo through $PWD (find_repo in
+        # agent/skills/*/scripts, checked on the dev tasks by tools/skill_check.py at concurrency 4).
         blind = [str(p.relative_to(args.bundle)) for p in (args.bundle / "skills").rglob("*.py")
                  if "/workspace" in p.read_text() and 'os.environ.get("PWD")' not in p.read_text()]
         if blind:
-            raise SystemExit(f"skill scripts that only know /workspace need --concurrency 1: {blind}")
+            raise SystemExit(f"skill scripts must find the repo via $PWD, not only /workspace: {blind}")
     wheels = scorer_env.apply(args.data)
     canaries = [] if args.skip_canaries else scorer_env.CANARIES  # training-pool data has no dev canaries
     scorer_env.prepare(args.data, sorted(set(ids) | set(canaries)))
@@ -197,16 +197,19 @@ def run_split(args) -> int:
     scorer_env.check_git(args.data, *([ids[0]] if args.skip_canaries else []))
     if canaries:
         scorer_env.check_canaries(args.data, wheels, out / "canaries", canaries)
-    if args.concurrency > 1:
-        # swegemma's file tools resolve Path('/workspace'), so a link that follows the latest exec sends read_file and
-        # edit_file into another task's sandbox (screen-1031 lost its first session to this). Without the link,
-        # '/workspace' stays literal and each sandbox maps it to its own workspace, as before dd1d160.
-        scorer_env._point_workspace = lambda ws: None
-        link = Path("/workspace")
-        if link.is_symlink():
-            link.unlink()
-        assert Path("/workspace").resolve() == Path("/workspace") and not link.exists(), "/workspace must not exist"
-        print(f"concurrency {args.concurrency}: /workspace link disabled", flush=True)
+    # No /workspace link at any concurrency. swegemma's file tools resolve Path('/workspace'). At concurrency > 1 a
+    # link that follows the latest exec sends read_file and edit_file into another task's sandbox (screen-1031 lost
+    # its first session to this). At concurrency 1 it breaks every read: the resolved path
+    # /tmp/swegemma_sandbox_<id>/workspace/<f> starts with /tmp/, which SubprocessManager.copy_from maps into the
+    # sandbox's own tmp dir ("Source path ... not found in sandbox"; e015-dev v1, 48/48 read_file calls failed).
+    # Without the link, '/workspace' stays literal and each sandbox maps it to its own workspace, as before dd1d160.
+    # The real scorer (Docker) has a real /workspace.
+    scorer_env._point_workspace = lambda ws: None
+    link = Path("/workspace")
+    if link.is_symlink():
+        link.unlink()
+    assert Path("/workspace").resolve() == Path("/workspace") and not link.exists(), "/workspace must not exist"
+    print(f"concurrency {args.concurrency}: /workspace link disabled", flush=True)
 
     if args.teacher_base:  # diagnostic only: the bundle's model alias served by an OpenAI-compatible teacher endpoint
         from adk_submission import ModelRegistry

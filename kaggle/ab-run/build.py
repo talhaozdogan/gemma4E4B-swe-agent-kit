@@ -5,7 +5,8 @@ Kaggle 4xL4, offline, scorer_env from the scorer-env-pack kernel, Getting Starte
 each arm runs in turn (dev keeps traces, eval keeps scores only); arms share the vLLM server when their serving
 commands match. Concurrency 1 reproduces the scorer (E001 baseline settings; timings valid for /budget-check).
 Concurrency > 1 is for screening only: put the parent in the same session as a control arm. agent_eval disables
-the /workspace link at concurrency > 1 (it sent file tools into other sandboxes); skill scripts must then find the repo via $PWD.
+the /workspace link at every concurrency (at > 1 it sent file tools into other sandboxes; at 1 it broke every
+read_file); skill scripts must find the repo via $PWD.
 --hours stops starting new tasks after H hours so the session ends cleanly and its output is saved (quota).
 Writes kaggle/ab-run/<name>/ (notebook + kernel-metadata.json, kernel ozdogant/<name lowercased>).
 LoRA arms: experiments/<id>/adapter-source.json = {"adapter": "main_lora", "kernel": "ozdogant/trainer-<name>",

@@ -414,3 +414,12 @@ scorer-like env differs). Decision: no change to the screening plan; keep public
   14:30 UTC, dev only, concurrency 1 (scorer timings), seed 0, no new task after 1.5 h (session <= ~1.6 h, <= ~3.2
   quota h). Stop rule before eval: /budget-check not SAFE at 4 min, calls per task below half of E014 dev, or more
   no-patch endings than E014 dev.
+- 2026-11-19 e015-dev v1 ERROR after 24 min (~0.8 quota h): the notebook's guard stopped it (none of the first 8
+  tasks produced a patch). Harness bug, not the scorer: at concurrency 1 the /workspace symlink (scorer_env since
+  dd1d160) makes swegemma's read_file resolve to /tmp/swegemma_sandbox_<id>/workspace/<f>, which copy_from maps into
+  the sandbox's tmp dir, so 48/48 read_file calls failed ("Source path ... not found in sandbox") while find showed
+  the file. No concurrency-1 task run since dd1d160 (screens and teacher runs used 2-6, link off), so earlier data
+  and training rows are unaffected. Fix: agent_eval disables the link at every concurrency (skills find the repo
+  via $PWD; the blind-skill check now runs at every concurrency). Separately, the adapter looped on those errors
+  and on good results (the same `find` 39 times after it returned the path; one trace paged read_file over a
+  missing file 40 times). A loop on a broken tool is not a verdict on the adapter; v2 shows whether it persists.
