@@ -365,3 +365,15 @@ scorer-like env differs). Decision: no change to the screening plan; keep public
   (teacher edit errors 4%). (3) Thinking is terse: 26% of turns empty, p50 18 tokens. (4) Median 20 calls per task,
   p90 37 (E4B cap 40 calls, 4 min): budget-check the adapter. (5) 72 masked run_command calls are failing
   repro/test runs, some deliberate. (6) 34/131 statements name a gold file; none contain a diff.
+- 2026-11-19 issue analysis for paid1 (scratchpad qc4.py; E4B evidence from all dev-split traces in eval/results,
+  1,537 edit_file calls): E4B edit failures 28% right after a read_file of the file, 39% from an older view, 49%
+  right after an edit of it (includes retries); old_string <= 5 lines 29% vs > 5 lines 41%. Teacher edits: stale
+  (no view since the last read of another file) 52/247 = 21% vs E4B's own 12% (45 copyable from an earlier output in
+  context, 7 not); old_string > 5 lines 30% vs E4B's own 38%; 8/131 submits without check-patch after the last edit.
+  Teacher thinking sits at decisions (reasoning tokens p50/p90: edit 52/725, run_command 33/441, read_file 11/162,
+  final answer 0/19). Output tokens per call: teacher p50 117 vs E4B (E014 dev) 393; per task 3.9k vs 6.5k. Time
+  per call estimate for a teacher-like adapter ~4.8 s (E014 6.9 s at 393 tokens; adapter decode 90 tok/s): p50 20
+  calls ~1.6 min, p90 37 calls ~3.0 min vs the 4 min cap; with E4B's own verbosity p90 ~4.9 min. Masked failing
+  run_command calls (72): 30 bug-reproducing tracebacks, 9 failing tests, 10 grep no match, ~13 real mistakes (path,
+  import, own script), 10 mixed. Statement kind: teacher resolves PR 107/190, issue 29/55; calls p50 19 vs 22.
+  E010 (grep-localize) earlier cut search_similar_code use 35 -> 14 with no score change.
