@@ -11,6 +11,11 @@ checks() runs against a server started with that adapter in the bundle (agent_ev
 the scorer's): greedy outputs on 5 fixed prompts, base vs adapter; one ~28k-token agent-style prompt with tools;
 decode tokens/s with and without the adapter; KV cache lines from the server log.
 PASS = server up with the adapter listed, >= 1 of 5 greedy outputs differ, the long prompt completes.
+
+After adapter v1 (Nov 19) passed checks() yet had stopped thinking on reads and looped on dev, the trainer's gate
+also runs parity() (vLLM prompt logprobs vs train_lora's HF loss on the same rows, base and adapter) and
+behavior_probe() (48 turn starts from SFT rows: think rate and verbatim repeats of the previous call, base vs
+adapter). Both talk to the completions endpoint with token ids, so the prompt is exactly the training context.
 """
 import json
 import re
@@ -230,4 +235,110 @@ def checks(base: str, adapter: str, server_log: str, snapshot: Path, system: str
     log = Path(server_log).read_text(errors="replace") if Path(server_log).exists() else ""
     res["kv_cache_log"] = [l.strip()[-160:] for l in log.splitlines() if re.search(r"KV cache|Maximum concurrency", l)][:6]
     res["PASS"] = bool(res["adapter_listed"] and res["greedy_differ"] >= 1 and longs.get("adapter", {}).get("ok"))
+    return res
+
+
+# --------------------------------------------------------------------------------------------------------------
+# Train/serve parity and a behaviour probe (added after adapter v1, Nov 19: it passed checks() but had stopped
+# thinking on reads and repeated its own calls; lab notebook 2026-11-19)
+# --------------------------------------------------------------------------------------------------------------
+
+def prompt_nll(base: str, model: str, ids: list, labels: list) -> tuple[float, int, int]:
+    """vLLM's mean next-token loss over the labelled positions of a token sequence (prompt_logprobs), the quantity
+    train_lora.example_loss computes. Returns (mean nll, positions scored, positions vLLM did not report)."""
+    r = _post(f"{base}/v1/completions", {"model": model, "prompt": ids, "max_tokens": 1, "temperature": 0,
+                                         "prompt_logprobs": 0})
+    pl = r["choices"][0].get("prompt_logprobs") or []
+    tot, n, miss = 0.0, 0, 0
+    for t in range(1, len(ids)):
+        if labels[t] == -100:
+            continue
+        e = (pl[t] or {}).get(str(ids[t])) if t < len(pl) else None
+        if e is None:
+            miss += 1
+            continue
+        tot -= e["logprob"] if isinstance(e, dict) else float(e)
+        n += 1
+    return tot / max(n, 1), n, miss
+
+
+def parity(base: str, adapter: str, base_model: str, rows: list, hf: list) -> dict:
+    """Compare vLLM's loss on the served base and adapter with train_lora's HF loss on the same rows
+    (parity_hf.json). Small differences are kernel and int4 rounding; a gross one means the served adapter or the
+    served model is not what was trained."""
+    by_id = {r["id"]: r for r in rows}
+    out = []
+    for h in hf:
+        r, rec = by_id[h["id"]], dict(h)
+        for name, key in ((base_model, "vllm_base"), (adapter, "vllm_adapter")):
+            nll, n, miss = prompt_nll(base, name, r["input_ids"], r["labels"])
+            rec[key], rec[key + "_missing"] = round(nll, 5), miss
+        rec["diff_base"] = round(rec["vllm_base"] - h["nll_base"], 5)
+        rec["diff_adapter"] = round(rec["vllm_adapter"] - h["nll_adapter"], 5)
+        rec["gain_hf"] = round(h["nll_base"] - h["nll_adapter"], 5)
+        rec["gain_vllm"] = round(rec["vllm_base"] - rec["vllm_adapter"], 5)
+        out.append(rec)
+    worst = max((abs(x) for r in out for x in (r["diff_base"], r["diff_adapter"])), default=None)
+    return {"rows": out, "max_abs_diff": worst, "gross_mismatch": worst is not None and worst > 0.15}
+
+
+CALL_RE = re.compile(r"<\|tool_call>(call:.*?)<tool_call\|>", re.S)
+
+
+def probe_contexts(rows: list, special: dict, n: int = 48, lo: int = 6_000, hi: int = 28_000) -> list:
+    """Turn starts inside agent runs: positions right after a tool response block (not followed by another one),
+    near 1/2 and 4/5 of rows of lo..hi tokens, in row-id order. Each is (row id, position)."""
+    tr_open, tr_close = special["<|tool_response>"], special["<tool_response|>"]
+    ctx = []
+    for r in sorted(rows, key=lambda r: r["id"]):
+        ids = r["input_ids"]
+        if not lo <= len(ids) <= hi:
+            continue
+        starts = [p for p in range(1, len(ids)) if ids[p - 1] == tr_close and ids[p] != tr_open]
+        for frac in (0.5, 0.8):
+            if starts:
+                p = min(starts, key=lambda q: abs(q - frac * len(ids)))
+                if (r["id"], p) not in ctx:
+                    ctx.append((r["id"], p))
+        if len(ctx) >= n:
+            break
+    return ctx[:n]
+
+
+def behavior_probe(base: str, base_model: str, adapter: str, rows: list, decode, special: dict, n: int = 48,
+                   max_tokens: int = 2048) -> dict:
+    """At real turn starts, does the model still think before acting, and does it repeat the previous call
+    verbatim? Base and adapter generate the next turn (temperature 0.2, top_p 0.95 as in the bundle) from the
+    same contexts. ok = adapter thinks at >= 80% of base's rate and repeats at most 10 points more often."""
+    from concurrent.futures import ThreadPoolExecutor
+
+    by_id = {r["id"]: r for r in rows}
+    ctx = probe_contexts(rows, special, n)
+    stops = [special["<|tool_response>"], special["<turn|>"]]
+
+    def one(model, i, rid, p):
+        ids = by_id[rid]["input_ids"]
+        prev = CALL_RE.findall(decode(ids[max(0, p - 8000):p]))
+        r = _post(f"{base}/v1/completions", {"model": model, "prompt": ids[:p], "max_tokens": max_tokens,
+                                             "temperature": 0.2, "top_p": 0.95, "seed": i,
+                                             "skip_special_tokens": False, "stop_token_ids": stops})
+        text = r["choices"][0]["text"]
+        think = text.lstrip().startswith("<|channel>")
+        thought = text.split("<channel|>", 1)[0] if think else ""
+        calls = CALL_RE.findall(text)
+        return {"think": think, "thought_chars": len(thought), "call": bool(calls),
+                "repeat": bool(calls and prev and calls[0] == prev[-1])}
+
+    res = {}
+    for name, model in (("base", base_model), ("adapter", adapter)):
+        with ThreadPoolExecutor(16) as ex:
+            outs = list(ex.map(lambda a: one(model, *a), [(i, rid, p) for i, (rid, p) in enumerate(ctx)]))
+        k = max(1, len(outs))
+        lens = sorted(o["thought_chars"] for o in outs if o["think"])
+        res[name] = {"n": len(outs), "think_rate": round(sum(o["think"] for o in outs) / k, 3),
+                     "median_thought_chars": lens[len(lens) // 2] if lens else 0,
+                     "call_rate": round(sum(o["call"] for o in outs) / k, 3),
+                     "repeat_rate": round(sum(o["repeat"] for o in outs) / k, 3)}
+    b, a = res["base"], res["adapter"]
+    res["ok"] = bool(a["n"] and a["think_rate"] >= 0.8 * b["think_rate"] and a["repeat_rate"] <= b["repeat_rate"] + 0.10)
     return res

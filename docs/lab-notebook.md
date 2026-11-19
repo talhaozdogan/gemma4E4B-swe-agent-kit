@@ -461,3 +461,14 @@ scorer-like env differs). Decision: no change to the screening plan; keep public
   p50 18 tokens) and kept it; that call was wrong for a 4B student.
 - Not excluded: a subtle HF-vs-vLLM numeric difference on top. Measure it inside the next training run (vLLM
   prompt_logprobs vs HF loss on a few rows, base and adapter), no separate session.
+- 2026-11-19 adapter v2 prepared (option 1, user OK; not pushed, needs quota): convert.py --loss-on actions masks
+  the thought channel and the think-or-act choice (loss starts after <channel|>, or after the leading <|tool_call>
+  of a turn without a thought; thought-less final answers masked whole). Same runs -> data/sft/paid1r-actions.jsonl:
+  410 rows, identical input_ids to v1 (5 rows left with no trained token dropped), trained tokens 536,131 -> 170,205
+  (68% of v1's loss was teacher thinking); trained spans 2,917, none containing a thought marker; default mode
+  reproduces paid1r.jsonl byte for byte (sha256 2494de1a...). Dataset ozdogant/e4b-sft-paid1r-actions (private).
+  Kernel ozdogant/trainer-paid1r-actions: v1's settings (r16, alpha 16, lr 1e-4, 1 epoch, grad-accum 8, 5 h cutoff),
+  ~4.4 h session, ~8.8 quota h (estimate). New gate checks (would have failed v1 before any dev run): behaviour
+  probe at 48 turn starts (adapter think rate >= 80% of base, repeats <= base + 10 points), and train/serve parity
+  (vLLM prompt logprobs vs HF loss on 4 rows, base and adapter; > 0.15 nats fails). Offline test with a fake
+  server: teacher next turns think 0.90 / repeat 0; a v1-like adapter 0 / 1.0 -> fail.

@@ -19,7 +19,11 @@ Normalised to E4B's output format: text a teacher writes next to tool calls goes
 template would render it after the tool responses). Masked (context, no loss): calls whose tool call returned
 status "error", calls whose thought exceeds the thinking budget, and calls that break a written rule of the bundle
 prompt (rule_breaks: an edit of a file not viewed since other files were read; a submit_patch without a check-patch
-OK since the last edit). Dropped: unresolved or unsubmitted tasks, examples
+OK since the last edit). --loss-on actions (adapter v2, Nov 19): no loss on the thought channel or on the
+think-or-act choice either; loss starts after <channel|> (or after the leading <|tool_call> of a turn without a
+thought), so E4B keeps its own reasoning and learns the teacher's actions (v1 trained on the teacher's terse thoughts
+and 22% thought-less turns and stopped thinking on reads; lab notebook 2026-11-19). Dropped: unresolved or
+unsubmitted tasks, examples
 over 32,768 tokens, and resolved runs that passed weak tests rather than fixing the issue (SWE-bench+: ~31% of
 "resolved" patches were wrong or incomplete): the final patch (<run>/patches/<iid>.patch) edits none of the gold
 patch's files, edits a test file (test dirs, test_*.py, *_test.py, conftest.py, or a file of the task's
@@ -196,7 +200,23 @@ def rule_breaks(main: list) -> dict[int, str]:
     return out
 
 
-def convert_task(render, tok, calls, tools_by_sha, thinking_budget, card) -> list[dict]:
+THINK_OPEN, THINK_CLOSE, CALL_OPEN = "<|channel>", "<channel|>", "<|tool_call>"
+
+
+def action_start(out: str) -> int | None:
+    """--loss-on actions: chars of O_k before its first trained char, or None to mask the whole output. A thought
+    block is masked through <channel|>; without a thought the leading <|tool_call> is the think-or-act choice and is
+    masked; an answer without a thought has no action token to keep apart from that choice, so it is masked whole."""
+    if out.startswith(THINK_OPEN):
+        j = out.find(THINK_CLOSE)
+        assert j >= 0, "unclosed thought"
+        return j + len(THINK_CLOSE)
+    if out.startswith(CALL_OPEN):
+        return len(CALL_OPEN)
+    return None
+
+
+def convert_task(render, tok, calls, tools_by_sha, thinking_budget, card, loss_on="all") -> list[dict]:
     main = [c for c in calls if any((t.get("function") or {}).get("name") == "submit_patch"
                                     for t in tools_by_sha[c["tools_sha"]])]
     card["calls_other"] += len(calls) - len(main)
@@ -224,8 +244,16 @@ def convert_task(render, tok, calls, tools_by_sha, thinking_budget, card) -> lis
             if cur is not None:
                 examples.append(cur)
             cur = {"text": ctx, "spans": [], "calls": []}
+        skip = 0
+        if train and loss_on == "actions":
+            skip = action_start(out)
+            if skip is None:
+                train, skip = False, 0
+                card["masked_answer_without_thought"] += 1
+            else:
+                card["actions_thought_masked" if out.startswith(THINK_OPEN) else "actions_turn_start_masked"] += 1
         if train:
-            cur["spans"].append((len(cur["text"]), len(cur["text"]) + len(out)))
+            cur["spans"].append((len(cur["text"]) + skip, len(cur["text"]) + len(out)))
         cur["text"] += out
         cur["calls"].append(k)
     if cur is not None:
@@ -289,6 +317,8 @@ def main() -> int:
     ap.add_argument("--out", type=Path, required=True)
     ap.add_argument("--thinking-budget", type=int, default=4096, help="the bundle's thinking_config.thinking_budget")
     ap.add_argument("--allow-any-task", action="store_true", help="format tests on synthetic logs only; no output row")
+    ap.add_argument("--loss-on", choices=("all", "actions"), default="all",
+                    help="all: thought + action (v1); actions: no loss on thoughts or the think-or-act choice")
     a = ap.parse_args()
     from tokenizers import Tokenizer
 
@@ -330,7 +360,7 @@ def main() -> int:
                 continue
             calls = sorted(map(json.loads, log.read_text().splitlines()), key=lambda c: c["t"])
             try:
-                examples = convert_task(render, tok, calls, tools_by_sha, a.thinking_budget, card)
+                examples = convert_task(render, tok, calls, tools_by_sha, a.thinking_budget, card, a.loss_on)
             except (AssertionError, KeyError) as e:  # one odd log drops its task, not the conversion
                 card["drop_render_error"] += 1
                 print(f"{iid}: dropped ({type(e).__name__}: {e})", file=sys.stderr)
@@ -360,7 +390,8 @@ def main() -> int:
     with open(a.out, "w") as f:
         for row in rows:
             f.write(json.dumps(row) + "\n")
-    Path(str(a.out) + ".card.json").write_text(json.dumps({"runs": [str(r) for r in a.run], **dict(card)}, indent=1))
+    Path(str(a.out) + ".card.json").write_text(json.dumps({"runs": [str(r) for r in a.run], "loss_on": a.loss_on,
+                                                           **dict(card)}, indent=1))
     print(dict(card))
     return 0
 

@@ -15,7 +15,9 @@ Loss: next-token cross-entropy on labelled positions only, summed and divided by
 accumulation window (token-level mean). Logits are computed in chunks from the final hidden states (the model's
 lm_head and final logit softcapping), so a 32k-token example never materialises 32k x 262k logits.
 Model parallel via device_map (one GPU active at a time); gradient checkpointing on. Writes <out>/adapter/,
-<out>/train_log.jsonl, <out>/report.json.
+<out>/train_log.jsonl, <out>/report.json. --parity-rows N: after training, the mean loss of N rows (spread over the
+lengths, <= 30k tokens) with the adapter and with it switched off, in <out>/parity_hf.json, for
+serving_check.parity to compare with vLLM's prompt logprobs on the served adapter (train/serve parity).
 """
 import argparse
 import json
@@ -249,6 +251,39 @@ def smoke(model, wrapped, lengths, trained, steps, opt) -> list:
     return res
 
 
+def parity_pick(rows: list, n: int, max_tokens: int = 30_000) -> list:
+    """n rows spread over the length range (quantile midpoints), each short enough for vLLM's 32k context."""
+    ok = sorted((r for r in rows if r["n_tokens"] <= max_tokens and any(l != -100 for l in r["labels"][1:])),
+                key=lambda r: r["n_tokens"])
+    return [ok[int((i + 0.5) * len(ok) / n)] for i in range(min(n, len(ok)))] if ok else []
+
+
+def parity_hf(model, wrapped, rows: list) -> list:
+    """Mean next-token loss on each row's labelled positions, adapter on and off (scale 0), no grad."""
+    import torch
+
+    model.eval()
+    res = []
+    for r in rows:
+        ids, labels = torch.tensor(r["input_ids"]), torch.tensor(r["labels"])
+        rec = {"id": r["id"], "n_tokens": r["n_tokens"]}
+        with torch.no_grad():
+            loss, k = example_loss(model, ids, labels)
+            rec["trained"], rec["nll_adapter"] = k, round(float(loss) / k, 5)
+            scales = {n: w.scale for n, w in wrapped.items()}
+            for w in wrapped.values():
+                w.scale = 0.0
+            try:
+                loss, _ = example_loss(model, ids, labels)
+            finally:
+                for n, w in wrapped.items():
+                    w.scale = scales[n]
+            rec["nll_base"] = round(float(loss) / k, 5)
+        log("parity_hf", rec)
+        res.append(rec)
+    return res
+
+
 def train(model, wrapped, rows, a, opt, out: Path) -> dict:
     import torch
 
@@ -312,6 +347,7 @@ def main() -> int:
     ap.add_argument("--init-from", type=Path, help="adapter dir to continue from (chained sessions)")
     ap.add_argument("--check-numerics", action="store_true")
     ap.add_argument("--deadline", type=float, default=0, help="epoch seconds; stop after the current step")
+    ap.add_argument("--parity-rows", type=int, default=0, help="after training: HF loss of N rows, adapter on/off")
     a = ap.parse_args()
     assert bool(a.data) != bool(a.smoke_lengths), "give --data or --smoke-lengths"
     import torch
@@ -347,6 +383,13 @@ def main() -> int:
                           "files": [str(f) for f in a.data]}
         report["train"] = train(model, wrapped, rows, a, opt, a.out)
     save_adapter(wrapped, a.out / "adapter", a.rank, a.alpha, {"args": vars(a), "report": report})
+    if a.parity_rows and not a.smoke_lengths:
+        try:  # measurement only: a failure here never loses the adapter saved above
+            report["parity_hf"] = parity_hf(model, wrapped, parity_pick(rows, a.parity_rows))
+            (a.out / "parity_hf.json").write_text(json.dumps(report["parity_hf"], indent=1))
+        except Exception as e:  # noqa: BLE001
+            report["parity_hf_error"] = f"{type(e).__name__}: {e}"[:600]
+            log("parity_hf failed", report["parity_hf_error"])
     report["adapter_bytes"] = (a.out / "adapter" / "adapter_model.safetensors").stat().st_size
     (a.out / "report.json").write_text(json.dumps(report, indent=1, default=str))
     log("done", json.dumps({k: v for k, v in report.items() if k != "args"}, default=str)[:3000])

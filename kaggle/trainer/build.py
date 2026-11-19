@@ -20,8 +20,12 @@ smoke (4x L4, about 1.2 quota h):
      `reasoning`, `reasoning_content`, both or none) vs convert.py's render, so we know what context vLLM builds.
 train (4x L4): `--mode train --name NAME --data-dataset OWNER/SLUG [--hours 10 --lr 1e-4 --epochs 1 ...]`
   train_lora.py on the convert.py rows of a private Kaggle dataset (one or more *.jsonl), stopping after the step
-  that crosses the deadline; then the same serving gate on the trained adapter. Output train-run/adapter/ (PEFT
-  files + training_meta.json), train_log.jsonl, report.json; attach the kernel to an A/B run via kernel_sources.
+  that crosses the deadline; then the same serving gate on the trained adapter, plus (since adapter v1 passed it
+  while having stopped thinking) serving_check.parity (vLLM prompt logprobs vs train_lora's HF loss on 4 rows, base
+  and adapter; gross mismatch > 0.15 nats fails) and serving_check.behavior_probe (48 turn starts: the adapter must
+  think at >= 80% of base's rate and repeat its previous call at most 10 points more often, or the gate fails).
+  Output train-run/adapter/ (PEFT files + training_meta.json), train_log.jsonl, parity_hf.json, report.json;
+  attach the kernel to an A/B run via kernel_sources.
 """
 import argparse
 import json
@@ -218,6 +222,28 @@ try:
     snap = resolve_task_snapshot_paths(DATA / 'snapshots', task.instance_id, task.repo)[0]
     REPORT['gate'].update(serving_check.checks('http://127.0.0.1:8000', 'main_lora', server.log_path, snap,
                                                (BUNDLE / 'prompts/system.md').read_text()))
+    from tokenizers import Tokenizer
+    if 'DATA_FILES' in globals():  # train mode: parity with the trainer's HF loss, and the behaviour probe
+        base_id = next(m for m in REPORT['gate']['served'] if m != 'main_lora')
+        rows = [json.loads(l) for f in DATA_FILES for l in open(f) if l.strip()]
+        hf_path = W / 'train-run' / 'parity_hf.json'
+        try:
+            REPORT['gate']['parity'] = serving_check.parity('http://127.0.0.1:8000', 'main_lora', base_id, rows,
+                                                            json.loads(hf_path.read_text()))
+        except Exception as e:
+            REPORT['gate']['parity'] = {'error': f'{type(e).__name__}: {e}'[:600]}
+        print('parity', json.dumps(REPORT['gate']['parity'], default=str)[:3000]); save_report()
+        tk0 = Tokenizer.from_file(str(MODEL_PATH / 'tokenizer.json'))
+        special = {n: tk0.token_to_id(n) for n in ('<|tool_response>', '<tool_response|>', '<turn|>')}
+        try:
+            REPORT['gate']['behavior'] = serving_check.behavior_probe(
+                'http://127.0.0.1:8000', base_id, 'main_lora', rows,
+                lambda ids: tk0.decode(ids, skip_special_tokens=False), special)
+        except Exception as e:  # a probe bug is reported, not counted as a behaviour failure
+            REPORT['gate']['behavior'] = {'error': f'{type(e).__name__}: {e}'[:600], 'ok': None}
+        print('behavior', json.dumps(REPORT['gate']['behavior'], default=str)); save_report()
+        REPORT['gate']['PASS'] = bool(REPORT['gate'].get('PASS') and REPORT['gate']['behavior'].get('ok') is not False
+                                      and not REPORT['gate']['parity'].get('gross_mismatch'))
     # Wire-format fidelity: what context vLLM builds from the scorer's OpenAI-format messages
     from tokenizers import Tokenizer
     tk = Tokenizer.from_file(str(MODEL_PATH / 'tokenizer.json'))
@@ -259,7 +285,8 @@ t = time.time()
 cmd = [sys.executable, str(W / 'train_lora.py'), '--model', str(MODEL_PATH), '--out', str(W / 'train-run'),
        '--deadline', str(T0 + ''' + repr(a.hours) + r''' * 3600), '--save-every', '25',
        '--lr', ''' + repr(str(a.lr)) + r''', '--epochs', ''' + repr(str(a.epochs)) + r''', '--rank', ''' + repr(str(a.rank)) + r''',
-       '--alpha', ''' + repr(str(a.alpha)) + r''', '--grad-accum', ''' + repr(str(a.grad_accum)) + r''']
+       '--alpha', ''' + repr(str(a.alpha)) + r''', '--grad-accum', ''' + repr(str(a.grad_accum)) + r''',
+       '--parity-rows', '4']
 for f in DATA_FILES: cmd += ['--data', f]
 p = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, bufsize=1)
 for line in p.stdout:  # streamed, so `kaggle kernels logs -f` shows each step while the session runs
