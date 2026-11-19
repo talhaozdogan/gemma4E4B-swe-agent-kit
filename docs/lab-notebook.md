@@ -528,3 +528,6 @@ scorer-like env differs). Decision: no change to the screening plan; keep public
 - E016-sft-paid1r-actions created (parent E014, variable: adapter v2 on the main agent; bundle identical to E015's).
 - pool-env-pack-s1 COMPLETE: 77/77 tasks valid (gold resolves), 74 deps envs, pool-env.tar.gz 2.9 GB +
   pool-data.tar 0.8 GB, scorer_env sha 6e5f59e2 = tools/scorer_env.py. s2 still running.
+- 2026-11-20 pool-env-pack-s2 COMPLETE: 77/77 valid, 76 deps envs, pool-env.tar.gz 5.7 GB + pool-data.tar 0.6 GB,
+  same scorer_env sha. Both shards: 154/154 SFT tasks valid for the DAgger rollout (~9.9 GB of packs to extract at
+  the start of that session, a few minutes of GPU time).
