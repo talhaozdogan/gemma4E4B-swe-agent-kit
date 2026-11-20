@@ -39,7 +39,8 @@ Both final submissions should be E4B bundles unless the user decides otherwise.
 
 - Paper track: 2026-11-12 23:59 (go/no-go decided by Nov 1)
 - Entry and team merger: 2026-11-25 23:59
-- Final submission: 2026-12-02 23:59. Freeze bundles by Nov 28, choose finals Dec 1, upload nothing Dec 2.
+- Final submission: 2026-12-02 23:59. The internal Nov 28 freeze was dropped (user, Nov 20: performance first);
+  choose finals by Dec 1-2 with 1 submission per day. Current plan: `docs/context/plan-b.md`.
 - Internal checkpoint: **Nov 15** — fine-tuned E4B must beat prompt-only E4B on the paired eval set, or we
   change the data recipe (see plan.md).
 
