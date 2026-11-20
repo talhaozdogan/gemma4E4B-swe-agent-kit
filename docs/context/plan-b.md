@@ -32,7 +32,9 @@ SFT 46.1 -> + RL 52.3).
 
 ## Phase 0: build and test locally (now, before the reset)
 
-1. Rollout: `kaggle/dagger-rollout` built for E014 (no adapter, so no probe). Done code; rebuild and compile-check.
+1. Rollout: `kaggle/b-rollout` (built by kaggle/dagger-rollout/build.py) for E017-caps-5min = E014 with caps 5 min /
+   60 calls / 70 turns (user OK, Nov 20; B student and control arm), concurrency 4, time-scale 1.6, 3.25 h. Built,
+   compile-checked, embedded caps verified; not pushed.
 2. Judge `training/b/judge.py` (DeepSeek; the user runs it with `!`): JSON output {k, error_type, evidence, correction
    (one tool call), visible_justification}; validation (k in range, tool and arguments valid, differs from the
    student's action, static checks, identifier check); `--dry-run` cost estimate and `--mock`; spend cap.
@@ -50,7 +52,7 @@ SFT 46.1 -> + RL 52.3).
 
 | Step | What | Cost (estimate) | Gate (pre-registered) |
 |---|---|---|---|
-| S1 | E014 rollout on the 154 pool tasks, request logs | ~3 h session, ~6 quota h | G1: request-log canary passes; pool resolve rate 10-60% |
+| S1 | E017 (E014 + caps) rollout on the 154 pool tasks, request logs | ~3 h session, ~6 quota h | G1: request-log canary passes; pool resolve rate 10-60% |
 | J | Hindsight judge on failed runs (Mac, user runs) | ~$5 | G2: >= 60 valid corrections; 10 read by hand, <= 2 bad |
 | S2 | Step-k thoughts + replay + E4B continuation | ~2 h, ~4 quota h | G3: replay divergence < 20%; >= 25 verified corrections (else 2nd round) |
 | S3 | SFT on B rows (small data) | ~2 h, ~4 quota h | G4: loop probe pass; held-out agreement above base |
@@ -61,7 +63,7 @@ SFT 46.1 -> + RL 52.3).
 
 - States: pre-error states of the B tasks (solved after the fix, and the hard ones), plus later states of failed
   continuations. Start from the B-SFT adapter if G4-G5 passed, else from E014.
-- Rollouts: G = 4 per state from the replayed prefix, horizon 8 steps or until submit, under the eval caps.
+- Rollouts: G = 4 per state from the replayed prefix, horizon 8 steps or until submit, under E017's caps.
 - Reward (SCoRe): 1.0 resolved; else 0.5 if the first action matches the verified correction; 0.1 if well-formed and
   different from the original error; 0 otherwise; a repeated call counts as not well-formed.
 - Update: group-normalised advantages, one on-policy LoRA step per batch (ratio 1, no clipping needed), low LR.
