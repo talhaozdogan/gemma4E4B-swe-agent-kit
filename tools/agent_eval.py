@@ -71,12 +71,12 @@ def vllm_server(bundle: Path, model_path: Path, gpu_memory_utilization: float = 
     return VllmServer(cfg, adapter_manifest=adapters), model, adapters
 
 
-def serve(bundle: Path, model_path: Path):
+def serve(bundle: Path, model_path: Path, gpu_memory_utilization: float = 0.90):
     """Start the server for this bundle; returns (server, startup seconds, command line)."""
     import litellm
 
     litellm.drop_params = True
-    server, _, _ = vllm_server(bundle, model_path)
+    server, _, _ = vllm_server(bundle, model_path, gpu_memory_utilization)
     t0 = time.time()
     server.start()
     return server, time.time() - t0, server.build_cmd()
@@ -167,6 +167,108 @@ def log_llm_requests(out: Path, task_var, secret: str | None) -> None:
     lite_llm.LiteLLMClient.acompletion = logged
 
 
+def _replay_norm(s: str) -> str:
+    """Volatile parts of tool output (timings, temp paths, ids) do not count as divergence."""
+    for rx, rep in ((r"/tmp/[^\s\"'\\]+", "/tmp/X"), (r"0x[0-9a-fA-F]+", "0xH"), (r"\b[0-9a-f]{8,}\b", "H"),
+                    (r"\d+(\.\d+)?", "N")):
+        s = re.sub(rx, rep, s)
+    return " ".join(s.split())
+
+
+def _replay_view(m: dict) -> tuple:
+    c = m.get("content")
+    if isinstance(c, list):
+        c = "".join(p.get("text") or "" for p in c if isinstance(p, dict))
+    calls = [((tc.get("function") or {}).get("name"), (tc.get("function") or {}).get("arguments"))
+             for tc in m.get("tool_calls") or []]
+    return m.get("role"), _replay_norm(str(c or "")), json.dumps(calls, sort_keys=True, default=str)
+
+
+def replay_diff(messages: list, tools_sha: str, rec: dict, min_ratio: float = 0.9) -> str | None:
+    """Why a live request no longer matches the recorded one (None: same state). Roles and tool calls must match
+    exactly; message text after _replay_norm must be >= min_ratio similar (non-deterministic outputs)."""
+    import difflib
+
+    if tools_sha != rec["tools_sha"]:
+        return "tool schemas differ"
+    a, b = [_replay_view(m) for m in messages], [_replay_view(m) for m in rec["messages"]]
+    if len(a) != len(b):
+        return f"{len(a)} messages vs {len(b)} recorded"
+    for i, (x, y) in enumerate(zip(a, b)):
+        if x[0] != y[0] or x[2] != y[2]:
+            return f"message {i}: role or tool calls differ"
+        if x[1] != y[1]:
+            s, t = (x[1][:6000] + x[1][-3000:], y[1][:6000] + y[1][-3000:]) if max(len(x[1]), len(y[1])) > 9000 \
+                else (x[1], y[1])
+            r = difflib.SequenceMatcher(None, s, t, autojunk=False).ratio()
+            if r < min_ratio:
+                return f"message {i}: text {r:.2f} similar"
+    return None
+
+
+def install_replay(plan_file: Path, task_var, out: Path) -> None:
+    """Plan B (training/b): for each planned task, ADK's first LLM calls get the recorded S1 responses (all calls in
+    recorded order: main agent, sub-agents, compaction), each only if the live request still matches the recorded
+    one (replay_diff); the call at inject_at gets the planned step-k response (E4B's own corrected turn); every
+    later call goes to the live model. Tools run for real, so the sandbox reaches the recorded state. On divergence
+    the task gets a closing text answer for every further call (no patch; excluded from training). Status lines go
+    to out/replay.jsonl. Installed before log_llm_requests, so request logs show what ADK received."""
+    import hashlib
+    import litellm
+    from google.adk.models import lite_llm
+
+    plan = json.loads(plan_file.read_text())
+    state = {}
+    orig = lite_llm.LiteLLMClient.acompletion
+
+    def plain(o):
+        return o.model_dump() if hasattr(o, "model_dump") else dict(o) if hasattr(o, "keys") else str(o)
+
+    def note(iid, **kw):
+        with open(out / "replay.jsonl", "a") as f:
+            f.write(json.dumps({"instance_id": iid, "t": round(time.time(), 2), **kw}) + "\n")
+
+    def closing(rec_resp: dict) -> "litellm.ModelResponse":
+        d = json.loads(json.dumps(rec_resp, default=str))
+        d["choices"] = [{"index": 0, "finish_reason": "stop",
+                         "message": {"role": "assistant", "content": "Replay diverged; stopping."}}]
+        return litellm.ModelResponse(**d)
+
+    async def replay(self, model, messages, tools, **kwargs):
+        cur = task_var.get()
+        iid = cur[0] if cur else None
+        p = plan.get(iid)
+        if not p:
+            return await orig(self, model, messages, tools, **kwargs)
+        st = state.get(iid)
+        if st is None:
+            calls = sorted((json.loads(l) for l in Path(p["log"]).read_text().splitlines()), key=lambda c: c["t"])
+            st = state[iid] = {"i": 0, "calls": calls, "status": "replaying"}
+        i = st["i"]
+        st["i"] += 1
+        if st["status"] == "diverged":
+            return closing(st["calls"][0]["response"])
+        if st["status"] == "live":
+            return await orig(self, model, messages, tools, **kwargs)
+        rec = st["calls"][i] if i < len(st["calls"]) else None
+        msgs = json.loads(json.dumps(messages, default=plain))
+        sha = hashlib.sha256(json.dumps(tools or [], default=plain, sort_keys=True).encode()).hexdigest()[:12]
+        why = "past the recorded calls" if rec is None else replay_diff(msgs, sha, rec)
+        if why:
+            st["status"] = "diverged"
+            note(iid, status="diverged", call=i, why=why)
+            return closing(st["calls"][0]["response"])
+        if i < p["inject_at"]:
+            if p.get("sleep"):  # the recorded model time, so the continuation gets the budget the original had left
+                await asyncio.sleep(min(float(rec.get("latency_s") or 0), 120.0))
+            return litellm.ModelResponse(**rec["response"])
+        st["status"] = "live"
+        note(iid, status="injected", call=i, source=p.get("source"))
+        return litellm.ModelResponse(**p["inject"])
+
+    lite_llm.LiteLLMClient.acompletion = replay
+
+
 def run_split(args) -> int:
     teacher_key = os.environ.pop("TEACHER_API_KEY", None)  # out of the environment before any sandbox starts
     sys.path.insert(0, str(Path(__file__).parent))
@@ -232,6 +334,8 @@ def run_split(args) -> int:
         server, model, adapters = vllm_server(args.bundle, args.model_path)
         models = server.create_model_registry(aliases=[model], model_prefix="openai/",
                                               api_key=os.environ.get("LOCAL_API_KEY", "EMPTY"))
+        if args.replay_plan:  # plan B: recorded S1 calls up to the judged step, then E4B's corrected turn, then live
+            install_replay(args.replay_plan, scorer_env.CURRENT_TASK, out)
         if args.log_requests:  # DAgger: the student's own states, for teacher labels (training/dagger/label.py)
             log_llm_requests(out / "requests", scorer_env.CURRENT_TASK, None)
     ec_file = next((c for n in ("eval_config.yaml", "eval_config.yml") if (c := args.bundle / n).is_file()), None)
@@ -372,10 +476,14 @@ def main() -> int:
     r.add_argument("--log-requests", action="store_true",
                    help="training data: every LLM request and response per task under OUT/requests/ (teacher runs, "
                         "or student runs on the training pool for DAgger labels)")
+    r.add_argument("--replay-plan", type=Path,
+                   help="plan B: json {instance_id: {log, inject_at, inject, sleep}} (install_replay); --split pool only")
     args = ap.parse_args()
     assert args.model_path or args.teacher_base, "--model-path (vLLM) or --teacher-base"
     assert not args.log_requests or (args.keep_text and (args.teacher_base or args.split == "pool")), \
         "--log-requests: teacher runs, or student runs on --split pool, with --keep-text (never dev or eval)"
+    assert not args.replay_plan or (args.split == "pool" and args.log_requests and not args.teacher_base), \
+        "--replay-plan: student runs on --split pool with --log-requests"
     return run_split(args)
 
 

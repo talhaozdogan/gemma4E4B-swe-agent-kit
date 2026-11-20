@@ -50,7 +50,7 @@ a = ap.parse_args()
 FILES = {n: (ROOT / p).read_text() for n, p in {
     "train_lora.py": "training/sft/train_lora.py", "convert.py": "training/sft/convert.py",
     "serving_check.py": "tools/serving_check.py", "agent_eval.py": "tools/agent_eval.py",
-    "scorer_env.py": "tools/scorer_env.py"}.items()}
+    "scorer_env.py": "tools/scorer_env.py", "bcore.py": "training/b/bcore.py"}.items()}
 BUNDLE = ROOT / "experiments" / a.bundle / "bundle"
 BUNDLE_FILES = {str(p.relative_to(BUNDLE)): p.read_text() for p in sorted(BUNDLE.rglob("*"))
                 if p.is_file() and "__pycache__" not in p.parts}
@@ -235,6 +235,18 @@ try:
         except Exception as e:  # a probe bug is reported, not counted as a behaviour failure
             REPORT['gate']['behavior'] = {'error': f'{type(e).__name__}: {e}'[:600], 'ok': None}
         print('behavior', json.dumps(REPORT['gate']['behavior'], default=str)); save_report()
+        ks = sorted(glob.glob('/kaggle/input/**/keystep-states.json', recursive=True))
+        if ks:  # plan B: held-out key steps (never trained) and a few training ones, base vs adapter (informational)
+            import bcore
+            states = json.loads(open(ks[0]).read())
+            for split in ('heldout', 'train'):
+                try:
+                    REPORT['gate'][f'keystep_{split}'] = serving_check.keystep_probe(
+                        'http://127.0.0.1:8000', base_id, 'main_lora', states[split], bcore.same_decision) \
+                        if states.get(split) else {'states': 0}
+                except Exception as e:
+                    REPORT['gate'][f'keystep_{split}'] = {'error': f'{type(e).__name__}: {e}'[:600]}
+                print(f'keystep_{split}', json.dumps(REPORT['gate'][f'keystep_{split}'], default=str)); save_report()
         # Parity on a second server at gpu_memory_utilization 0.70: at 0.90 the fp32 log_softmax of a 2048-token
         # prefill chunk over the 262k vocabulary (2 GiB) ran out of memory and the server died (Nov 19)
         shutil.copy(server.log_path, W / 'vllm-gate.log'); server.stop()

@@ -342,3 +342,45 @@ def behavior_probe(base: str, base_model: str, adapter: str, rows: list, decode,
     b, a = res["base"], res["adapter"]
     res["ok"] = bool(a["n"] and a["think_rate"] >= 0.8 * b["think_rate"] and a["repeat_rate"] <= b["repeat_rate"] + 0.10)
     return res
+
+
+def keystep_probe(base: str, base_model: str, adapter: str, states: list, match, n: int = 8,
+                  temperature: float = 0.2, max_tokens: int = 6144) -> dict:
+    """Plan B held-out check (docs/context/plan-b.md G4): at the judged error states of held-out tasks (never
+    trained), how often does the model make the verified decision instead of the original mistake? states: [{messages,
+    tools, correction: [name, args], student: [name, args]}] (training/b/keystep_states.py); match(a, b): bcore
+    .same_decision. Bundle sampling (temperature 0.2, top_p 0.95), n samples per state, base and adapter."""
+    from concurrent.futures import ThreadPoolExecutor
+
+    def first(msg):
+        for tc in (msg or {}).get("tool_calls") or []:
+            fn = tc.get("function") or {}
+            a = fn.get("arguments")
+            try:
+                a = json.loads(a) if isinstance(a, str) else (a or {})
+            except json.JSONDecodeError:
+                a = {}
+            return fn.get("name"), a if isinstance(a, dict) else {}
+        return None
+
+    def one(model, s):
+        r = _post(f"{base}/v1/chat/completions", {"model": model, "messages": s["messages"], "tools": s["tools"],
+                                                   "n": n, "temperature": temperature, "top_p": 0.95,
+                                                   "max_tokens": max_tokens,
+                                                   "chat_template_kwargs": {"enable_thinking": True}})
+        acts = [first(c.get("message")) for c in r.get("choices") or []]
+        return {"fix": sum(bool(a) and match(a, tuple(s["correction"])) for a in acts),
+                "mistake": sum(bool(a) and match(a, tuple(s["student"])) for a in acts),
+                "call": sum(bool(a) for a in acts), "n": len(acts)}
+
+    res = {"states": len(states), "n_per_state": n}
+    for name, model in (("base", base_model), ("adapter", adapter)):
+        with ThreadPoolExecutor(8) as ex:
+            outs = list(ex.map(lambda s: one(model, s), states))
+        tot = max(1, sum(o["n"] for o in outs))
+        res[name] = {"fix_rate": round(sum(o["fix"] for o in outs) / tot, 3),
+                     "mistake_rate": round(sum(o["mistake"] for o in outs) / tot, 3),
+                     "call_rate": round(sum(o["call"] for o in outs) / tot, 3),
+                     "states_fixed_any": sum(o["fix"] > 0 for o in outs)}
+    res["delta_fix"] = round(res["adapter"]["fix_rate"] - res["base"]["fix_rate"], 3)
+    return res

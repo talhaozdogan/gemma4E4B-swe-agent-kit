@@ -531,3 +531,14 @@ scorer-like env differs). Decision: no change to the screening plan; keep public
 - 2026-11-20 pool-env-pack-s2 COMPLETE: 77/77 valid, 76 deps envs, pool-env.tar.gz 5.7 GB + pool-data.tar 0.6 GB,
   same scorer_env sha. Both shards: 154/154 SFT tasks valid for the DAgger rollout (~9.9 GB of packs to extract at
   the start of that session, a few minutes of GPU time).
+
+## 2026-11-20 plan B adopted; Phase 0 built and tested (no GPU, no API spend)
+
+- User chose approach B after a literature check (docs/context/research.md, 2026-11-20) and dropped the internal
+  Nov 28 freeze (performance first; Dec 2 deadline). Plan, gates, mitigations: docs/context/plan-b.md.
+- E017-caps-5min (user OK): E014 with caps 5 min / 60 calls / 70 turns; budget SAFE (p99 6.0 h, worst case 11.0 h).
+  B student and control arm. Time tax measured: 88% of E014 dev task time is LLM time; on E014 eval 15 tasks would
+  newly reach a 4-min cap with a +26% adapter slowdown but only 1 of them is resolved now.
+- Phase 0 pieces and their local tests: plan-b.md "Phase 0 status". The replay works inside ADK's LiteLLM client
+  (same hook as the request logger; no HTTP proxy); ModelResponse round trip exact on 35 recorded responses.
+- Next: S1 (kaggle/b-rollout) after tonight's quota reset, with the user's OK.

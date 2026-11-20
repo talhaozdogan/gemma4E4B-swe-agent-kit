@@ -83,3 +83,33 @@ SFT 46.1 -> + RL 52.3).
 - G3 fails after a 2nd round: stop before training (too few teachable corrections).
 - G4/G5 fail: no eval; read dev traces (dev only), decide between Phase 2 from E014 and stopping.
 - Any adapter that loops or hits more time caps than E014 on dev is dropped.
+
+## Phase 0 status (2026-11-20): built and tested locally, no GPU, no API spend
+
+| Piece | File | Tested |
+|---|---|---|
+| S1 notebook (E017 on 154 pool tasks, request logs) | kaggle/b-rollout | built, compiles, caps embedded |
+| Held-out split (23 tasks, 21 whole repos, seed 20261120) | data/b/heldout.txt, train-ids.txt, split.json | — |
+| Hindsight judge | training/b/judge.py | dry run + mock on a recorded run: 29 failed runs, 18 ok / 7 same_as_student / 4 unseen_target; prompts carry patch and test output |
+| Decision matching, hints, leak checks | training/b/bcore.py | via the tests below |
+| Step-k sampler + likelihood scorer | training/b/stepk.py | mock vLLM: own / hinted / rejected-as-unlikely / no scorer; scorer 6/6 with the real template |
+| Replay hook | tools/agent_eval.py install_replay, --replay-plan | recorded calls served identically, injection at the planned call, live after; digit changes tolerated; divergence caught at the first changed call, live model never reached after |
+| S2 notebook | kaggle/b-replay | builds, compiles; offline flow verdicts -> plans -> step k -> plan.json -> injected turn = judged decision |
+| B rows | convert.py --exclude, replay.jsonl filter | regression: v2 card reproduced exactly (21 fields); B test: only injected, non-excluded tasks |
+| Held-out key-step probe | serving_check.keystep_probe, training/b/keystep_states.py, trainer gate | mock server: base vs adapter fix/mistake rates |
+| Staging | training/sft/stage_dataset.py --extra, training/b/stage_judge.py | staged test dirs (data/sft/upload/e4b-sft-btest, data/b/upload/b-judge-test; not uploaded) |
+
+## Runbook
+
+1. S1 (user OK): `.venv/bin/kaggle kernels push -p kaggle/b-rollout`; output `student.tgz`
+   (`kaggle kernels output ozdogant/b-rollout -p data/b/s1-dl --page-size 200 --file-pattern '^student\.tgz$'`),
+   extracted to `data/b/s1/student`. G1 from results.jsonl.
+2. J (user runs; dry run first): `! set -a; . ./.env; set +a; .venv/bin/python training/b/judge.py --run
+   data/b/s1/student --out data/b/judge/s1 --max-usd 10`. G2: read 10 verdicts.
+3. `training/b/stage_judge.py data/b/judge/s1 --slug b-judge-s1`, `kaggle datasets create -p data/b/upload/b-judge-s1`.
+4. S2: `kaggle/b-replay/build.py --judge-dataset ozdogant/b-judge-s1`, push; output `b-replay.tgz` -> `data/b/s2/replay`. G3.
+5. Rows: `convert.py --run data/b/s1/student --run data/b/s2/replay --out data/sft/b1.jsonl --loss-on all --exclude
+   data/b/heldout.txt`; `training/b/keystep_states.py --run data/b/s1/student --judge data/b/judge/s1 --out
+   data/b/keystep-states.json`; `stage_dataset.py data/sft/b1.jsonl --slug e4b-sft-b1 --extra data/b/keystep-states.json`.
+6. S3: `kaggle/trainer/build.py --mode train --name b1 --data-dataset ozdogant/e4b-sft-b1`; gate: loop probe,
+   keystep_heldout, parity. G4. Then a new experiment (parent E017, adapter b1), dev, eval.

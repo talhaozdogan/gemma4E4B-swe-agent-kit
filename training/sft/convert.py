@@ -437,7 +437,9 @@ def main() -> int:
     ap.add_argument("--labels", type=Path, action="append",
                     help="DAgger: training/dagger/label.py output for the student run given as the same-position --run")
     ap.add_argument("--dagger-rows", type=int, default=4, help="DAgger: disagreement rows per task at most")
+    ap.add_argument("--exclude", type=Path, help="instance ids never trained on (plan B held-out split, data/b/heldout.txt)")
     a = ap.parse_args()
+    excluded = {l.split()[0] for l in a.exclude.read_text().splitlines() if l.strip()} if a.exclude else set()
     labels_for = dict(zip(a.run, a.labels or []))
     assert not a.labels or len(a.labels) == len(a.run), "--labels: one per --run (DAgger runs only; no mixing)"
     from tokenizers import Tokenizer
@@ -453,8 +455,18 @@ def main() -> int:
         results = {r["instance_id"]: r for r in map(json.loads, (run / "results.jsonl").read_text().splitlines())}
         repos = {r["instance_id"]: r.get("repo") for r in map(json.loads, (run / "task_results.jsonl").read_text().splitlines())}
         tools_by_sha = {p.stem[len("tools-"):]: json.loads(p.read_text()) for p in (run / "requests").glob("tools-*.json")}
+        replayed = None  # plan B replay runs: only tasks whose corrected step was injected (not diverged)
+        if (run / "replay.jsonl").exists():
+            replayed = {x["instance_id"] for x in map(json.loads, (run / "replay.jsonl").read_text().splitlines())
+                        if x.get("status") == "injected"}
         for iid, r in sorted(results.items()):
             card["tasks"] += 1
+            if iid in excluded:
+                card["drop_excluded"] += 1
+                continue
+            if replayed is not None and iid not in replayed:
+                card["drop_not_injected"] += 1
+                continue
             log = run / "requests" / f"{iid}.jsonl"
             task_repo = repos.get(iid)
             if iid in banned or task_repo in DEV_REPOS or task_repo is None:
@@ -537,7 +549,7 @@ def main() -> int:
                 card["trained_tokens"] += sum(l != -100 for l in labels)
                 rows.append({"id": f"{iid}/{i}", "instance_id": iid, "repo": task_repo, "calls": ex["calls"],
                              "n_tokens": len(ids), "input_ids": ids, "labels": labels,
-                             "provenance": {"run": str(run), "teacher": prov.get("teacher_model"),
+                             "provenance": {"run": str(run), "teacher": prov.get("teacher_model"), "kind": prov.get("kind"),
                                             "bundle_sha256_of_files": prov.get("bundle_sha256_of_files"),
                                             "git_commit": prov.get("git_commit"), "sources": prov.get("task_sources")}})
             card["tasks_used"] += 1
