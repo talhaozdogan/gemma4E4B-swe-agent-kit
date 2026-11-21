@@ -113,3 +113,25 @@ SFT 46.1 -> + RL 52.3).
    data/b/keystep-states.json`; `stage_dataset.py data/sft/b1.jsonl --slug e4b-sft-b1 --extra data/b/keystep-states.json`.
 6. S3: `kaggle/trainer/build.py --mode train --name b1 --data-dataset ozdogant/e4b-sft-b1`; gate: loop probe,
    keystep_heldout, parity. G4. Then a new experiment (parent E017, adapter b1), dev, eval.
+
+## Phase 2 code (2026-11-21): built and tested locally, no GPU, no API spend
+
+| Piece | File | Tested |
+|---|---|---|
+| Live-from-state + horizon replay | tools/agent_eval.py install_replay (plan without `inject`; `horizon`) | recorded prefix served, live at inject_at, H live main calls (sub-agent calls not counted), then closing answers (status "horizon"); inject mode unchanged (S2 flow re-run) |
+| Rollout notebook | kaggle/b-rl/build.py (G passes on one server, adapter arms supported) | builds, cells parse; states cell + replay offline on 18 mock verdicts: live at the judged call, stop after H |
+| Rewards, advantages, rows | training/b/rl.py | mock rollouts: 1.0 / 0.5 / 0.1 / 0 as specified; diverged and skipped excluded; equal-reward groups give no rows; trained tokens = the live turns only (decoded) |
+| Weighted loss | train_lora.py --weights | CPU: one SGD step equals -grad(sum w_i CE_i / n) to 1.5e-8 (weights 1; 2, -0.5, anchor 1; all -1); weighted rows without --weights refused before the model loads |
+| Trainer options | kaggle/trainer/build.py --weights --order --init-from KERNEL:PATH:SHA | builds; kernel attached; adapter found by sha256 |
+| Converter | convert_task(masks=False) for negative rows | v2 regression: 410 rows, ids and labels identical, card identical |
+
+Harness fact used: a run that ends without submit_patch is graded on its working tree (swegemma agent_runner
+"unsubmitted working tree modifications as fallback patch"), so a horizon-stopped rollout can still be resolved.
+
+Phase 2 runbook (after G4-G5; settings from S1/S2 timings):
+1. `kaggle/b-rl/build.py --judge-dataset ozdogant/b-judge-s1 --arm <B-SFT arm or E017> [--samples 4 --horizon 8
+   --concurrency 6 --hours 4.5] [--limit 10 pilot]`, push (user OK); output `b-rl.tgz` -> `data/b/rl1/rl`.
+2. `training/b/rl.py --rollouts data/b/rl1/rl --out data/sft/rl1.jsonl` (rewards in rl1.jsonl.rewards.jsonl).
+3. `stage_dataset.py data/sft/rl1.jsonl [data/sft/b1.jsonl anchor] --slug e4b-sft-rl1 --extra data/b/keystep-states.json`.
+4. `kaggle/trainer/build.py --mode train --name rl1 --data-dataset ozdogant/e4b-sft-rl1 --weights --order shuffle
+   --init-from ozdogant/trainer-b1:train-run/adapter:<sha256> --lr 2e-5 --grad-accum 16`; gate as S3.

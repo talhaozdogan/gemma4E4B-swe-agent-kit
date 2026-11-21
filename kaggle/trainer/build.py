@@ -26,6 +26,9 @@ train (4x L4): `--mode train --name NAME --data-dataset OWNER/SLUG [--hours 10 -
   think at >= 80% of base's rate and repeat its previous call at most 10 points more often, or the gate fails).
   Output train-run/adapter/ (PEFT files + training_meta.json), train_log.jsonl, parity_hf.json, report.json;
   attach the kernel to an A/B run via kernel_sources.
+  Plan B Phase 2 (RL rows of training/b/rl.py): `--weights` (loss times each row's advantage; train_lora refuses
+  weighted rows without it), `--order shuffle`, `--init-from OWNER/KERNEL:PATH:SHA256` (continue from a trained
+  adapter, e.g. the B-SFT adapter: that kernel is attached and the adapter is found by its sha256).
 """
 import argparse
 import json
@@ -45,7 +48,15 @@ ap.add_argument("--alpha", type=int, default=16)
 ap.add_argument("--grad-accum", type=int, default=8)
 ap.add_argument("--bundle", default="E014-check-patch-skill")
 ap.add_argument("--smoke-lengths", default="4096,8192,16384,24576,32768")
+ap.add_argument("--weights", action="store_true", help="train: RL rows, loss times each row's weight (advantage)")
+ap.add_argument("--order", choices=("short-first", "shuffle"), default="short-first")
+ap.add_argument("--init-from", help="train: OWNER/KERNEL:PATH:SHA256 of an adapter to continue from")
 a = ap.parse_args()
+INIT = None
+if a.init_from:
+    kernel, path, sha = a.init_from.rsplit(":", 2)
+    assert "/" in kernel and len(sha) == 64, "--init-from OWNER/KERNEL:PATH:SHA256"
+    INIT = {"kernel": kernel, "path": path, "sha256": sha}
 
 FILES = {n: (ROOT / p).read_text() for n, p in {
     "train_lora.py": "training/sft/train_lora.py", "convert.py": "training/sft/convert.py",
@@ -298,12 +309,22 @@ assert DATA_FILES, 'no SFT rows attached'
 for f in DATA_FILES:
     card = Path(f + '.card.json')
     if card.exists(): print(Path(f).name, json.loads(card.read_text()))
+INIT = ''' + repr(INIT) + r'''
+init_args = []
+if INIT:  # continue from a trained adapter (attached kernel output), found by its sha256
+    import hashlib
+    hits = [Path(f).parent for f in glob.glob(f"/kaggle/input/**/{INIT['path']}/adapter_model.safetensors", recursive=True)
+            if hashlib.sha256(Path(f).read_bytes()).hexdigest() == INIT['sha256']]
+    assert hits, f"init adapter {INIT['path']} with sha256 {INIT['sha256'][:12]} not found in /kaggle/input"
+    init_args = ['--init-from', str(hits[0])]
+    print('init from', hits[0], INIT['sha256'][:12])
+REPORT['init_from'] = INIT
 t = time.time()
 cmd = [sys.executable, str(W / 'train_lora.py'), '--model', str(MODEL_PATH), '--out', str(W / 'train-run'),
        '--deadline', str(T0 + ''' + repr(a.hours) + r''' * 3600), '--save-every', '25',
        '--lr', ''' + repr(str(a.lr)) + r''', '--epochs', ''' + repr(str(a.epochs)) + r''', '--rank', ''' + repr(str(a.rank)) + r''',
        '--alpha', ''' + repr(str(a.alpha)) + r''', '--grad-accum', ''' + repr(str(a.grad_accum)) + r''',
-       '--parity-rows', '4']
+       '--parity-rows', '4', '--order', ''' + repr(a.order) + r'''] + init_args + ''' + repr(["--weights"] if a.weights else []) + r'''
 for f in DATA_FILES: cmd += ['--data', f]
 p = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, bufsize=1)
 for line in p.stdout:  # streamed, so `kaggle kernels logs -f` shows each step while the session runs
@@ -337,7 +358,7 @@ meta = {"id": f"ozdogant/trainer-{a.mode if a.mode != 'train' else a.name}", "ti
         "kernel_type": "notebook", "is_private": True, "enable_gpu": GPU, "enable_tpu": False, "enable_internet": False,
         "dataset_sources": ["metric/gemma-4-developer-agent-wheelhouse"] + ([a.data_dataset] if a.mode == "train" else []),
         "competition_sources": ["gemma-4-developer-agent"],
-        "kernel_sources": [], "model_sources": ["google/gemma-4/Other/gemma-4-e4b-it-qat-w4a16-ct/2"],
+        "kernel_sources": [INIT["kernel"]] if INIT else [], "model_sources": ["google/gemma-4/Other/gemma-4-e4b-it-qat-w4a16-ct/2"],
         "docker_image": "gcr.io/kaggle-private-byod/python@sha256:37c64f7dd9c54116ecd1bcc88817c5469b88387388fade02bfa8bf3fc647d461"}
 if GPU:
     meta["machine_shape"] = "NvidiaL4"

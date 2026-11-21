@@ -301,17 +301,22 @@ def train(model, wrapped, rows, a, opt, out: Path) -> dict:
     for step, win in enumerate(windows):
         t0 = time.time()
         n_tr = sum(sum(l != -100 for l in rows[i]["labels"][1:]) for i in win)
-        tot = 0.0
+        tot, wtot = 0.0, 0.0
         for i in win:
             ids, labels = torch.tensor(rows[i]["input_ids"]), torch.tensor(rows[i]["labels"])
             loss, _ = example_loss(model, ids, labels)
-            (loss / n_tr).backward()
+            w = float(rows[i].get("weight", 1.0)) if a.weights else 1.0  # RL rows: the rollout's advantage (may be < 0)
+            (loss * (w / n_tr)).backward()
             tot += float(loss.detach())
+            wtot += w * float(loss.detach())
         gn = float(torch.nn.utils.clip_grad_norm_(params, a.clip))
         lr = opt.param_groups[0]["lr"]
         opt.step(); sched.step(); opt.zero_grad(set_to_none=True)
         rec = {"step": step, "examples": len(win), "tokens": sum(rows[i]["n_tokens"] for i in win), "trained": n_tr,
-               "loss": round(tot / max(1, n_tr), 4), "grad_norm": round(gn, 3), "lr": lr,
+               "loss": round(tot / max(1, n_tr), 4), **({"wloss": round(wtot / max(1, n_tr), 4),
+                                                         "weights": [round(float(rows[i].get("weight", 1.0)), 3) for i in win]}
+                                                        if a.weights else {}),
+               "grad_norm": round(gn, 3), "lr": lr,
                "s": round(time.time() - t0, 1), "peak_gib": mem_report()}
         logf.write(json.dumps(rec) + "\n"); logf.flush()
         log(rec)
@@ -348,8 +353,20 @@ def main() -> int:
     ap.add_argument("--check-numerics", action="store_true")
     ap.add_argument("--deadline", type=float, default=0, help="epoch seconds; stop after the current step")
     ap.add_argument("--parity-rows", type=int, default=0, help="after training: HF loss of N rows, adapter on/off")
+    ap.add_argument("--weights", action="store_true",
+                    help="RL (training/b/rl.py rows): each row's loss times its 'weight' (advantage; negative pushes the "
+                         "rollout's tokens down); rows without a weight count 1 (SFT anchor rows)")
     a = ap.parse_args()
     assert bool(a.data) != bool(a.smoke_lengths), "give --data or --smoke-lengths"
+    rows, weighted = [], []
+    if a.data:  # read and checked before the model loads (minutes on GPU)
+        rows = [json.loads(l) for f in a.data for l in f.read_text().splitlines() if l.strip()]
+        weighted = [r for r in rows if "weight" in r]
+        # an RL row trained as SFT would raise the likelihood of a rollout that lost its group: refuse
+        assert a.weights or not weighted, f"{len(weighted)} rows carry an RL weight: train them with --weights"
+        for r in rows if a.weights else []:
+            r.setdefault("weight", 1.0)
+            assert math.isfinite(float(r["weight"])), r.get("id")
     import torch
     import transformers
 
@@ -378,9 +395,13 @@ def main() -> int:
         report["smoke"] = smoke(model, wrapped, [int(x) for x in a.smoke_lengths.split(",")], a.smoke_trained,
                                 a.smoke_steps, opt)
     else:
-        rows = [json.loads(l) for f in a.data for l in f.read_text().splitlines() if l.strip()]
         report["data"] = {"rows": len(rows), "tokens": sum(r["n_tokens"] for r in rows),
                           "files": [str(f) for f in a.data]}
+        if a.weights:
+            ws = [float(r["weight"]) for r in rows]
+            report["data"]["weights"] = {"weighted_rows": len(weighted), "positive": sum(w > 0 for w in ws),
+                                         "negative": sum(w < 0 for w in ws), "zero": sum(w == 0 for w in ws),
+                                         "mean": round(sum(ws) / len(ws), 4), "max_abs": round(max(map(abs, ws)), 4)}
         report["train"] = train(model, wrapped, rows, a, opt, a.out)
     save_adapter(wrapped, a.out / "adapter", a.rank, a.alpha, {"args": vars(a), "report": report})
     if a.parity_rows and not a.smoke_lengths:

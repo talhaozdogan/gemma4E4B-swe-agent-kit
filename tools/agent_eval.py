@@ -212,7 +212,11 @@ def install_replay(plan_file: Path, task_var, out: Path) -> None:
     one (replay_diff); the call at inject_at gets the planned step-k response (E4B's own corrected turn); every
     later call goes to the live model. Tools run for real, so the sandbox reaches the recorded state. On divergence
     the task gets a closing text answer for every further call (no patch; excluded from training). Status lines go
-    to out/replay.jsonl. Installed before log_llm_requests, so request logs show what ADK received."""
+    to out/replay.jsonl. Installed before log_llm_requests, so request logs show what ADK received.
+    Phase 2 (RL rollouts): a plan without "inject" goes live at inject_at (the live model acts from the recorded
+    state; status "live"); "horizon" H > 0 lets the main agent (the calls whose tools include submit_patch) make H
+    live calls from the state, then every further call gets a closing text answer (status "horizon"), so the run
+    ends and the harness grades the working tree as it is."""
     import hashlib
     import litellm
     from google.adk.models import lite_llm
@@ -228,11 +232,14 @@ def install_replay(plan_file: Path, task_var, out: Path) -> None:
         with open(out / "replay.jsonl", "a") as f:
             f.write(json.dumps({"instance_id": iid, "t": round(time.time(), 2), **kw}) + "\n")
 
-    def closing(rec_resp: dict) -> "litellm.ModelResponse":
+    def closing(rec_resp: dict, text: str = "Replay diverged; stopping.") -> "litellm.ModelResponse":
         d = json.loads(json.dumps(rec_resp, default=str))
-        d["choices"] = [{"index": 0, "finish_reason": "stop",
-                         "message": {"role": "assistant", "content": "Replay diverged; stopping."}}]
+        d["choices"] = [{"index": 0, "finish_reason": "stop", "message": {"role": "assistant", "content": text}}]
         return litellm.ModelResponse(**d)
+
+    def is_main(tools) -> bool:
+        return any(((plain(t) if not isinstance(t, dict) else t).get("function") or {}).get("name") == "submit_patch"
+                   for t in tools or [])
 
     async def replay(self, model, messages, tools, **kwargs):
         cur = task_var.get()
@@ -248,7 +255,15 @@ def install_replay(plan_file: Path, task_var, out: Path) -> None:
         st["i"] += 1
         if st["status"] == "diverged":
             return closing(st["calls"][0]["response"])
+        if st["status"] == "horizon":
+            return closing(st["calls"][0]["response"], "Step budget reached; stopping.")
         if st["status"] == "live":
+            if p.get("horizon") and is_main(tools):
+                if st["live_main"] >= p["horizon"]:
+                    st["status"] = "horizon"
+                    note(iid, status="horizon", call=i, live_main=st["live_main"])
+                    return closing(st["calls"][0]["response"], "Step budget reached; stopping.")
+                st["live_main"] += 1
             return await orig(self, model, messages, tools, **kwargs)
         rec = st["calls"][i] if i < len(st["calls"]) else None
         msgs = json.loads(json.dumps(messages, default=plain))
@@ -262,7 +277,10 @@ def install_replay(plan_file: Path, task_var, out: Path) -> None:
             if p.get("sleep"):  # the recorded model time, so the continuation gets the budget the original had left
                 await asyncio.sleep(min(float(rec.get("latency_s") or 0), 120.0))
             return litellm.ModelResponse(**rec["response"])
-        st["status"] = "live"
+        st["status"], st["live_main"] = "live", 1  # the call at inject_at is the state's main call
+        if p.get("inject") is None:  # RL: the live model acts from the recorded state
+            note(iid, status="live", call=i, source=p.get("source"))
+            return await orig(self, model, messages, tools, **kwargs)
         note(iid, status="injected", call=i, source=p.get("source"))
         return litellm.ModelResponse(**p["inject"])
 
@@ -477,7 +495,8 @@ def main() -> int:
                    help="training data: every LLM request and response per task under OUT/requests/ (teacher runs, "
                         "or student runs on the training pool for DAgger labels)")
     r.add_argument("--replay-plan", type=Path,
-                   help="plan B: json {instance_id: {log, inject_at, inject, sleep}} (install_replay); --split pool only")
+                   help="plan B: json {instance_id: {log, inject_at, inject, sleep[, horizon]}} (install_replay); "
+                        "without inject: live from the state (RL rollouts); --split pool only")
     args = ap.parse_args()
     assert args.model_path or args.teacher_base, "--model-path (vLLM) or --teacher-base"
     assert not args.log_requests or (args.keep_text and (args.teacher_base or args.split == "pool")), \

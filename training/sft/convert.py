@@ -216,8 +216,11 @@ def action_start(out: str) -> int | None:
     return None
 
 
-def convert_task(render, tok, calls, tools_by_sha, thinking_budget, card, loss_on="all", keep=None) -> list[dict]:
-    """keep (DAgger): main-call indices whose output may be trained (the teacher's label agrees); others are context."""
+def convert_task(render, tok, calls, tools_by_sha, thinking_budget, card, loss_on="all", keep=None,
+                 masks=True) -> list[dict]:
+    """keep (DAgger): main-call indices whose output may be trained (the teacher's label agrees); others are context.
+    masks=False (RL rows with a negative advantage, training/b/rl.py): turns with tool errors, rule breaks or
+    over-budget thoughts are trained too (pushed down), not masked."""
     main = [c for c in calls if any((t.get("function") or {}).get("name") == "submit_patch"
                                     for t in tools_by_sha[c["tools_sha"]])]
     card["calls_other"] += len(calls) - len(main)
@@ -233,6 +236,8 @@ def convert_task(render, tok, calls, tools_by_sha, thinking_budget, card, loss_o
         train, why = True, None
         if keep is not None and k not in keep:
             train = False
+        elif not masks:
+            pass
         elif k + 1 < len(main) and tool_errors([normalize(m) for m in main[k + 1]["messages"]], resp):
             train, why = False, "tool_error"
         elif len(tok.encode(resp.get("reasoning") or "", add_special_tokens=False).ids) > thinking_budget:
