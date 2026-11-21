@@ -287,9 +287,10 @@ def main() -> int:
           f"estimate ${est:.2f} (cap ${a.max_usd})", flush=True)
     if a.dry_run:
         return 0
-    key = None if a.mock else os.environ.get(a.key_env)
+    key = None if a.mock else (os.environ.get(a.key_env) or os.environ.get("DEEP_SEEK_API_KEY"))
     if not a.mock and not key:
-        raise SystemExit(f"{a.key_env} is not set (load it into the environment without printing it)")
+        raise SystemExit(f"neither {a.key_env} nor DEEP_SEEK_API_KEY is set (load it into the environment without "
+                         "printing it)")
     import litellm
 
     litellm.drop_params = True
