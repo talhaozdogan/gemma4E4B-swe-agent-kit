@@ -603,3 +603,25 @@ scorer-like env differs). Decision: no change to the screening plan; keep public
 - G3: divergence 0% PASS, verified 2 (>= 25) FAIL. Not a bug: even with step k on all 68 states, ~10% verify rate
   gives ~7. A single corrected step rarely turns a failed E4B run into a fix. RL signal is thin too: only 12 states
   have mixed groups (1-3 of 4 matching). Per plan-b, stop before training; decision to the user.
+
+## 2026-11-21 Judge v1 audit (training/b/audit_judge.py; pool tasks only)
+
+- Effort is not the problem: judge reasoning median 22k chars (p10 9k).
+- Clipped view: every run went in at the 1,500-char result cap; the judge saw a median 45% of the tool-result text
+  E4B saw. 3 of the 10 verdicts that say E4B "did not see" something are artifacts of that clip. apiflask-659
+  confirmed: E4B's read (4,373 chars, not truncated) contained the failing `__dict__` line; the judge's clip hid it,
+  so it called it a localization gap and asked E4B to re-read lines it had seen (real error: wrong hypothesis).
+- No system prompt: E4B is told to prefer search_similar_code over grep/find, to finish in 8-10 turns, and that it
+  may submit when the targeted test cannot run. The judge's corrections are mostly run_command (43 of 68 plans);
+  E4B matched 4 of 43 run_command vs 11 of 23 read_file. skipped_check only 2 verdicts, though E4B often submits
+  after "collected 0 items" (seen in apiflask-659 and anta-1113).
+- No harness facts: search_similar_code fails in every pool run that calls it (53/53 SimilaritySearchError: no
+  code index for pool repos; E4B's prompt makes it the first choice). read_file returns at most 150 lines. 73 of 97
+  runs used the code_analyzer sub-agent (283 calls); the judge sees only its final answer.
+- Early-step bias: 85% of verdict steps are at or before E4B's first edit, but 64% of the judged failed patches
+  already touched a reference-fix file. In S2 the corrections raised "touched a reference-fix file" from 11/19 to
+  17/19 and resolved 2/19: where to look is rarely the decisive problem; the hypothesis/edit/verification is.
+- Verdict accuracy where it had the view: good (anta-1113: the duplicated sort key found, precise grep). 33/81
+  corrections name no reference-fix file but are mostly sensible repro/test commands.
+- Pipeline (not judge): same_decision matches on file only (apiflask "own" match read lines 80-105, the
+  correction was 25-55); hinted actions are not logged.
