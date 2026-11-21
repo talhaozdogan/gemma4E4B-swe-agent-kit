@@ -577,3 +577,17 @@ scorer-like env differs). Decision: no change to the screening plan; keep public
 - S1b (ozdogant/b-rollout-s1b v1, same arm and settings, the 72 hang-ruined tasks) pushed 18:41 UTC under the
   user's standing instruction to poll and process without asking (2026-11-21). Its output is merged into
   data/b/s1/student; the 72 ruined S1 runs stay under _hang/ (backup: data/b/s1-pre-merge).
+
+## 2026-11-21 S1b merged, G1 + G2 pass, S2 pushed
+
+- S1b (ozdogant/b-rollout-s1b v1, 72 hang-ruined S1 tasks): 69 submitted, 2 sandbox_error, 1 time_cap; watchdog
+  53/53 probes ok, no restart, min host mem avail 168 GB. Merged into data/b/s1/student (ruined runs in `_hang/`).
+- G1 (merged S1): resolved 45/149 ran (30.2%), PASS; every ran task has a request log and LLM calls.
+- J (user ran; DeepSeek V4 Pro): 97 failed runs, $0.89, 10 min. 81 ok, 12 same_as_student, 2 unseen_target, 2
+  unparsed. Error types: wrong_localization 39, wrong_hypothesis 32, broken_edit 7, skipped_check 2,
+  premature_submit 1; median step 4. 10 verdicts read: evidence cites what E4B saw (truncated reads not continued,
+  listed file never opened, repro not run); corrections are concrete next actions. G2 PASS.
+- The judge now also takes DEEP_SEEK_API_KEY (bba257a). S2/RL notebooks read S1 from the private dataset
+  ozdogant/b-s1-merged (the original S1 kernel output lacks the reruns: 34 of the 68 replay plans are S1b tasks).
+- S2 (ozdogant/b-replay v1, judge ozdogant/b-judge-s1): 68 plans after 13 held-out verdicts excluded; plan code
+  checked locally on the real data. Pushed 20:27 UTC.
