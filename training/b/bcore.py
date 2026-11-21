@@ -116,9 +116,9 @@ _VALUE_FLAGS = {"-A", "-B", "-C", "-m", "--max-count", "--include", "--exclude",
                 "-g", "--glob", "-f", "--file"}
 
 
-def search_patterns(cmd: str) -> set[str]:
-    """The search patterns of a grep/rg/ag/ack/git grep (first positional or -e values) or find (-name/-path ...)
-    command, split on regex alternation, lowercased, without anchors and wildcards; parts under 3 chars dropped."""
+def raw_search_patterns(cmd: str) -> list[str]:
+    """The pattern arguments of a grep/rg/ag/ack/git grep (first positional or -e values) or find (-name/-path ...)
+    command, as written."""
     seg = re.split(r"\s(?:\||&&|;)\s", cmd or "")[0].strip()
     seg = re.sub(r"^(cd\s+\S+\s*(&&|;)\s*)+", "", seg)
     try:
@@ -144,8 +144,14 @@ def search_patterns(cmd: str) -> set[str]:
             if not pats:
                 pats.append(t)
             break
+    return pats
+
+
+def search_patterns(cmd: str) -> set[str]:
+    """raw_search_patterns split on regex alternation, lowercased, without anchors and wildcards; parts under 3 chars
+    dropped."""
     out = set()
-    for p in pats:
+    for p in raw_search_patterns(cmd):
         for alt in re.split(r"\\?\|", p):
             for part in re.split(r"[*?\[\]]+", alt):  # globs: "*route*.py" -> "route"
                 part = re.sub(r"\.(py|pyi|txt|cfg|toml|md|rst|json|ya?ml)$", "", part).strip("^$.\\ '\"").lower()
@@ -218,6 +224,22 @@ def thought_of(message: dict) -> str:
 
 def leaks(message: dict) -> bool:
     return bool(LEAK.search(thought_of(message)) or LEAK.search(str((message or {}).get("content") or "")))
+
+
+def _pattern_pieces(p: str) -> list[str]:
+    """A search pattern's literal pieces (regex syntax and globs removed), whitespace-collapsed, lowercased."""
+    q = re.sub(r"\\[swdbSWDB][+*?]?|\.[*+?]|[()\[\]{}^$|?+*]", "\x00", p).replace("\\", "")
+    return [" ".join(x.split()).lower() for x in q.split("\x00") if len(x.strip()) >= 3]
+
+
+def visible_patterns_ok(action, seen: str) -> bool:
+    """Every literal piece of a search command's patterns appears in what was visible at that step (a hindsight
+    judge must not grep for code only the reference fix shows)."""
+    name, args = action
+    if name != "run_command" or command_family(str(args.get("command") or "")) != "search":
+        return True
+    low = " ".join(seen.split()).lower()
+    return all(x in low for p in raw_search_patterns(str(args.get("command") or "")) for x in _pattern_pieces(p))
 
 
 def visible_paths_ok(action, seen: str) -> bool:

@@ -347,8 +347,11 @@ def validate(v: dict | None, main: list, tools_by_sha: dict, problem: str, v2: b
     if bcore.same_decision((name, args), student):
         return "same_as_student"
     msgs = [convert.normalize(m) for m in main[k]["messages"]]
-    if not bcore.visible_paths_ok((name, args), convert._seen_text(msgs) + " " + (problem or "")):
+    seen = convert._seen_text(msgs) + " " + (problem or "")
+    if not bcore.visible_paths_ok((name, args), seen):
         return "unseen_target"
+    if v2 and not bcore.visible_patterns_ok((name, args), seen):
+        return "unseen_pattern"
     return "ok"
 
 
@@ -486,6 +489,7 @@ def main() -> int:
     ap.add_argument("--limit-tasks", type=int)
     ap.add_argument("--dry-run", action="store_true")
     ap.add_argument("--mock", action="store_true")
+    ap.add_argument("--revalidate", action="store_true", help="re-check saved verdicts in --out; no API call")
     ap.add_argument("--allow-any-task", action="store_true", help="plumbing tests on non-pool runs only")
     a = ap.parse_args()
     items = load_items(a)
@@ -497,6 +501,25 @@ def main() -> int:
           f"tokens; largest ~{biggest / 3.6 / 1e3:.0f}k) | estimate ${est:.2f} at peak prices, ${est / 2:.2f} "
           f"off-peak (cap ${a.max_usd})", flush=True)
     if a.dry_run:
+        return 0
+    if a.revalidate:  # re-run validation on saved verdicts with the current checks; no API call, no key
+        stats = {}
+        commit = subprocess.run(["git", "rev-parse", "--short", "HEAD"], cwd=ROOT, capture_output=True,
+                                text=True).stdout.strip()
+        for iid, it in items.items():
+            f = a.out / f"{iid}.json"
+            rec = json.loads(f.read_text()) if f.exists() else {}
+            if "verdict" not in rec:
+                continue
+            new = validate(rec["verdict"], it["main"], it["tools_by_sha"], it["task"].get("problem_statement"),
+                           v2=rec.get("prompt_version") == "v2")
+            if new != rec.get("validation"):
+                rec.setdefault("validation_history", []).append({"was": rec.get("validation"), "now": new,
+                                                                 "git_commit": commit})
+                rec["validation"] = new
+                f.write_text(json.dumps(rec))
+            stats[new] = stats.get(new, 0) + 1
+        print("revalidated", stats, "| commit", commit)
         return 0
     key = None if a.mock else (os.environ.get(a.key_env) or os.environ.get("DEEP_SEEK_API_KEY"))
     if not a.mock and not key:
