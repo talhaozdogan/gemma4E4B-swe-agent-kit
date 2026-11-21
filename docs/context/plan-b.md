@@ -135,3 +135,7 @@ Phase 2 runbook (after G4-G5; settings from S1/S2 timings):
 3. `stage_dataset.py data/sft/rl1.jsonl [data/sft/b1.jsonl anchor] --slug e4b-sft-rl1 --extra data/b/keystep-states.json`.
 4. `kaggle/trainer/build.py --mode train --name rl1 --data-dataset ozdogant/e4b-sft-rl1 --weights --order shuffle
    --init-from ozdogant/trainer-b1:train-run/adapter:<sha256> --lr 2e-5 --grad-accum 16`; gate as S3.
+
+S1 status (2026-11-21): v1 hung 44 min in (lab notebook). 77 clean runs plus S1b, the 72 hang-ruined tasks
+rerun with the watchdog (agent_eval run_guarded), merged into data/b/s1/student. G1 and the judge use the merged
+dir.

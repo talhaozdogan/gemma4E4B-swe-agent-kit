@@ -550,3 +550,30 @@ scorer-like env differs). Decision: no change to the screening plan; keep public
 - Phase 2 pieces and their local tests: plan-b.md "Phase 2 code" (commit bc88b17). Reward, advantage (r - group
   mean, no std division) and horizon (8 live main calls; the working tree is graded at the stop) are as pre-registered
   in plan-b.md Phase 2; G, horizon and concurrency get fixed from S1/S2 timings before the first RL push.
+
+## 2026-11-21 S1 result: vLLM hung 44 min in; watchdog + guarded rerun added; S1b pushed
+
+- S1 ozdogant/b-rollout v1 COMPLETE (3.36 h session). Clean part: the first 77 tasks in 44 min (concurrency 4,
+  time-scale 1.6): 25 resolved, 47 submitted unresolved, 5 sandbox_error, 0 genuine time caps. Then vllm.log stops
+  at 10:59:38 in the middle of normal 200 OKs (no error, no shutdown); the next 68 tasks each waited out the 8 min
+  cap with 0 LLM calls, and the 4 in flight at the freeze ended time_cap with truncated logs. The HEALTH line only
+  counted finished tasks, so nothing stopped the session. Cause unknown: the logs fit a killed TP worker (host OOM
+  from sandbox test runs is the leading guess; no pkill or similar in the agents' last commands). This was the
+  first E4B vLLM run on pool tasks; dev/eval repos have lighter suites.
+- Fix (commit abac922), in agent_eval, used by the S1, S2 and RL notebooks:
+  - A watchdog thread sends a 1-token probe every 60 s and writes host memory, /dev/shm and the vLLM process list
+    to health.jsonl.
+  - After 3 failed probes, the touched tasks are set aside (files to _hang/, hang: true in results.jsonl).
+    Touched means unfinished, or finished after the last good probe without submitting. hang.json gets
+    diagnostics (top RSS processes, lost vLLM pids, nvidia-smi, dmesg), and the run exits 75.
+  - A run that ends inside a failing streak gets one more probe.
+  - run_guarded kills the process group and every vLLM process, restarts the server (at most 2 times) and
+    reruns the set-aside tasks. It merges them back into one run dir and returns normally even if hang rows are
+    left, so the output cell always runs.
+  - Tests: 4 scenarios on the Mac against a mock server that hangs on demand (one hang; a second hang in the rerun;
+    restarts used up; a hang caught only at the end of a run). The same tests pass on a Kaggle CPU kernel
+    (ozdogant/wd-test v2), which also checked vLLM process discovery (renamed workers, multiprocessing children,
+    unrelated processes excluded) and kill on Linux /proc.
+- S1b (ozdogant/b-rollout-s1b v1, same arm and settings, the 72 hang-ruined tasks) pushed 18:41 UTC under the
+  user's standing instruction to poll and process without asking (2026-11-21). Its output is merged into
+  data/b/s1/student; the 72 ruined S1 runs stay under _hang/ (backup: data/b/s1-pre-merge).
