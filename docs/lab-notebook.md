@@ -542,3 +542,11 @@ scorer-like env differs). Decision: no change to the screening plan; keep public
 - Phase 0 pieces and their local tests: plan-b.md "Phase 0 status". The replay works inside ADK's LiteLLM client
   (same hook as the request logger; no HTTP proxy); ModelResponse round trip exact on 35 recorded responses.
 - Next: S1 (kaggle/b-rollout) after tonight's quota reset, with the user's OK.
+
+## 2026-11-21 S1 pushed; Phase 2 RL code built and tested (no GPU, no API spend)
+
+- S1 (ozdogant/b-rollout v1, E017 on the 154 pool tasks with request logs) pushed 09:56 UTC after the quota reset
+  (user: "limit reset. go on"). Results and G1 to follow.
+- Phase 2 pieces and their local tests: plan-b.md "Phase 2 code" (commit bc88b17). Reward, advantage (r - group
+  mean, no std division) and horizon (8 live main calls; the working tree is graded at the stop) are as pre-registered
+  in plan-b.md Phase 2; G, horizon and concurrency get fixed from S1/S2 timings before the first RL push.
