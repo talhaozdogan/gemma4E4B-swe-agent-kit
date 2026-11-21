@@ -69,6 +69,10 @@ def sample_step(rec: dict, tools: list, correction, justification: str, api_base
         return {"status": "own", "response": _one(resp, hit), "info": info, "seconds": round(time.time() - t0, 1)}
     hinted_msgs = bcore.add_hint(rec["messages"], bcore.hint_text(correction, justification))
     hresp = _complete(rec, hinted_msgs, tools, api_base, n_hint, temperature)
+    hacts = [bcore.first_action(c.get("message")) for c in hresp.get("choices") or []]
+    info["hinted_actions"] = [bcore.describe(x) if x else "answer" for x in hacts]
+    info["hinted_match"] = [bool(x) and bcore.same_decision(x, correction) for x in hacts]
+    info["hinted_leak"] = [bcore.leaks(c.get("message")) for c in hresp.get("choices") or []]
     cands = [c for c in hresp.get("choices") or []
              if bcore.same_decision(bcore.first_action(c.get("message")), correction) and not bcore.leaks(c.get("message"))]
     info["hinted_candidates"] = len(cands)

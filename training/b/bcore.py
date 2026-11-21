@@ -3,8 +3,8 @@ decision, the step-k hint, and the checks that keep hindsight out of the trainin
 notebooks can embed it next to tools/serving_check.py.
 
 An action is (tool name, arguments dict). Two actions make the same decision when they use the same tool on the same
-target: edits and reads of the same file (line ranges and edit text are free: E4B writes its own content), commands
-of the same family on overlapping paths, the same skill script, a submit. The judge's correction fixes the decision;
+target: edits of the same file (edit text is free: E4B writes its own content), reads of the same file and region,
+commands of the same family on overlapping paths (searches: a shared pattern), the same skill script, a submit. The judge's correction fixes the decision;
 E4B's own sample, if it makes the same decision, becomes the step-k turn.
 """
 import json
@@ -89,8 +89,75 @@ def target(name: str, args: dict) -> tuple:
     return (name,)
 
 
+READ_SPAN = 150  # read_file returns at most 150 lines per call
+
+
+def _int(x, default: int) -> int:
+    try:
+        return int(x)
+    except (TypeError, ValueError):
+        return default
+
+
+def read_span(args: dict) -> tuple[int, int]:
+    """The lines a read_file call returns: [start, end], at most READ_SPAN lines (no range = the first 150)."""
+    s = max(1, _int((args or {}).get("start_line"), 1))
+    e = _int((args or {}).get("end_line"), s + READ_SPAN - 1)
+    return s, min(max(e, s), s + READ_SPAN - 1)
+
+
+def spans_overlap(a: tuple, b: tuple, frac: float = 0.5) -> bool:
+    """The two line spans share at least `frac` of the shorter one."""
+    inter = min(a[1], b[1]) - max(a[0], b[0]) + 1
+    return inter > 0 and inter >= frac * min(a[1] - a[0] + 1, b[1] - b[0] + 1)
+
+
+_VALUE_FLAGS = {"-A", "-B", "-C", "-m", "--max-count", "--include", "--exclude", "--exclude-dir", "-t", "--type",
+                "-g", "--glob", "-f", "--file"}
+
+
+def search_patterns(cmd: str) -> set[str]:
+    """The search patterns of a grep/rg/ag/ack/git grep (first positional or -e values) or find (-name/-path ...)
+    command, split on regex alternation, lowercased, without anchors and wildcards; parts under 3 chars dropped."""
+    seg = re.split(r"\s(?:\||&&|;)\s", cmd or "")[0].strip()
+    seg = re.sub(r"^(cd\s+\S+\s*(&&|;)\s*)+", "", seg)
+    try:
+        toks = shlex.split(seg)
+    except ValueError:
+        toks = seg.split()
+    pats = []
+    if toks and toks[0] in ("find", "fd"):
+        pats = [toks[i + 1] for i, t in enumerate(toks[:-1]) if t in ("-name", "-iname", "-path", "-ipath", "-regex")]
+        if toks[0] == "fd" and len(toks) > 1 and not toks[1].startswith("-"):
+            pats.append(toks[1])
+    elif toks:
+        i = 2 if toks[:2] == ["git", "grep"] else 1
+        while i < len(toks):
+            t = toks[i]
+            if t in ("-e", "--regexp") and i + 1 < len(toks):
+                pats.append(toks[i + 1])
+                i += 2
+                continue
+            if t.startswith("-"):
+                i += 2 if t in _VALUE_FLAGS else 1
+                continue
+            if not pats:
+                pats.append(t)
+            break
+    out = set()
+    for p in pats:
+        for alt in re.split(r"\\?\|", p):
+            for part in re.split(r"[*?\[\]]+", alt):  # globs: "*route*.py" -> "route"
+                part = re.sub(r"\.(py|pyi|txt|cfg|toml|md|rst|json|ya?ml)$", "", part).strip("^$.\\ '\"").lower()
+                if len(part) >= 3:
+                    out.add(part)
+    return out
+
+
 def same_decision(a, b) -> bool:
-    """a, b: (name, args). Same tool on the same target; commands: same family and overlapping paths (or both none)."""
+    """a, b: (name, args). Same tool on the same target. Reads: same file and line spans sharing half of the shorter
+    one (another part of the file is another decision). Commands: same family, overlapping paths (or both none) and,
+    for searches, a shared pattern (one contains the other). Edits: same file (E4B writes its own content)."""
     if not a or not b or a[0] != b[0]:
         return False
     ta, tb = target(*a), target(*b)
@@ -98,9 +165,17 @@ def same_decision(a, b) -> bool:
         if ta[1] != tb[1]:
             return False
         pa, pb = set(ta[2]), set(tb[2])
-        return bool(pa & pb) if (pa or pb) else True
+        if (pa or pb) and not pa & pb:
+            return False
+        if ta[1] == "search":
+            sa, sb = search_patterns(str(a[1].get("command") or "")), search_patterns(str(b[1].get("command") or ""))
+            if (sa or sb) and not any(x in y or y in x for x in sa for y in sb):
+                return False
+        return True
     if a[0] in ("read_file", "edit_file", "write_file") and (not ta[1] or not tb[1]):
         return False
+    if a[0] == "read_file":
+        return ta == tb and spans_overlap(read_span(a[1]), read_span(b[1]))
     return ta == tb
 
 
@@ -109,6 +184,9 @@ def describe(action) -> str:
     t = target(name, args)
     if name == "run_command":
         return f"run_command: {str(args.get('command') or '')[:200]}"
+    if name == "read_file" and t[1] and (args.get("start_line") or args.get("end_line")):
+        s, e = read_span(args)
+        return f"read_file on {t[1]} lines {s}-{e}"
     if len(t) > 1 and t[1]:
         return f"{name} on {t[1]}" if name != "run_skill_script" else f"run_skill_script {t[1]} {t[2]}"
     return name
