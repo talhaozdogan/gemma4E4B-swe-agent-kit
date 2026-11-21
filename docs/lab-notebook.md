@@ -591,3 +591,15 @@ scorer-like env differs). Decision: no change to the screening plan; keep public
   ozdogant/b-s1-merged (the original S1 kernel output lacks the reruns: 34 of the 68 replay plans are S1b tasks).
 - S2 (ozdogant/b-replay v1, judge ozdogant/b-judge-s1): 68 plans after 13 held-out verdicts excluded; plan code
   checked locally on the real data. Pushed 20:27 UTC.
+
+## 2026-11-21 S2 result: G3 FAIL (2 verified corrections, need 25)
+
+- S2 (ozdogant/b-replay v1): 0.67 h session, no hang, no restart. Output in data/b/s2/replay (training/b/check_s2.py).
+- Step k on 68 judged states: E4B's own samples matched the judge's decision in 35 of 272 samples (13%); states with
+  0/1/2/3/4 of 4 matching: 53/3/7/2/3. 15 "own", 4 "hinted"; of the 49 "none", 32 never produced the hinted action
+  without leaking the hint (2 tries) and 17 produced it only much less likely than E4B's own turns (off-policy guard).
+  39 of the 49 "none" are run_command corrections (4 of 43 run_command states succeeded vs 11 of 23 read_file).
+- Replay: 19 injected, 0 diverged, 2 resolved (1 own, 1 hinted); the other 17 continued and failed again.
+- G3: divergence 0% PASS, verified 2 (>= 25) FAIL. Not a bug: even with step k on all 68 states, ~10% verify rate
+  gives ~7. A single corrected step rarely turns a failed E4B run into a fix. RL signal is thin too: only 12 states
+  have mixed groups (1-3 of 4 matching). Per plan-b, stop before training; decision to the user.
