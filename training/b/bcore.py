@@ -199,8 +199,15 @@ def describe(action) -> str:
 
 
 def hint_text(correction, justification: str) -> str:
+    """The step-k hint. A Python snippet is named, not shown: the judge writes it knowing the grading tests, and the
+    hinted turn should be E4B's own reproduction."""
     j = " ".join(str(justification or "").split())[:400]
-    return f"\n\n[Next step: {describe(correction)}. Reason: {j}]"
+    name, args = correction
+    if name == "run_command" and command_family(str((args or {}).get("command") or "")) == "python":
+        what = "run_command: a short Python snippet that reproduces the behaviour described in the issue"
+    else:
+        what = describe(correction)
+    return f"\n\n[Next step: {what}. Reason: {j}]"
 
 
 def add_hint(messages: list, hint: str) -> list:
@@ -229,7 +236,12 @@ def leaks(message: dict) -> bool:
 def _pattern_pieces(p: str) -> list[str]:
     """A search pattern's literal pieces (regex syntax and globs removed), whitespace-collapsed, lowercased."""
     q = re.sub(r"\\[swdbSWDB][+*?]?|\.[*+?]|[()\[\]{}^$|?+*]", "\x00", p).replace("\\", "")
-    return [" ".join(x.split()).lower() for x in q.split("\x00") if len(x.strip()) >= 3]
+    out = []
+    for x in q.split("\x00"):
+        x = re.sub(r"^(async def|def|class|import|from|self\.)\s*", "", " ".join(x.split()).lower())
+        if len(x) >= 3:  # "class Info" -> "info": guessing the definition of a visible name is not hindsight
+            out.append(x)
+    return out
 
 
 def visible_patterns_ok(action, seen: str) -> bool:

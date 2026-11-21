@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """After S2 (kaggle/b-replay): download b-replay.tgz, safe extract to data/b/s2/replay, print G3.
 
-    .venv/bin/python -I training/b/check_s2.py [--kernel ozdogant/b-replay]
+    .venv/bin/python -I training/b/check_s2.py [--kernel ozdogant/b-replay] [--tag -j2]
 
 Run from the repo root. G3: replay divergence < 20% of the plans that reached the judged step, and >= 25 verified
 corrections (injected and the task resolved)."""
@@ -23,8 +23,9 @@ def jsonl(p: Path) -> list:
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--kernel", default="ozdogant/b-replay")
+    ap.add_argument("--tag", default="", help="output dirs data/b/s2<tag>-dl and data/b/s2<tag>")
     a = ap.parse_args()
-    DL, DEST = ROOT / "data/b/s2-dl", ROOT / "data/b/s2"
+    DL, DEST = ROOT / f"data/b/s2{a.tag}-dl", ROOT / f"data/b/s2{a.tag}"
     if not (DL / "b-replay.tgz").exists():
         DL.mkdir(parents=True, exist_ok=True)
         subprocess.run([str(ROOT / ".venv/bin/kaggle"), "kernels", "output", a.kernel, "-p", str(DL),
