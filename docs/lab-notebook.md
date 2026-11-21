@@ -646,3 +646,21 @@ scorer-like env differs). Decision: no change to the screening plan; keep public
   Dry run: 97 runs, ~2.38M prompt tokens (largest ~68k), estimate $6.61 peak / $3.30 off-peak.
 - bcore.same_decision: reads match only on a shared line region (half of the shorter span), searches on a shared
   pattern; 14 regression cases pass. stepk logs hinted actions, matches and leaks.
+
+## 2026-11-21 Judge v2 result; S2-j2 pushed
+
+- J2 (user ran; data/b/judge/s1-v2): 97 runs, 13 min, $5.63 at peak list prices (weekend: off-peak, ~$2.8
+  billed, estimate). 87 ok at judge time.
+- Hindsight leak found on reading: v2 sometimes greps for code only the reference fix shows (sphinx-autodoc-
+  typehints-468: "line_no - 2"). New check unseen_pattern (literal pieces of search patterns must be visible;
+  a leading def/class/import is ignored). --revalidate: 77 ok, 10 unseen_pattern (9 of the 10 missing terms are
+  in the reference fix), 7 unseen_target, 3 same_as_student. Repro scripts: 11 of 30 contain names visible only
+  in the fix/tests, mostly generic Python names; not filtered, but the step-k hint for a Python snippet now names it
+  instead of showing the judge's script.
+- v1 vs v2 (74 both ok): same step 25, v2 later 33, v2 earlier 16; same error type 44. Steps at or before E4B's
+  first edit 68% (v1 85%). skipped_check + premature_submit 14 (v1 2). Read by hand: apiflask-659 now right (E4B
+  saw the buggy line at step 3, committed to the wrong theory at step 6; correction a repro that shows the
+  KeyError); anta-1113 same good verdict with a clear why_decisive; xsdata, jax, crosstl later and more plausible.
+  No verdict mentions compaction.
+- S2-j2 (ozdogant/b-replay-j2 v1, judge ozdogant/b-judge-s1v2, new matcher, hinted logging): 65 plans
+  (read_file 20, run_command 45: search 20, python 18, git 5). Pushed 22:50 UTC.
