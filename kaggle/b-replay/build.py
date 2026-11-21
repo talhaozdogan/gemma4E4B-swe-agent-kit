@@ -1,7 +1,7 @@
 """Build the plan-B S2 notebook (4xL4, offline): `python kaggle/b-replay/build.py --judge-dataset OWNER/SLUG
 [--arm E017-caps-5min] [--s1 ozdogant/b-rollout] [--hours 3.0] [--name b-replay]`.
 
-1. The S1 run (kernel source: student.tgz from kaggle/b-rollout) and the judge's verdicts (private dataset of
+1. The S1 run (student.tgz from the --s1-dataset, default the merged S1+S1b run; '' = the --s1 kernel) and the judge's verdicts (private dataset of
    training/b/judge.py output; only validation "ok", never the held-out tasks of data/b/heldout.txt).
 2. vLLM serves the arm's bundle (E017, no adapter) at gpu_memory_utilization 0.70, so prompt logprobs fit.
 3. Step k (training/b/stepk.py): at each judged state E4B samples 4 turns; one that makes the judge's decision becomes
@@ -21,6 +21,8 @@ ap = argparse.ArgumentParser()
 ap.add_argument("--judge-dataset", required=True)
 ap.add_argument("--arm", default="E017-caps-5min")
 ap.add_argument("--s1", default="ozdogant/b-rollout")
+ap.add_argument("--s1-dataset", default="ozdogant/b-s1-merged",
+                help="private dataset with the S1 run (student.tgz, S1b merged in); '' = the --s1 kernel output")
 ap.add_argument("--hours", type=float, default=3.0)
 ap.add_argument("--concurrency", type=int, default=4)
 ap.add_argument("--time-scale", type=float, default=1.6)
@@ -51,7 +53,7 @@ if subprocess.run(["git", "status", "--porcelain", "--untracked-files=no"], cwd=
                   text=True).stdout.strip():
     commit += "-dirty"
 PROVENANCE = {"kind": "plan B replay: E4B's corrected step at the judged state, then E4B continues (training data)",
-              "arm": A.arm, "s1": A.s1, "judge_dataset": A.judge_dataset, "git_commit": commit,
+              "arm": A.arm, "s1": A.s1_dataset or A.s1, "judge_dataset": A.judge_dataset, "git_commit": commit,
               "heldout_sha256": hashlib.sha256((ROOT / "data/b/heldout.txt").read_bytes()).hexdigest()[:16],
               "stepk": {"n": 4, "n_hint": 2, "temperature": 0.7, "top_p": 0.95, "gpu_memory_utilization": 0.70},
               "budget": {"concurrency": A.concurrency, "time_scale": A.time_scale}}
@@ -66,11 +68,22 @@ for rel, src in FILES.items():
     (B / rel).parent.mkdir(parents=True, exist_ok=True); (B / rel).write_text(src)''',
     packs_code,
     r'''# S1 run and the judge's verdicts
-tgz = sorted(glob.glob('/kaggle/input/**/student.tgz', recursive=True))
-assert len(tgz) == 1, tgz
-with tarfile.open(tgz[0]) as tf:
-    tf.extractall(W / 's1', filter='fully_trusted')
+# student.tgz (S1 kernel output or the merged-run dataset), or student/ if Kaggle unpacked the archive
+tgz = [p for p in sorted(glob.glob('/kaggle/input/**/student.tgz', recursive=True)) if os.path.isfile(p)]
+if tgz:
+    assert len(tgz) == 1, tgz
+    s1_src = tgz[0]
+    with tarfile.open(s1_src) as tf:
+        tf.extractall(W / 's1', filter='fully_trusted')
+else:
+    dirs = sorted({os.path.dirname(p) for p in glob.glob('/kaggle/input/**/student/results.jsonl', recursive=True)})
+    assert len(dirs) == 1, dirs
+    s1_src = dirs[0]
+    shutil.copytree(s1_src, W / 's1' / 'student')
 S1 = W / 's1' / 'student'
+s1_sum = json.loads((S1 / 'summary.json').read_text()) if (S1 / 'summary.json').exists() else {}
+print('S1 from', s1_src, '| merged reruns', len(s1_sum.get('merged', [])), '| hang left', s1_sum.get('hang_left'), flush=True)
+assert not s1_sum.get('hang_left'), 'the S1 run still has hang-ruined tasks'
 tools_by_sha = {p.stem[len('tools-'):]: json.loads(p.read_text()) for p in (S1 / 'requests').glob('tools-*.json')}
 verdicts = {}
 for f in glob.glob(f'/kaggle/input/**/{JUDGE}/**/*.json', recursive=True):
@@ -210,9 +223,10 @@ nb = {"nbformat": 4, "nbformat_minor": 5,
 (HERE / "kernel-metadata.json").write_text(json.dumps({
     "id": f"ozdogant/{A.name}", "title": A.name, "code_file": "notebook.ipynb", "language": "python",
     "kernel_type": "notebook", "is_private": True, "enable_gpu": True, "enable_tpu": False, "enable_internet": False,
-    "dataset_sources": ["metric/gemma-4-developer-agent-wheelhouse", A.judge_dataset],
+    "dataset_sources": ["metric/gemma-4-developer-agent-wheelhouse", A.judge_dataset]
+                       + ([A.s1_dataset] if A.s1_dataset else []),
     "competition_sources": ["gemma-4-developer-agent"],
-    "kernel_sources": A.packs.split(",") + [A.s1],
+    "kernel_sources": A.packs.split(",") + ([] if A.s1_dataset else [A.s1]),
     "model_sources": ["google/gemma-4/Other/gemma-4-e4b-it-qat-w4a16-ct/2"],
     "docker_image": "gcr.io/kaggle-private-byod/python@sha256:37c64f7dd9c54116ecd1bcc88817c5469b88387388fade02bfa8bf3fc647d461",
     "machine_shape": "NvidiaL4",

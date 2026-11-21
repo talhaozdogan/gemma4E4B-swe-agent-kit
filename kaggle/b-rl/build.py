@@ -2,7 +2,7 @@
 [--arm E017-caps-5min] [--s1 ozdogant/b-rollout] [--samples 4] [--horizon 8] [--concurrency 6] [--hours 4.5]
 [--sleep] [--limit N] [--name b-rl]`.
 
-1. States: the judged pre-error states of the S1 run (kernel source: student.tgz from kaggle/b-rollout; verdicts with
+1. States: the judged pre-error states of the S1 run (student.tgz from the --s1-dataset, default the merged S1+S1b run; '' = the --s1 kernel; verdicts with
    validation "ok" from the judge dataset; never the held-out tasks of data/b/heldout.txt).
 2. vLLM serves the arm's bundle (E017, or an arm with a trained LoRA adapter from adapter-source.json; that adapter
    passed the trainer gate) at the scorer's settings.
@@ -23,6 +23,8 @@ ap = argparse.ArgumentParser()
 ap.add_argument("--judge-dataset", required=True)
 ap.add_argument("--arm", default="E017-caps-5min")
 ap.add_argument("--s1", default="ozdogant/b-rollout")
+ap.add_argument("--s1-dataset", default="ozdogant/b-s1-merged",
+                help="private dataset with the S1 run (student.tgz, S1b merged in); '' = the --s1 kernel output")
 ap.add_argument("--samples", type=int, default=4)
 ap.add_argument("--horizon", type=int, default=8, help="live main calls from the state; 0 = until the run ends")
 ap.add_argument("--hours", type=float, default=4.5)
@@ -68,7 +70,7 @@ if subprocess.run(["git", "status", "--porcelain", "--untracked-files=no"], cwd=
                   text=True).stdout.strip():
     commit += "-dirty"
 PROVENANCE = {"kind": "plan B Phase 2 RL rollouts: E4B live from judged pre-error states (training data)",
-              "arm": A.arm, "adapter": ADAPTER, "s1": A.s1, "judge_dataset": A.judge_dataset, "git_commit": commit,
+              "arm": A.arm, "adapter": ADAPTER, "s1": A.s1_dataset or A.s1, "judge_dataset": A.judge_dataset, "git_commit": commit,
               "heldout_sha256": hashlib.sha256((ROOT / "data/b/heldout.txt").read_bytes()).hexdigest()[:16],
               "samples": A.samples, "horizon": A.horizon, "sleep": A.sleep, "limit": A.limit,
               "task_sources": ["nebius/SWE-rebench filtered (cc-by-4.0)", "nebius/SWE-rebench-V2 train (cc-by-4.0)"],
@@ -86,11 +88,22 @@ for rel, src in FILES.items():
     adapter_code,
     packs_code,
     r'''# S1 run and the judge's verdicts -> RL states
-tgz = sorted(glob.glob('/kaggle/input/**/student.tgz', recursive=True))
-assert len(tgz) == 1, tgz
-with tarfile.open(tgz[0]) as tf:
-    tf.extractall(W / 's1', filter='fully_trusted')
+# student.tgz (S1 kernel output or the merged-run dataset), or student/ if Kaggle unpacked the archive
+tgz = [p for p in sorted(glob.glob('/kaggle/input/**/student.tgz', recursive=True)) if os.path.isfile(p)]
+if tgz:
+    assert len(tgz) == 1, tgz
+    s1_src = tgz[0]
+    with tarfile.open(s1_src) as tf:
+        tf.extractall(W / 's1', filter='fully_trusted')
+else:
+    dirs = sorted({os.path.dirname(p) for p in glob.glob('/kaggle/input/**/student/results.jsonl', recursive=True)})
+    assert len(dirs) == 1, dirs
+    s1_src = dirs[0]
+    shutil.copytree(s1_src, W / 's1' / 'student')
 S1 = W / 's1' / 'student'
+s1_sum = json.loads((S1 / 'summary.json').read_text()) if (S1 / 'summary.json').exists() else {}
+print('S1 from', s1_src, '| merged reruns', len(s1_sum.get('merged', [])), '| hang left', s1_sum.get('hang_left'), flush=True)
+assert not s1_sum.get('hang_left'), 'the S1 run still has hang-ruined tasks'
 tools_by_sha = {p.stem[len('tools-'):]: json.loads(p.read_text()) for p in (S1 / 'requests').glob('tools-*.json')}
 verdicts = {}
 for f in glob.glob(f'/kaggle/input/**/{JUDGE}/**/*.json', recursive=True):
@@ -214,9 +227,10 @@ nb = {"nbformat": 4, "nbformat_minor": 5,
 (HERE / "kernel-metadata.json").write_text(json.dumps({
     "id": f"ozdogant/{A.name}", "title": A.name, "code_file": "notebook.ipynb", "language": "python",
     "kernel_type": "notebook", "is_private": True, "enable_gpu": True, "enable_tpu": False, "enable_internet": False,
-    "dataset_sources": ["metric/gemma-4-developer-agent-wheelhouse", A.judge_dataset],
+    "dataset_sources": ["metric/gemma-4-developer-agent-wheelhouse", A.judge_dataset]
+                       + ([A.s1_dataset] if A.s1_dataset else []),
     "competition_sources": ["gemma-4-developer-agent"],
-    "kernel_sources": A.packs.split(",") + [A.s1] + ([ADAPTER["kernel"]] if ADAPTER else []),
+    "kernel_sources": A.packs.split(",") + ([] if A.s1_dataset else [A.s1]) + ([ADAPTER["kernel"]] if ADAPTER else []),
     "model_sources": ["google/gemma-4/Other/gemma-4-e4b-it-qat-w4a16-ct/2"],
     "docker_image": "gcr.io/kaggle-private-byod/python@sha256:37c64f7dd9c54116ecd1bcc88817c5469b88387388fade02bfa8bf3fc647d461",
     "machine_shape": "NvidiaL4",
