@@ -136,38 +136,54 @@ server, startup_s, cmd = ae.serve(B, MODEL_PATH)
                                                  'vllm_version': version('vllm'), 'log': server.log_path}, indent=1))
 print('server up in', round(startup_s), 's', flush=True)
 PASSES = []
+def tick(o, p):
+    global checked
+    tr = [json.loads(l) for l in open(o / 'task_results.jsonl')] if (o / 'task_results.jsonl').exists() else []
+    rp = [json.loads(l) for l in open(o / 'replay.jsonl')] if (o / 'replay.jsonl').exists() else []
+    hl = [json.loads(l) for l in open(o / 'health.jsonl')] if (o / 'health.jsonl').exists() else []
+    h = hl[-1] if hl else {}
+    print(f'HEALTH {o.name} {len(tr)}/{len(states)} done, resolved {sum(bool(r.get("resolved")) for r in tr)}, '
+          f'replay {dict(Counter(x["status"] for x in rp))}, {(time.time() - t) / 60:.0f} min, session {(time.time() - T0) / 3600:.2f} h '
+          f'| probe {"ok" if h.get("ok") else h.get("err")} {h.get("probe_s")} s, mem avail {h.get("mem_avail")} MiB, '
+          f'vllm procs {h.get("vllm_procs")} lost {h.get("vllm_lost")}', flush=True)
+    if not checked and len(tr) >= 2:
+        checked = True
+        done = {r['instance_id'] for r in tr}
+        live = {x['instance_id'] for x in rp if x['status'] == 'live'}
+        print('CANARY', 'PASS' if done & live else f'FAIL: no live state among {sorted(done)}; replay {rp[:3]}', flush=True)
+        if not done & live:
+            p.kill(); p.wait()
+            raise SystemExit('replay never reached a state: stopped to save quota')
+def restart():  # after a model-server hang (agent_eval watchdog): diagnostics kept, every vLLM process killed, fresh server
+    global server
+    k = len(list(W.glob('vllm-hang*.log'))) + 1
+    shutil.copy(server.log_path, W / f'vllm-hang{k}.log')
+    print('kill_vllm', json.dumps(ae.kill_vllm(server)), flush=True)
+    server.stop()
+    server, s, _ = ae.serve(B, MODEL_PATH)
+    PROVENANCE.setdefault('server_restarts', []).append({'at_h': round((time.time() - T0) / 3600, 2), 'startup_s': round(s)})
+    print(f'server restarted in {s:.0f} s', flush=True)
 for g in range(SAMPLES):
     if time.time() > DEADLINE - 600:
         print(f'pass g{g} not started: session time guard', flush=True); break
     OUT = RL / f'g{g}'
     log = W / f'run-g{g}.log'
     argv = [sys.executable, str(W / 'agent_eval.py'), 'run', '--bundle', str(B), '--data', str(POOL), '--model-path', str(MODEL_PATH),
-            '--ids', str(W / 'rl-ids.txt'), '--split', 'pool', '--out', str(OUT), '--deadline', str(DEADLINE),
+            '--split', 'pool', '--deadline', str(DEADLINE),
             '--server-info', str(W / 'server_info.json'), '--concurrency', str(CONCURRENCY), '--time-scale', str(TIME_SCALE),
             '--keep-text', '--log-requests', '--skip-canaries', '--replay-plan', str(RL / 'plan.json')]
-    p = subprocess.Popen(argv, stdout=open(log, 'w'), stderr=subprocess.STDOUT, cwd=str(W), env={**os.environ, 'CUDA_VISIBLE_DEVICES': ''})
     t, checked = time.time(), g > 0
-    while p.poll() is None:
-        time.sleep(180)
-        tr = [json.loads(l) for l in open(OUT / 'task_results.jsonl')] if (OUT / 'task_results.jsonl').exists() else []
-        rp = [json.loads(l) for l in open(OUT / 'replay.jsonl')] if (OUT / 'replay.jsonl').exists() else []
-        print(f'HEALTH g{g} {len(tr)}/{len(states)} done, resolved {sum(bool(r.get("resolved")) for r in tr)}, '
-              f'replay {dict(Counter(x["status"] for x in rp))}, {(time.time() - t) / 60:.0f} min, session {(time.time() - T0) / 3600:.2f} h', flush=True)
-        if not checked and len(tr) >= 2:
-            checked = True
-            done = {r['instance_id'] for r in tr}
-            live = {x['instance_id'] for x in rp if x['status'] == 'live'}
-            print('CANARY', 'PASS' if done & live else f'FAIL: no live state among {sorted(done)}; replay {rp[:3]}', flush=True)
-            if not done & live:
-                p.kill(); p.wait()
-                raise SystemExit('replay never reached a state: stopped to save quota')
-    print(open(log).read()[-2000:])
-    assert p.returncode == 0, f'pass g{g} exited {p.returncode}'
+    rc = ae.run_guarded(argv, OUT, W / 'rl-ids.txt', log, restart, DEADLINE, tick=tick, every=180, cwd=str(W),
+                        env={**os.environ, 'CUDA_VISIBLE_DEVICES': ''})
+    for lg in sorted(W.glob(f'run-g{g}*.log')):
+        print(lg.name, open(lg).read()[-2000:])
+    assert rc in (0, ae.HANG_EXIT), f'pass g{g} exited {rc}'
     rows = [json.loads(l) for l in open(OUT / 'results.jsonl')]
     rp = [json.loads(l) for l in open(OUT / 'replay.jsonl')] if (OUT / 'replay.jsonl').exists() else []
     s = {'g': g, 'minutes': round((time.time() - t) / 60, 1), 'ran': sum(not r.get('skipped') for r in rows),
          'resolved': sum(bool(r.get('resolved')) for r in rows), 'replay': dict(Counter(x['status'] for x in rp)),
-         'ended_by': dict(Counter(r.get('ended_by') for r in rows if not r.get('skipped')))}
+         'ended_by': dict(Counter(r.get('ended_by') for r in rows if not r.get('skipped'))),
+         'hang_left': sum(bool(r.get('hang')) for r in rows)}
     PASSES.append(s); print('PASS', json.dumps(s), flush=True)
 PROVENANCE['passes'] = PASSES
 assert PASSES, 'no pass ran'

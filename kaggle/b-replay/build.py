@@ -140,17 +140,19 @@ run = r'''# Replay + E4B continuation; the tests verify each correction
 OUT = W / 'replay'
 log = W / 'run.log'
 argv = [sys.executable, str(W / 'agent_eval.py'), 'run', '--bundle', str(B), '--data', str(POOL), '--model-path', str(MODEL_PATH),
-        '--ids', str(W / 'replay-ids.txt'), '--split', 'pool', '--out', str(OUT), '--deadline', str(DEADLINE),
+        '--split', 'pool', '--deadline', str(DEADLINE),
         '--server-info', str(W / 'server_info.json'), '--concurrency', str(CONCURRENCY), '--time-scale', str(TIME_SCALE),
         '--keep-text', '--log-requests', '--skip-canaries', '--replay-plan', str(W / 'plan.json')]
-p = subprocess.Popen(argv, stdout=open(log, 'w'), stderr=subprocess.STDOUT, cwd=str(W), env={**os.environ, 'CUDA_VISIBLE_DEVICES': ''})
 t, checked = time.time(), False
-while p.poll() is None:
-    time.sleep(240)
-    tr = [json.loads(l) for l in open(OUT / 'task_results.jsonl')] if (OUT / 'task_results.jsonl').exists() else []
-    rp = [json.loads(l) for l in open(OUT / 'replay.jsonl')] if (OUT / 'replay.jsonl').exists() else []
-    print(f'HEALTH {len(tr)} done, resolved {sum(bool(r.get("resolved")) for r in tr)}, replay {dict(Counter(x["status"] for x in rp))}, '
-          f'{(time.time() - t) / 60:.0f} min, session {(time.time() - T0) / 3600:.2f} h', flush=True)
+def tick(o, p):
+    global checked
+    tr = [json.loads(l) for l in open(o / 'task_results.jsonl')] if (o / 'task_results.jsonl').exists() else []
+    rp = [json.loads(l) for l in open(o / 'replay.jsonl')] if (o / 'replay.jsonl').exists() else []
+    hl = [json.loads(l) for l in open(o / 'health.jsonl')] if (o / 'health.jsonl').exists() else []
+    h = hl[-1] if hl else {}
+    print(f'HEALTH {o.name} {len(tr)} done, resolved {sum(bool(r.get("resolved")) for r in tr)}, replay {dict(Counter(x["status"] for x in rp))}, '
+          f'{(time.time() - t) / 60:.0f} min, session {(time.time() - T0) / 3600:.2f} h | probe {"ok" if h.get("ok") else h.get("err")} '
+          f'{h.get("probe_s")} s, mem avail {h.get("mem_avail")} MiB, vllm procs {h.get("vllm_procs")} lost {h.get("vllm_lost")}', flush=True)
     if not checked and len(tr) >= 2:
         checked = True
         done = {r['instance_id'] for r in tr}
@@ -159,9 +161,22 @@ while p.poll() is None:
         if not done & inj:
             p.kill(); p.wait()
             raise SystemExit('replay never reached the corrected step: stopped to save quota')
-print(open(log).read()[-3000:])
-assert p.returncode == 0, f'run exited {p.returncode}'
+def restart():  # after a model-server hang (agent_eval watchdog): diagnostics kept, every vLLM process killed, fresh server
+    global server
+    k = len(list(W.glob('vllm-hang*.log'))) + 1
+    shutil.copy(server.log_path, W / f'vllm-hang{k}.log')
+    print('kill_vllm', json.dumps(ae.kill_vllm(server)), flush=True)
+    server.stop()
+    server, s, _ = ae.serve(B, MODEL_PATH, gpu_memory_utilization=0.70)
+    PROVENANCE.setdefault('server_restarts', []).append({'at_h': round((time.time() - T0) / 3600, 2), 'startup_s': round(s)})
+    print(f'server restarted in {s:.0f} s', flush=True)
+rc = ae.run_guarded(argv, OUT, W / 'replay-ids.txt', log, restart, DEADLINE, tick=tick, every=240, cwd=str(W),
+                    env={**os.environ, 'CUDA_VISIBLE_DEVICES': ''})
+for lg in sorted(W.glob('run*.log')):
+    print(lg.name, open(lg).read()[-2000:])
+assert rc in (0, ae.HANG_EXIT), f'run exited {rc}'
 rows = [json.loads(l) for l in open(OUT / 'results.jsonl')]
+PROVENANCE['hang_left'] = sum(bool(r.get('hang')) for r in rows)
 rp = [json.loads(l) for l in open(OUT / 'replay.jsonl')] if (OUT / 'replay.jsonl').exists() else []
 inj = {x['instance_id']: x.get('source') for x in rp if x['status'] == 'injected'}
 ver = [r for r in rows if r.get('resolved') and r['instance_id'] in inj]

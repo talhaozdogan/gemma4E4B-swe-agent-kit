@@ -168,39 +168,55 @@ if ADAPTER:  # behaviour probe (serving_check.behavior_probe): the student must 
 OUT = W / 'student'
 log = W / 'run.log'
 argv = [sys.executable, str(W / 'agent_eval.py'), 'run', '--bundle', str(B), '--data', str(POOL), '--model-path', str(MODEL_PATH),
-        '--ids', str(W / 'pool-ids.txt'), '--split', 'pool', '--out', str(OUT), '--deadline', str(DEADLINE),
+        '--split', 'pool', '--deadline', str(DEADLINE),
         '--server-info', str(W / 'server_info.json'), '--concurrency', str(CONCURRENCY), '--time-scale', str(TIME_SCALE),
         '--keep-text', '--log-requests', '--skip-canaries']
-p = subprocess.Popen(argv, stdout=open(log, 'w'), stderr=subprocess.STDOUT, cwd=str(W), env={**os.environ, 'CUDA_VISIBLE_DEVICES': ''})
 t, checked = time.time(), False
-while p.poll() is None:
-    time.sleep(240)
-    tr = [json.loads(l) for l in open(OUT / 'task_results.jsonl')] if (OUT / 'task_results.jsonl').exists() else []
-    logged = {f.stem for f in (OUT / 'requests').glob('*.jsonl')} if (OUT / 'requests').exists() else set()
-    print(f'HEALTH {len(tr)} done, resolved {sum(bool(r.get("resolved")) for r in tr)}, '
+def tick(o, p):  # every 4 min: progress, the model server's health, and (once) the request-log canary
+    global checked
+    tr = [json.loads(l) for l in open(o / 'task_results.jsonl')] if (o / 'task_results.jsonl').exists() else []
+    logged = {f.stem for f in (o / 'requests').glob('*.jsonl')} if (o / 'requests').exists() else set()
+    hl = [json.loads(l) for l in open(o / 'health.jsonl')] if (o / 'health.jsonl').exists() else []
+    h = hl[-1] if hl else {}
+    print(f'HEALTH {o.name} {len(tr)} done, resolved {sum(bool(r.get("resolved")) for r in tr)}, '
           f'patch>0 {sum(1 for r in tr if (r.get("agent_patch_size") or 0) > 0)}, request logs {len(logged)}, '
           f'llm {sum(r.get("total_llm_calls") or 0 for r in tr)}, {(time.time() - t) / 60:.0f} min, '
-          f'session {(time.time() - T0) / 3600:.2f} h', flush=True)
+          f'session {(time.time() - T0) / 3600:.2f} h | probe {"ok" if h.get("ok") else h.get("err")} {h.get("probe_s")} s, '
+          f'mem avail {h.get("mem_avail")} MiB, vllm procs {h.get("vllm_procs")} lost {h.get("vllm_lost")}', flush=True)
     if not checked and len(tr) >= 3:  # the request logs are the product: stop early (quota) if they are missing
         checked = True
         bad = [r['instance_id'] for r in tr if r['instance_id'] not in logged]
-        first = next(iter(sorted((OUT / 'requests').glob('*.jsonl'))), None) if logged else None
+        first = next(iter(sorted((o / 'requests').glob('*.jsonl'))), None) if logged else None
         rec = json.loads(open(first).readline()) if first else {}
         msg = (rec.get('response') or {}).get('choices', [{}])[0].get('message', {})
         problems = ([f'no request log for {bad}'] if bad else []) + ([] if rec.get('messages') else ['a log line without messages']) \
             + ([] if (msg.get('tool_calls') or msg.get('content')) else ['a logged response without output']) \
-            + (['requests/_unknown.jsonl exists'] if (OUT / 'requests' / '_unknown.jsonl').exists() else [])
+            + (['requests/_unknown.jsonl exists'] if (o / 'requests' / '_unknown.jsonl').exists() else [])
         print('CANARY', 'PASS' if not problems else 'FAIL: ' + '; '.join(problems), '| reasoning field in response:',
               bool(msg.get('reasoning_content') or msg.get('reasoning')), flush=True)
         if problems:
             p.kill(); p.wait()
             raise SystemExit('request logs missing: stopped to save quota')
-print(open(log).read()[-3000:])
-assert p.returncode == 0, f'run exited {p.returncode}'
+def restart():  # after a model-server hang (agent_eval watchdog): diagnostics kept, every vLLM process killed, fresh server
+    global server
+    k = len(list(W.glob('vllm-hang*.log'))) + 1
+    shutil.copy(server.log_path, W / f'vllm-hang{k}.log')
+    print('kill_vllm', json.dumps(ae.kill_vllm(server)), flush=True)
+    server.stop()
+    server, s, _ = ae.serve(B, MODEL_PATH)
+    PROVENANCE.setdefault('server_restarts', []).append({'at_h': round((time.time() - T0) / 3600, 2), 'startup_s': round(s)})
+    print(f'server restarted in {s:.0f} s', flush=True)
+rc = ae.run_guarded(argv, OUT, W / 'pool-ids.txt', log, restart, DEADLINE, tick=tick, every=240, cwd=str(W),
+                    env={**os.environ, 'CUDA_VISIBLE_DEVICES': ''})
+for lg in sorted(W.glob('run*.log')):
+    print(lg.name, open(lg).read()[-2000:])
+assert rc in (0, ae.HANG_EXIT), f'run exited {rc}'
 rows = [json.loads(l) for l in open(OUT / 'results.jsonl')]
 ran = [r for r in rows if not r.get('skipped')]
 from collections import Counter
-print(f'resolved {sum(r["resolved"] for r in rows)}/{len(rows)}, ran {len(ran)}, ended_by', Counter(r.get('ended_by') for r in ran))'''
+PROVENANCE['hang_left'] = sum(bool(r.get('hang')) for r in rows)
+print(f'resolved {sum(r["resolved"] for r in rows)}/{len(rows)}, ran {len(ran)}, hang rows left {PROVENANCE["hang_left"]}, ended_by',
+      Counter(r.get('ended_by') for r in ran))'''
 
 finish = r'''shutil.copy(server.log_path, W / 'vllm.log'); server.stop()
 PROVENANCE.update(session_h=round((time.time() - T0) / 3600, 2), tasks_run=len(RUN_IDS))

@@ -27,6 +27,7 @@ import json
 import os
 import re
 import shutil
+import subprocess
 import sys
 import time
 from pathlib import Path
@@ -80,6 +81,380 @@ def serve(bundle: Path, model_path: Path, gpu_memory_utilization: float = 0.90):
     t0 = time.time()
     server.start()
     return server, time.time() - t0, server.build_cmd()
+
+
+HANG_EXIT = 75  # `run` exit code: the model server stopped answering (see _watchdog); run_guarded restarts and reruns
+TASK_DIRS = ("requests", "traces", "traces_legacy", "logs", "patches", "test_outputs")
+TASK_JSONL = ("task_results.jsonl", "agent_errors.jsonl", "replay.jsonl")
+
+
+def _proc_table() -> dict:
+    """pid -> (ppid, cmdline, rss MiB) for every process this container can see (Linux /proc)."""
+    out = {}
+    for p in Path("/proc").glob("[0-9]*"):
+        try:
+            cmd = (p / "cmdline").read_bytes().replace(b"\0", b" ").decode(errors="replace").strip()
+            st = (p / "status").read_text()
+            ppid = int(next(l.split()[1] for l in st.splitlines() if l.startswith("PPid:")))
+            rss = next((int(l.split()[1]) // 1024 for l in st.splitlines() if l.startswith("VmRSS:")), 0)
+            out[int(p.name)] = (ppid, cmd or f"[{(p / 'comm').read_text().strip()}]", rss)
+        except (OSError, ValueError, StopIteration):
+            continue
+    return out
+
+
+def vllm_procs(table: dict | None = None) -> dict:
+    """The vLLM processes: any whose command line names vllm (the API server; workers renamed VLLM::...) and all
+    their descendants (multiprocessing children keep a python command line)."""
+    table = _proc_table() if table is None else table
+    me = os.getpid()
+    found = {pid for pid, (_, cmd, _) in table.items() if "vllm" in cmd.lower() and pid != me}
+    grew = True
+    while grew:
+        new = {pid for pid, (pp, _, _) in table.items() if pp in found and pid not in found and pid != me}
+        found |= new
+        grew = bool(new)
+    return {pid: table[pid] for pid in found}
+
+
+def host_health() -> dict:
+    """Host memory and /dev/shm (MiB): what to look at when the model server hangs."""
+    out = {}
+    try:
+        mem = {l.split(":")[0]: int(l.split()[1]) // 1024 for l in open("/proc/meminfo")}
+        out.update(mem_avail=mem.get("MemAvailable"), mem_total=mem.get("MemTotal"), swap_free=mem.get("SwapFree"),
+                   shmem=mem.get("Shmem"))
+    except (OSError, ValueError, IndexError):
+        pass
+    try:
+        st = os.statvfs("/dev/shm")
+        out["shm_free"] = st.f_bavail * st.f_frsize // 2**20
+    except OSError:
+        pass
+    return out
+
+
+def llm_probe(base: str, model: str, timeout: float) -> str | None:
+    """None if the server answers a 1-token chat completion within `timeout` s, else the error."""
+    import urllib.request
+
+    body = json.dumps({"model": model, "messages": [{"role": "user", "content": "ok"}], "max_tokens": 1}).encode()
+    req = urllib.request.Request(base + "/v1/chat/completions", body, {
+        "Content-Type": "application/json", "Authorization": "Bearer " + os.environ.get("LOCAL_API_KEY", "EMPTY")})
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as r:
+            json.loads(r.read())
+        return None
+    except Exception as e:  # noqa: BLE001
+        return f"{type(e).__name__}: {e}"[:300]
+
+
+def _snapshot(d: dict) -> dict:
+    """A copy of a dict the event loop is still writing (another thread)."""
+    for _ in range(50):
+        try:
+            return {k: dict(v) if isinstance(v, dict) else v for k, v in list(d.items())}
+        except RuntimeError:
+            time.sleep(0.01)
+    return {}
+
+
+def write_results(out: Path, ids: list, rows: dict, drops: dict, keep_text: bool, hang: set = frozenset()) -> None:
+    """results.jsonl, durations.csv, drops.json. Tasks in `hang` (set aside after a server hang) are written as
+    skipped with hang: true; run_guarded reruns them."""
+    with open(out / "results.jsonl", "w") as f, open(out / "durations.csv", "w") as d:
+        d.write("instance_id,minutes,setup_minutes,verify_minutes\n")
+        for iid in ids:
+            r = rows.get(iid, {})
+            if iid in hang:
+                f.write(json.dumps({"instance_id": iid, "resolved": False, "skipped": True, "hang": True}) + "\n")
+                continue
+            if r.get("skipped") or "total_s" not in r:
+                f.write(json.dumps({"instance_id": iid, "resolved": False, "skipped": True}) + "\n")
+                continue
+            p1, ag, tot = r.get("phase1_s", 0.0), r.get("agent_s", 0.0), r["total_s"]
+            f.write(json.dumps({"instance_id": iid, "resolved": r["resolved"], "duration_min": round(tot / 60, 3),
+                                "agent_min": round(ag / 60, 3), "setup_min": round((p1 - ag) / 60, 3),
+                                "verify_min": round((tot - p1) / 60, 3), "n_calls": r["n_calls"],
+                                "llm_calls": r.get("llm_calls", 0), "ended_by": r.get("ended_by"),
+                                "patch_bytes": r.get("patch_bytes", 0)}) + "\n")
+            d.write(f"{iid},{ag / 60:.3f},{(p1 - ag) / 60:.3f},{(tot - p1) / 60:.3f}\n")
+    drops = {k: v for k, v in drops.items() if k not in hang}
+    totals = {k: sum(v[k] for v in drops.values()) for k in
+              ("thinking", "thinking_with_call", "text_with_call", "tool_calls", "nudges", "dropped", "submit_errors", "edits",
+               "edit_errors", "subagent_calls")}
+    totals["tasks_with_drop"] = sum(1 for v in drops.values() if v["dropped"])
+    (out / "drops.json").write_text(json.dumps(
+        {"totals": totals, "per_task": drops} if keep_text else {"totals": totals}, indent=1))
+
+
+def _task_of(name: str) -> str:
+    """instance_id of a per-task file: <iid>.<ext> or trace_<iid>.json."""
+    return re.sub(r"\.(jsonl|json|log|patch|diff|txt)$", "", name.removeprefix("trace_"))
+
+
+def set_aside(out: Path, iids: set, dest: Path | None = None) -> int:
+    """Move the per-task files of these tasks to dest (default out/_hang) and their lines out of the per-task jsonl
+    files, so the run dir holds only runs the hang did not touch. Returns the number of files moved."""
+    dest, n = dest or out / "_hang", 0
+    for d in TASK_DIRS:
+        if (out / d).is_dir():
+            for p in sorted((out / d).iterdir()):
+                if p.is_file() and _task_of(p.name) in iids:
+                    (dest / d).mkdir(parents=True, exist_ok=True)
+                    shutil.move(str(p), dest / d / p.name)
+                    n += 1
+    for name in TASK_JSONL:
+        f = out / name
+        if f.exists():
+            lines = f.read_text().splitlines()
+            gone = [l for l in lines if l.strip() and json.loads(l).get("instance_id") in iids]
+            if gone:
+                dest.mkdir(parents=True, exist_ok=True)
+                with open(dest / name, "a") as g:
+                    g.write("".join(l + "\n" for l in gone))
+                f.write_text("".join(l + "\n" for l in lines if l.strip() and json.loads(l).get("instance_id") not in iids))
+    return n
+
+
+def merge_runs(base: Path, extra: Path) -> dict:
+    """Fold a rerun of base's set-aside (hang) tasks, run into `extra`, back into base: one run dir for the
+    training tools. Rows of extra replace base's hang rows (a second hang leaves hang rows for the next rerun)."""
+    rows = [json.loads(l) for l in (base / "results.jsonl").read_text().splitlines() if l.strip()]
+    new = {r["instance_id"]: r for r in map(json.loads, (extra / "results.jsonl").read_text().splitlines()) if r}
+    hung = {r["instance_id"] for r in rows if r.get("hang")}
+    assert set(new) <= hung, f"rerun has tasks base did not set aside: {sorted(set(new) - hung)[:5]}"
+    for d in TASK_DIRS:
+        if (extra / d).is_dir():
+            (base / d).mkdir(parents=True, exist_ok=True)
+            for p in (extra / d).iterdir():
+                if p.is_file():
+                    shutil.copy2(p, base / d / p.name)
+    for name in TASK_JSONL:
+        if (extra / name).exists():
+            with open(base / name, "a") as f:
+                f.write((extra / name).read_text())
+    k = 1 + sum(1 for _ in base.glob("hang-r*.json"))
+    for name, dst in (("hang.json", f"hang-r{k}.json"), ("health.jsonl", None)):
+        if (extra / name).exists():
+            if dst:
+                shutil.copy2(extra / name, base / dst)
+            else:
+                with open(base / name, "a") as f:
+                    f.write((extra / name).read_text())
+    if (extra / "_hang").is_dir():
+        shutil.copytree(extra / "_hang", base / "_hang" / f"r{k}", dirs_exist_ok=True)
+    rows = [new.get(r["instance_id"], r) for r in rows]
+    (base / "results.jsonl").write_text("".join(json.dumps(r) + "\n" for r in rows))
+    with open(base / "durations.csv", "w") as d:
+        d.write("instance_id,minutes,setup_minutes,verify_minutes\n")
+        for r in rows:
+            if not r.get("skipped"):
+                d.write(f"{r['instance_id']},{r['agent_min']:.3f},{r['setup_min']:.3f},{r['verify_min']:.3f}\n")
+    if (base / "drops.json").exists() and (extra / "drops.json").exists():
+        a, b = json.loads((base / "drops.json").read_text()), json.loads((extra / "drops.json").read_text())
+        if "per_task" in a and "per_task" in b:
+            per = {**a["per_task"], **b["per_task"]}
+            totals = {k2: sum(v[k2] for v in per.values()) for k2 in a["totals"] if k2 != "tasks_with_drop"}
+            totals["tasks_with_drop"] = sum(1 for v in per.values() if v["dropped"])
+            (base / "drops.json").write_text(json.dumps({"totals": totals, "per_task": per}, indent=1))
+        else:
+            tot = {k2: a["totals"].get(k2, 0) + b["totals"].get(k2, 0) for k2 in a["totals"]}
+            (base / "drops.json").write_text(json.dumps({"totals": tot}, indent=1))
+    ran = [r for r in rows if not r.get("skipped")]
+    summary = {"total_tasks": len(rows), "resolved": sum(bool(r.get("resolved")) for r in rows),
+               "ran": len(ran), "hang_left": sum(bool(r.get("hang")) for r in rows),
+               "merged": [str(extra)] + (json.loads((base / "summary.json").read_text()).get("merged", [])
+                                         if (base / "summary.json").exists() else [])}
+    summary["resolution_rate"] = round(summary["resolved"] / max(1, len(rows)), 4)
+    (base / "summary.json").write_text(json.dumps(summary, indent=1))
+    return summary
+
+
+def _hang_exit(wd: dict, out: Path, ids: list, rows: dict, drops: dict, keep_text: bool) -> None:
+    """Stop the run after a model-server hang: tasks not finished, or finished after the last good probe without
+    submitting, are set aside (files to out/_hang, hang: true in results.jsonl), diagnostics go to out/hang.json,
+    and the process exits HANG_EXIT (threads and the event loop die with it; run_guarded kills the process group)."""
+    snap = _snapshot(rows)
+    hung = {i for i, r in snap.items() if "total_s" in r and r.get("end_t", 0) > wd["last_ok"]
+            and r.get("ended_by") != "submitted"}
+    hung |= {i for i in ids if "total_s" not in snap.get(i, {}) and not snap.get(i, {}).get("skipped")}
+    diag = {"detected": round(time.time()), "last_ok": round(wd["last_ok"]), "errors": wd["errs"][-5:],
+            "set_aside": sorted(hung), "vllm_at_start": {str(k): v[1][:120] for k, v in wd["procs0"].items()}}
+    try:  # diagnostics never block the exit
+        table = _proc_table()
+        diag.update(**host_health(), vllm_now={str(k): v[1][:120] for k, v in vllm_procs(table).items()},
+                    top_rss=sorted(([v[2], k, v[1][:160]] for k, v in table.items()), reverse=True)[:20])
+    except Exception as e:  # noqa: BLE001
+        diag["diag_error"] = f"{type(e).__name__}: {e}"
+    for name, cmd in (("nvidia_smi", ["nvidia-smi"]), ("dmesg", ["dmesg"])):
+        try:
+            r = subprocess.run(cmd, capture_output=True, text=True, timeout=20)
+            diag[name] = (r.stdout + r.stderr)[-6000:]
+        except Exception as e:  # noqa: BLE001
+            diag[name] = f"{type(e).__name__}: {e}"
+    (out / "hang.json").write_text(json.dumps(diag, indent=1, default=str))
+    set_aside(out, hung)
+    write_results(out, ids, snap, _snapshot(drops), keep_text, hang=hung)
+    if not keep_text:
+        for d in (*TASK_DIRS, "_hang"):
+            shutil.rmtree(out / d, ignore_errors=True)
+    print(f"MODEL SERVER HANG: {wd['bad']} probes failed ({wd['errs'][-1] if wd['errs'] else '?'}); {len(hung)} tasks "
+          f"set aside for a rerun; vLLM processes {len(wd['procs0'])} at start, {len(diag.get('vllm_now', {}))} now", flush=True)
+    os._exit(HANG_EXIT)
+
+
+def _probe_once(wd: dict) -> str | None:
+    err = None
+    if wd["model"] is None:
+        try:
+            import urllib.request
+
+            with urllib.request.urlopen(wd["url"] + "/v1/models", timeout=20) as r:
+                wd["model"] = json.loads(r.read())["data"][0]["id"]
+        except Exception as e:  # noqa: BLE001
+            err = f"models: {type(e).__name__}: {e}"[:300]
+    if wd["model"] is not None:
+        err = llm_probe(wd["url"], wd["model"], timeout=wd["timeout"])
+    if err is None:
+        wd["bad"], wd["last_ok"] = 0, time.time()
+    else:
+        wd["bad"], wd["errs"] = wd["bad"] + 1, wd["errs"] + [err]
+    return err
+
+
+def _watchdog(wd: dict, out: Path, ids: list, rows: dict, drops: dict, keep_text: bool) -> None:
+    """Thread in `run`: every wd['every'] s a 1-token request to the model server, plus host memory and the vLLM
+    processes, to out/health.jsonl; after wd['after'] failed probes in a row, _hang_exit (S1, 2026-11-21: the server
+    went silent 44 min in and the next 68 tasks each waited out the 8 min cap with 0 LLM calls)."""
+    health = open(out / "health.jsonl", "a")
+    while True:
+        t = time.time()
+        err = _probe_once(wd)
+        try:  # diagnostics only: a failure here must not stop the probing
+            now = vllm_procs()
+            snap = _snapshot(rows)
+            health.write(json.dumps({"t": round(t), "ok": err is None, "probe_s": round(time.time() - t, 1), "err": err,
+                                     **host_health(), "vllm_procs": len(now),
+                                     "vllm_lost": sorted(set(wd["procs0"]) - set(now)),
+                                     "done": sum(1 for r in snap.values() if "total_s" in r)}) + "\n")
+            health.flush()
+        except Exception as e:  # noqa: BLE001
+            print(f"watchdog diagnostics failed: {type(e).__name__}: {e}", flush=True)
+        if wd["bad"] >= wd["after"]:
+            with wd["lock"]:
+                _hang_exit(wd, out, ids, rows, drops, keep_text)
+        time.sleep(max(1.0, wd["every"] - (time.time() - t)))
+
+
+def watchdog_state(url: str, every: float, after: int) -> dict:
+    import threading
+
+    try:
+        procs0 = vllm_procs()
+    except Exception:  # noqa: BLE001
+        procs0 = {}
+    return {"url": url, "every": every, "after": after, "timeout": max(10.0, every - 10), "model": None, "bad": 0,
+            "last_ok": time.time(), "errs": [], "procs0": procs0, "lock": threading.Lock()}
+
+
+def _alive(pid: int) -> bool:
+    """True while the process runs or exits (a zombie or a reaped pid is not alive; no /proc: False)."""
+    try:
+        st = Path(f"/proc/{pid}/stat").read_text()
+    except OSError:
+        return False
+    return st[st.rfind(")") + 2:][:1] not in ("Z", "X", "")
+
+
+def kill_vllm(server=None, wait: float = 180.0) -> dict:
+    """Kill the model server and every vLLM process left (a hung engine may ignore SIGTERM; workers can outlive
+    the API server), then wait until they are gone, port 8000 is free and the GPUs are nearly empty."""
+    import signal
+    import socket
+
+    pids = set(vllm_procs())
+    if server is not None and getattr(server, "process", None) is not None:
+        pids.add(server.process.pid)
+    for pid in pids:
+        try:
+            os.kill(pid, signal.SIGKILL)
+        except (ProcessLookupError, PermissionError):
+            pass
+    t0, state = time.time(), {}
+    while time.time() - t0 < wait:
+        with socket.socket() as s:
+            port_free = s.connect_ex(("127.0.0.1", 8000)) != 0
+        try:
+            used = [int(x) for x in subprocess.run(["nvidia-smi", "--query-gpu=memory.used", "--format=csv,noheader,nounits"],
+                                                   capture_output=True, text=True, timeout=20).stdout.split()]
+        except Exception:  # noqa: BLE001
+            used = []
+        state = {"killed": len(pids), "left": len(vllm_procs()), "dying": sorted(p for p in pids if _alive(p)),
+                 "port_free": port_free, "gpu_used_mib": used, "seconds": round(time.time() - t0)}
+        if not state["left"] and not state["dying"] and port_free and all(u < 2000 for u in used):
+            break
+        time.sleep(3)
+    if server is not None:
+        try:
+            server.process.wait(timeout=5)
+        except Exception:  # noqa: BLE001
+            pass
+    return state
+
+
+def run_guarded(argv: list, out: Path, ids_file: Path, log: Path, restart, deadline: float, tick=None,
+                every: int = 240, max_restarts: int = 2, min_left_s: float = 1200, **popen) -> int:
+    """Notebook side of the watchdog: `agent_eval run` (argv without --ids/--out) on ids_file into out. When it
+    exits HANG_EXIT, its process group is killed, restart() brings up a fresh model server, and the set-aside tasks
+    run again in a sibling dir that is merged into out (at most max_restarts times, and only with min_left_s before
+    the deadline). tick(run_dir, p) runs every `every` s (health lines, canaries; it may raise). Returns the last
+    exit code: 0, or HANG_EXIT when hang rows are left (they stay skipped; the output is still complete)."""
+    import signal
+
+    def one(ids: Path, o: Path, lg: Path) -> int:
+        p = subprocess.Popen(argv + ["--ids", str(ids), "--out", str(o)], stdout=open(lg, "w"), stderr=subprocess.STDOUT,
+                             start_new_session=True, **popen)
+        try:
+            while p.poll() is None:
+                for _ in range(every):
+                    if p.poll() is not None:
+                        break
+                    time.sleep(1)
+                if tick is not None:
+                    tick(o, p)
+        finally:
+            try:
+                os.killpg(p.pid, signal.SIGKILL)  # sandboxes and test runs left behind by an os._exit
+            except (ProcessLookupError, PermissionError):
+                pass
+        p.wait()
+        return p.returncode
+
+    rc = one(ids_file, out, log)
+    k = 0
+    while rc == HANG_EXIT:
+        left = [r["instance_id"] for r in map(json.loads, (out / "results.jsonl").read_text().splitlines()) if r.get("hang")]
+        print(f"model server hang: {len(left)} tasks set aside (restart {k + 1} of at most {max_restarts})", flush=True)
+        if k >= max_restarts or time.time() > deadline - min_left_s or not left:
+            print("no rerun: restarts used up or too close to the deadline; hang rows stay skipped", flush=True)
+            break
+        k += 1
+        try:
+            restart()
+        except Exception as e:  # noqa: BLE001  (an exception here would skip the notebook's output cell)
+            print(f"restart failed ({type(e).__name__}: {e}); hang rows stay skipped", flush=True)
+            break
+        o = out.parent / f"{out.name}-r{k}"
+        ids_k = out.parent / f"{out.name}-r{k}-ids.txt"
+        ids_k.write_text("".join(i + "\n" for i in left))
+        rc = one(ids_k, o, log.with_name(f"{log.stem}-r{k}{log.suffix}"))
+        if rc not in (0, HANG_EXIT):
+            print(f"rerun {k} exited {rc}; not merged", flush=True)
+            return rc
+        print("merged rerun", k, json.dumps(merge_runs(out, o)), flush=True)
+        shutil.rmtree(o, ignore_errors=True)
+    return rc
 
 
 def scan_trace(trace) -> dict:
@@ -420,7 +795,7 @@ def run_split(args) -> int:
         res = await evaluate_task(task, task_index=task_index, total_tasks=total_tasks, **kwargs)
         row = rows.setdefault(task.instance_id, {})
         row.update(total_s=time.time() - t0, resolved=bool(res.resolved), n_calls=res.tool_calls or 0,
-                   patch_chars=len(res.agent_patch or ""))
+                   patch_chars=len(res.agent_patch or ""), end_t=time.time())
         print(f"[{task_index}/{total_tasks}] {task.instance_id} resolved={res.resolved} "
               f"{row['total_s'] / 60:.1f} min {row.get('ended_by')}", flush=True)
         # An environment fault (e.g. git refusing the workspace) makes every submit fail; E001 run 1 lost 6 h to it.
@@ -435,30 +810,21 @@ def run_split(args) -> int:
 
     evaluator._run_agent_sandbox = timed_agent
     evaluator.evaluate_task = guarded_task
+    wd = None
+    if server is not None and args.watchdog_s > 0:
+        import threading
+
+        wd = watchdog_state(f"http://{server.config.host}:{server.config.port}", float(args.watchdog_s), args.hang_after)
+        threading.Thread(target=_watchdog, daemon=True, args=(wd, out, ids, rows, drops, args.keep_text)).start()
     t0 = time.time()
     result = asyncio.run(evaluator.run())
 
-    with open(out / "results.jsonl", "w") as f, open(out / "durations.csv", "w") as d:
-        d.write("instance_id,minutes,setup_minutes,verify_minutes\n")
-        for iid in ids:
-            r = rows.get(iid, {})
-            if r.get("skipped") or "total_s" not in r:
-                f.write(json.dumps({"instance_id": iid, "resolved": False, "skipped": True}) + "\n")
-                continue
-            p1, ag, tot = r.get("phase1_s", 0.0), r.get("agent_s", 0.0), r["total_s"]
-            f.write(json.dumps({"instance_id": iid, "resolved": r["resolved"], "duration_min": round(tot / 60, 3),
-                                "agent_min": round(ag / 60, 3), "setup_min": round((p1 - ag) / 60, 3),
-                                "verify_min": round((tot - p1) / 60, 3), "n_calls": r["n_calls"],
-                                "llm_calls": r.get("llm_calls", 0), "ended_by": r.get("ended_by"),
-                                "patch_bytes": r.get("patch_bytes", 0)}) + "\n")
-            d.write(f"{iid},{ag / 60:.3f},{(p1 - ag) / 60:.3f},{(tot - p1) / 60:.3f}\n")
-
-    totals = {k: sum(v[k] for v in drops.values()) for k in
-              ("thinking", "thinking_with_call", "text_with_call", "tool_calls", "nudges", "dropped", "submit_errors", "edits",
-               "edit_errors", "subagent_calls")}
-    totals["tasks_with_drop"] = sum(1 for v in drops.values() if v["dropped"])
-    (out / "drops.json").write_text(json.dumps(
-        {"totals": totals, "per_task": drops} if args.keep_text else {"totals": totals}, indent=1))
+    if wd is not None and wd["bad"]:  # the run ended inside a failing streak: hung tasks may have ended as time_cap
+        with wd["lock"]:
+            if _probe_once(wd) is not None:
+                _hang_exit(wd, out, ids, rows, drops, args.keep_text)
+    write_results(out, ids, rows, drops, args.keep_text)
+    totals = json.loads((out / "drops.json").read_text())["totals"]
     if not args.keep_text:  # eval: scores only, no task text leaves the run
         for d in ("traces", "patches", "test_outputs", "logs"):
             shutil.rmtree(out / d, ignore_errors=True)
@@ -485,6 +851,10 @@ def main() -> int:
     r.add_argument("--time-scale", type=float, default=1.0,
                    help="concurrency > 1 only: multiply the bundle's max_time_minutes (same for every arm)")
     r.add_argument("--server-info", type=Path, help="json from the notebook that started vLLM (cmd, startup, versions)")
+    r.add_argument("--watchdog-s", type=int, default=60,
+                   help="vLLM runs: probe the model server every N s (health.jsonl); 0 = off")
+    r.add_argument("--hang-after", type=int, default=3,
+                   help=f"failed probes in a row that stop the run with exit {HANG_EXIT} (run_guarded reruns)")
     r.add_argument("--teacher-base", help="diagnostic: OpenAI-compatible endpoint that serves the bundle's model alias "
                                           "(key in TEACHER_API_KEY); no vLLM")
     r.add_argument("--teacher-model", default="deepseek-v4-pro")
