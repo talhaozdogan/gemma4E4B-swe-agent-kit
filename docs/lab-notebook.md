@@ -625,3 +625,24 @@ scorer-like env differs). Decision: no change to the screening plan; keep public
   corrections name no reference-fix file but are mostly sensible repro/test commands.
 - Pipeline (not judge): same_decision matches on file only (apiflask "own" match read lines 80-105, the
   correction was 25-55); hinted actions are not logged.
+
+## 2026-11-21 Judge v2 built (3eb1b73); compaction finding
+
+- Correction to the v1 audit: the "73 runs / 283 hidden calls" were all non-main calls. Two kinds: ADK compaction
+  summaries (tool-less "summarize the conversation" calls by E4B) and code_analyzer sub-agent calls (17 of the 97
+  judged runs). Compaction: 135 compactions in 72 of 97 judged runs. After one, E4B's context holds only its own
+  summary plus the last few steps; the task message itself is gone (apiflask-659 from step 11; the summary restates
+  the wrong belief). The v1 judge never saw this.
+- S1 (149 ran): compacted runs resolved 18/92 (20%) vs 27/57 (47%) uncompacted; first compaction after main step 9
+  (median; p25 8, min 5). Confounded by task difficulty/run length, not causal evidence. Harness setting
+  (HARNESS_README 7.2: token_threshold 14,336, retain 5 events), same in the scorer. Lead for an agent experiment
+  (smaller reads / fewer tokens before the fix), not acted on.
+- Judge v2 (default): E4B's system prompt, full tool descriptions, full results (20k chars/result cap, run budget
+  600k chars), sub-agent steps nested, compactions marked with the summary and the steps still in context, harness
+  facts (offline, 150-line reads, no code index, caps, grading); asks for the decisive error with why_decisive;
+  validation also rejects code-index tools and re-reads of a region still in context (on v1 verdicts: 3 ok ->
+  already_read incl. apiflask, 2 ok -> unavailable_tool, 3 same_as_student -> ok under the finer matcher).
+  max_tokens 32000. Prices: DeepSeek list, peak $0.044/$1.32/$3.96 per M (v1 recomputed: $1.70 off-peak, not $0.89).
+  Dry run: 97 runs, ~2.38M prompt tokens (largest ~68k), estimate $6.61 peak / $3.30 off-peak.
+- bcore.same_decision: reads match only on a shared line region (half of the shorter span), searches on a shared
+  pattern; 14 regression cases pass. stepk logs hinted actions, matches and leaks.
