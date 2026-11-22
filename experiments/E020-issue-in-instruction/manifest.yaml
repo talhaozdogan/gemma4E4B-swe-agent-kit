@@ -1,0 +1,13 @@
+id: E020-issue-in-instruction
+created: 2026-11-22
+parent: E017-caps-5min
+variable: "system.md ends with '## The Issue (repeated here because older messages get summarized during long runs)' and {problem_description} (ADK fills it from session state on every call; HARNESS_README 5.1; checked with the installed ADK: substituted, no placeholder left)"
+hypothesis: "Eval +2 to +4 over an in-session E017 control. ADK compaction (token_threshold 14,336, retain 5 events) replaces the history, including the harness's task message, with a summary E4B writes; 72 of 97 failed S1 pool runs were compacted (first after main step 9, median) and compacted runs resolved 20% vs 47% (confounded by difficulty). The instruction is rebuilt on every call, so the issue text stays in view after compaction. Cost: the issue twice in the early context (pool median ~120 tokens, max ~1,500), so compaction comes slightly earlier. Risk: the gain may be small if E4B's summaries already carry the issue."
+stop_rule: "Drop if eval <= the in-session E017 control. Keep only with stats-referee REAL, or NOISE but ahead and a second seed before any submission."
+target: kaggle
+splits: [eval]
+seeds: [0]
+environment: {model: gemma-4-e4b-it-qat-w4a16-ct, eval_config: {timeout_seconds: 60, max_tool_calls: 60, max_time_minutes: 5, max_turns: 70}, hardware: kaggle-L4x4}
+results: {}
+verdict: ""
+decision: ""
