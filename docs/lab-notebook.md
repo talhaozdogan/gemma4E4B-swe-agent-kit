@@ -678,3 +678,24 @@ scorer-like env differs). Decision: no change to the screening plan; keep public
   submitted right after a failing test. E4B's prompt lets it submit when the test "cannot run for pre-existing
   reasons"; it reads "collected 0 items" (usually its own wrong test path) as that. check_s2 --tag needs "=" for
   values starting with "-".
+
+## 2026-11-22 Hinted re-runs built (b374d45); pilot pre-registered
+
+- Why: research.md 2026-11-22. HHD (2605.11556): the same hindsight hint at the start of a fresh run beats it
+  mid-run (Qwen-72B 51.2 vs 47.2; RFT 44.0); Opera (2609.33987): persistent guidance over the whole run, resolved
+  student runs with notes removed, 9B 28.7 -> 38.9 held-out SWE-Pro. Our S2s gave a one-off mid-run note.
+- Pieces: training/b/hints.py (DeepSeek V4 Pro sees issue, fix, grading tests, final patch + test output, judge v2
+  diagnosis, compressed run; writes a 2-4 sentence hint for a fresh attempt; rejects hindsight words, line numbers,
+  code or identifiers that only the fix's added lines contain). agent_eval --hints: the hint is appended to the
+  main agent's system message on every call (survives compaction; sub-agent and compaction calls untouched);
+  request logs keep ADK's hint-free messages (flag "hinted"), so a resolved hinted run converts to rows with no
+  hint in any context. dagger-rollout --hints-dataset: arms hinted then plain on the same tasks in one session.
+  check_hinted.py: per-arm and paired results, hint mentions in thoughts (E4B says "hint" in ~1% of unhinted
+  turns: "the user's hint", "provided hints"; such turns are dropped from rows anyway).
+- Tests: install_hints unit test (main-agent calls of hinted tasks only; ADK's list unchanged; log hint-free +
+  flagged); hint leak checks 9 cases; hints.py dry run 82 failed non-held-out runs, ~0.53M prompt tokens, $2.65
+  peak / $1.33 off-peak (estimate); mock run; notebook build with mock hints (cells parse, metadata, flags).
+- Pilot (pre-registered): the 82 tasks (or those with an ok hint), arms hinted + plain, E017, concurrency 4, time
+  scale 1.6. Gate H: hinted arm resolves >= 20% of the tasks it ran AND hinted-only > plain-only among tasks run in
+  both arms. If it passes: second sample + round-2 hints, then rows (E4B's own resolved runs, hint-free) and SFT.
+  If it fails: E4B cannot use even persistent guidance; next lever is an Opera-style live critic.
