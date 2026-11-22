@@ -1,7 +1,10 @@
 """Build the zip-building submission notebook for one experiment: `python kaggle/submission/build.py <ID>`.
 CPU, internet off. The notebook writes experiments/<ID>/bundle (embedded as text) to /kaggle/working/submission.zip
 with the same byte-reproducible zip code as tools/validate_bundle.py, and asserts that its sha256 equals the zip
-validated locally. Writes kaggle/submission/<ID>/ (kernel ozdogant/<id lowercased>-submission)."""
+validated locally. Writes kaggle/submission/<ID>/ (kernel ozdogant/<id lowercased>-submission).
+LoRA bundles (experiments/<ID>/adapter-source.json, as in kaggle/ab-run): binary adapter files are not embedded;
+the trainer kernel is attached (kernel_sources) and the notebook copies adapter_model.safetensors from its output
+into bundle/adapters/<adapter>/ after checking the sha256 (the local bundle must hold the same file)."""
 import json
 import sys
 from pathlib import Path
@@ -17,7 +20,15 @@ assert not rep.errors, rep.errors
 LOCAL_ZIP = ROOT / "dist" / f"{ID}.zip"
 EXPECTED = validate_bundle.build_zip(BUNDLE, LOCAL_ZIP)
 FILES = {p.relative_to(BUNDLE).as_posix(): p.read_text() for p in sorted(BUNDLE.rglob("*"))
-         if p.is_file() and not any(x.startswith(".") or x == "__pycache__" for x in p.relative_to(BUNDLE).parts)}
+         if p.is_file() and not any(x.startswith(".") or x == "__pycache__" for x in p.relative_to(BUNDLE).parts)
+         and p.suffix != ".safetensors"}
+src_file = ROOT / "experiments" / ID / "adapter-source.json"
+ADAPTER = json.loads(src_file.read_text()) if src_file.exists() else None
+if ADAPTER:
+    import hashlib
+    local = BUNDLE / "adapters" / ADAPTER["adapter"] / "adapter_model.safetensors"
+    assert local.exists() and hashlib.sha256(local.read_bytes()).hexdigest() == ADAPTER["sha256"], \
+        f"{local}: missing or not the adapter of adapter-source.json"
 HERE = ROOT / "kaggle" / "submission" / ID
 HERE.mkdir(parents=True, exist_ok=True)
 SLUG = f"{ID.lower()}-submission"
@@ -26,7 +37,7 @@ cells = [
 f"""# {ID} submission
 Writes the bundle of experiments/{ID} (embedded below) to `/kaggle/working/submission.zip`. The zip is built
 byte-reproducibly and must match the locally validated sha256 `{EXPECTED}`.""",
-f"""import hashlib, shutil, zipfile
+f"""import glob, hashlib, shutil, zipfile
 from pathlib import Path
 
 EXPECTED_SHA = {EXPECTED!r}
@@ -38,6 +49,15 @@ for rel, text in FILES.items():
     p.parent.mkdir(parents=True, exist_ok=True)
     p.write_text(text)
     print(hashlib.sha256(p.read_bytes()).hexdigest()[:12], rel)
+ADAPTER = {ADAPTER!r}
+if ADAPTER:  # the trainer kernel's output (kernel_sources), checked by sha256
+    hits = [Path(f) for f in glob.glob(f"/kaggle/input/**/{{ADAPTER['path']}}/adapter_model.safetensors", recursive=True)
+            if hashlib.sha256(Path(f).read_bytes()).hexdigest() == ADAPTER['sha256']]
+    assert hits, f"adapter {{ADAPTER['path']}} with sha256 {{ADAPTER['sha256'][:12]}} not found in /kaggle/input"
+    dst = DST / 'adapters' / ADAPTER['adapter']
+    dst.mkdir(parents=True, exist_ok=True)
+    shutil.copy(hits[0], dst / 'adapter_model.safetensors')
+    print(ADAPTER['sha256'][:12], 'adapters/' + ADAPTER['adapter'] + '/adapter_model.safetensors from', hits[0])
 print(open(DST / 'agent.yaml').read())
 print(open(DST / 'eval_config.yaml').read())""",
 """out = Path('/kaggle/working/submission.zip')
@@ -79,7 +99,7 @@ nb = {
     "enable_internet": False,
     "dataset_sources": [],
     "competition_sources": ["gemma-4-developer-agent"],
-    "kernel_sources": [],
+    "kernel_sources": [ADAPTER["kernel"]] if ADAPTER else [],
     "model_sources": [],
 }, indent=2))
 print("wrote", HERE, "expected sha256", EXPECTED)

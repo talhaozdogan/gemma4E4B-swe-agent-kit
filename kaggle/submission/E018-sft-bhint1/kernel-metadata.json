@@ -1,0 +1,19 @@
+{
+  "id": "ozdogant/e018-sft-bhint1-submission",
+  "title": "E018-sft-bhint1 submission",
+  "code_file": "notebook.ipynb",
+  "language": "python",
+  "kernel_type": "notebook",
+  "is_private": true,
+  "enable_gpu": false,
+  "enable_tpu": false,
+  "enable_internet": false,
+  "dataset_sources": [],
+  "competition_sources": [
+    "gemma-4-developer-agent"
+  ],
+  "kernel_sources": [
+    "ozdogant/trainer-bhint1"
+  ],
+  "model_sources": []
+}

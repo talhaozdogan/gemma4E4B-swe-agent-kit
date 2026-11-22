@@ -17,3 +17,6 @@ kaggle/teacher-ceiling/teacher-ceiling.ipynb
 # hold the embedded key at push time
 kaggle/teacher-ceiling-*/*.ipynb
 kaggle/*/teacher-pilot.ipynb
+
+# LoRA binaries come from the trainer kernels (adapter-source.json); never committed
+experiments/*/bundle/adapters/
