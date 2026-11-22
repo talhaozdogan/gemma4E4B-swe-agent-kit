@@ -10,6 +10,8 @@ the hint removed (every trained token is E4B's own).
     python training/b/hints.py ... --mock          # the whole path with a canned hint; no API call, no key
     python training/b/hints.py ... --revalidate    # re-check saved hints; no API call
     python training/b/hints.py ... --stage b-hints-s1   # data/b/upload/<slug>/hints.json (ok hints only) + metadata
+    python training/b/hints.py --run data/b/hinted1/student/hinted --prev-hints data/b/upload/b-hints-s1/hints.json \
+        --out data/b/hints/r2          # round 2: the tasks the hinted run still failed
 
 Leak checks (validate_hint): no hindsight words (reference fix, grading tests, previous attempt, the agent), no line
 numbers, and no identifier or quoted code that only the fix's added lines contain (not the issue, not the fix's
@@ -152,7 +154,13 @@ def compressed_run(main: list, res: dict) -> str:
     return "\n".join(out)
 
 
-def build_prompt(task: dict, main: list, res: dict, patch: str, test_out: str, verdict: dict | None) -> str:
+def build_prompt(task: dict, main: list, res: dict, patch: str, test_out: str, verdict: dict | None,
+                 prev_hint: str | None = None) -> str:
+    prev = ""
+    if prev_hint:
+        prev = ("GUIDANCE THE AGENT HAD FOR THIS ATTEMPT (in its system prompt for the whole run; the run below still "
+                f"failed):\n{prev_hint}\nWrite better guidance: address what still went wrong in this run; do not "
+                "just repeat the guidance above.")
     diag = ""
     if verdict:
         diag = (f"DIAGNOSIS OF THE RUN (a reviewer's analysis; step numbers refer to the run below):\n"
@@ -165,6 +173,7 @@ def build_prompt(task: dict, main: list, res: dict, patch: str, test_out: str, v
         f"AGENT'S FINAL PATCH:\n{judge.clip(patch or '(empty)', 5000)}",
         f"GRADING TEST OUTPUT ON THAT PATCH:\n{judge.clip(test_out or '(none)', 3000)}",
         diag,
+        prev,
         f"THE RUN, COMPRESSED ({len(main)} main steps):\n{compressed_run(main, res)}",
         "Return the JSON hint."] if x)
 
@@ -174,6 +183,7 @@ def load_items(a) -> dict:
     tools_by_sha = {p.stem[len("tools-"):]: json.loads(p.read_text()) for p in (a.run / "requests").glob("tools-*.json")}
     heldout = {l.strip() for l in a.heldout.read_text().splitlines() if l.strip()}
     banned = forbidden_ids()
+    prev = json.loads(a.prev_hints.read_text()) if a.prev_hints else {}
     verdicts = {}
     if a.judge:
         for f in a.judge.glob("*.json"):
@@ -202,7 +212,7 @@ def load_items(a) -> dict:
                       "prompt": build_prompt(tasks[iid], main, judge.results_by_id(calls),
                                              pf.read_text() if pf.exists() else "",
                                              tf.read_text(errors="replace") if tf and tf.is_file() else "",
-                                             verdicts.get(iid))}
+                                             verdicts.get(iid), prev.get(iid))}
         if a.limit_tasks and len(items) >= a.limit_tasks:
             break
     return items
@@ -286,6 +296,7 @@ def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--run", type=Path, required=True, help="S1 student run dir")
     ap.add_argument("--judge", type=Path, help="judge v2 verdicts (the diagnosis goes into the prompt)")
+    ap.add_argument("--prev-hints", type=Path, help="round 2+: hints.json the --run had; the prompt shows it")
     ap.add_argument("--tasks", type=Path, default=ROOT / "data/b/tasks.jsonl")
     ap.add_argument("--heldout", type=Path, default=ROOT / "data/b/heldout.txt")
     ap.add_argument("--out", type=Path, required=True)
