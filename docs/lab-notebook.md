@@ -735,3 +735,14 @@ scorer-like env differs). Decision: no change to the screening plan; keep public
 - trainer-bhint1: E017 bundle, LoRA r16 alpha 16, lr 1e-4, 2 epochs (literature used 3; 2 to keep quota for this
   week's eval: ~1.3 h per epoch by adapter v2's token rate, estimate), --hours 4.0 cutoff; gate as for v2
   (serving checks, parity, behaviour probe) + keystep_heldout/keystep_train.
+
+## 2026-11-22 trainer-bhint1 gate PASS; E018 created; eval notebook built
+
+- ozdogant/trainer-bhint1 v1: 36 steps in 9,206 s, session ~3.03 h (~6.1 quota h). Adapter sha256 c9b30f4200a3.
+  Gate PASS: listed, 4/5 greedy differ, 24k prompt -> tool call, decode 89.5 vs 115.8 tok/s; behaviour probe think
+  0.979 vs 0.979, repeats 0 vs 0, call rate 0.958 vs 1.0; parity: HF and vLLM loss gains match (4 rows, base 0.20-0.34
+  -> adapter 0.09-0.21 nats on trained tokens). Key-step: held-out 12 states fix 0.042 -> 0.083 (original mistake
+  0.448 -> 0.562), train 20 states fix 0 -> 0.037 (too few states to read much into either).
+- E018-sft-bhint1 (parent E017; variable: the adapter). Eval notebook kaggle/ab-run/screen-bhint1: E017 + E018,
+  eval only, concurrency 4, time scale 1.6, --hours 2.5; ~2.9 h session, ~5.8 quota h (estimate). Quota by my
+  count ~22.8 of 30 h used this week, so it is not pushed until the user confirms what Kaggle shows.
