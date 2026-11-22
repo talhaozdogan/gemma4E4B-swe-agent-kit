@@ -530,9 +530,12 @@ def log_llm_requests(out: Path, task_var, secret: str | None) -> None:
         sha = hashlib.sha256(tools_json.encode()).hexdigest()[:12]
         if not (out / f"tools-{sha}.json").exists():
             (out / f"tools-{sha}.json").write_text(tools_json)
-        line = json.dumps({"t": t0, "latency_s": round(time.time() - t0, 2), "model": model, "tools_sha": sha,
-                           "params": {k: kwargs[k] for k in LOGGED_PARAMS if k in kwargs},
-                           "messages": messages, "response": resp}, default=plain)
+        rec = {"t": t0, "latency_s": round(time.time() - t0, 2), "model": model, "tools_sha": sha,
+               "params": {k: kwargs[k] for k in LOGGED_PARAMS if k in kwargs},
+               "messages": messages, "response": resp}
+        if cur and cur[0] in HINTED and _is_main(tools):  # the model saw the hint; these messages are without it
+            rec["hinted"] = True
+        line = json.dumps(rec, default=plain)
         if secret and secret in line:
             raise RuntimeError("request log would contain the API key; not written")
         with open(out / f"{cur[0] if cur else '_unknown'}.jsonl", "a") as f:
@@ -540,6 +543,60 @@ def log_llm_requests(out: Path, task_var, secret: str | None) -> None:
         return resp
 
     lite_llm.LiteLLMClient.acompletion = logged
+
+
+HINT_HEADER = "\n\n## Guidance for this task\n"
+HINTED: dict = {}  # instance_id -> hint text (install_hints); log_llm_requests marks those calls "hinted"
+
+
+def _is_main(tools) -> bool:
+    """The main agent's calls are the ones whose tools include submit_patch (sub-agents and compaction have none)."""
+    for t in tools or []:
+        fn = t.get("function") if isinstance(t, dict) else getattr(t, "function", None)
+        name = fn.get("name") if isinstance(fn, dict) else getattr(fn, "name", None)
+        if name == "submit_patch":
+            return True
+    return False
+
+
+def with_hint(messages: list, hint: str) -> list:
+    """A copy of the request with the hint appended to the system message (ADK rebuilds the system message from the
+    bundle's instruction on every call, so the hint stays through compactions). ADK's own list is not changed."""
+    msgs = [dict(m) if isinstance(m, dict) else m for m in messages]
+    for m in msgs:
+        if isinstance(m, dict) and m.get("role") == "system":
+            c = m.get("content")
+            if isinstance(c, list):
+                m["content"] = [*c, {"type": "text", "text": HINT_HEADER + hint}]
+            else:
+                m["content"] = str(c or "") + HINT_HEADER + hint
+            return msgs
+    return [{"role": "system", "content": HINT_HEADER.lstrip() + hint}, *msgs]
+
+
+def install_hints(hints_file: Path, task_var, out: Path) -> None:
+    """Hinted re-runs (training/b/hints.py): every main-agent call of a task with a hint goes to the model with the
+    hint appended to its system message; sub-agent and compaction calls are unchanged. Installed before
+    log_llm_requests, so the request logs hold the hint-free messages ADK built (the training context) next to the
+    response the model gave with the hint. Per task, the number of hinted calls goes to out/hints.jsonl."""
+    from google.adk.models import lite_llm
+
+    HINTED.update(json.loads(hints_file.read_text()))
+    counts: dict = {}
+    orig = lite_llm.LiteLLMClient.acompletion
+
+    async def hinted(self, model, messages, tools, **kwargs):
+        cur = task_var.get()
+        iid = cur[0] if cur else None
+        if iid in HINTED and _is_main(tools):
+            messages = with_hint(messages, HINTED[iid])
+            counts[iid] = counts.get(iid, 0) + 1
+            if counts[iid] == 1:
+                with open(out / "hints.jsonl", "a") as f:
+                    f.write(json.dumps({"instance_id": iid, "first_call_t": time.time()}) + "\n")
+        return await orig(self, model, messages, tools, **kwargs)
+
+    lite_llm.LiteLLMClient.acompletion = hinted
 
 
 def _replay_norm(s: str) -> str:
@@ -729,6 +786,8 @@ def run_split(args) -> int:
                                               api_key=os.environ.get("LOCAL_API_KEY", "EMPTY"))
         if args.replay_plan:  # plan B: recorded S1 calls up to the judged step, then E4B's corrected turn, then live
             install_replay(args.replay_plan, scorer_env.CURRENT_TASK, out)
+        if args.hints:  # hinted re-runs: the hint in the system message; the logs keep the hint-free request
+            install_hints(args.hints, scorer_env.CURRENT_TASK, out)
         if args.log_requests:  # DAgger: the student's own states, for teacher labels (training/dagger/label.py)
             log_llm_requests(out / "requests", scorer_env.CURRENT_TASK, None)
     ec_file = next((c for n in ("eval_config.yaml", "eval_config.yml") if (c := args.bundle / n).is_file()), None)
@@ -864,6 +923,9 @@ def main() -> int:
     r.add_argument("--log-requests", action="store_true",
                    help="training data: every LLM request and response per task under OUT/requests/ (teacher runs, "
                         "or student runs on the training pool for DAgger labels)")
+    r.add_argument("--hints", type=Path,
+                   help="hinted re-runs: json {instance_id: hint}; the hint is appended to the main agent's system "
+                        "message on every call (install_hints); --split pool with --log-requests only")
     r.add_argument("--replay-plan", type=Path,
                    help="plan B: json {instance_id: {log, inject_at, inject, sleep[, horizon]}} (install_replay); "
                         "without inject: live from the state (RL rollouts); --split pool only")
@@ -873,6 +935,8 @@ def main() -> int:
         "--log-requests: teacher runs, or student runs on --split pool, with --keep-text (never dev or eval)"
     assert not args.replay_plan or (args.split == "pool" and args.log_requests and not args.teacher_base), \
         "--replay-plan: student runs on --split pool with --log-requests"
+    assert not args.hints or (args.split == "pool" and args.log_requests and not args.teacher_base
+                              and not args.replay_plan), "--hints: student runs on --split pool with --log-requests"
     return run_split(args)
 
 

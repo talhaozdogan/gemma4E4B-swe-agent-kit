@@ -1,0 +1,332 @@
+#!/usr/bin/env python3
+"""Hinted re-runs, step H (Hindsight Hint Distillation, arXiv 2605.11556; docs/context/research.md 2026-11-22): for
+each failed E4B run on a training-pool task, DeepSeek V4 Pro (hindsight: reference fix, grading tests, the run, the
+judge's diagnosis) writes a 2-4 sentence hint for a FRESH attempt. kaggle/dagger-rollout --hints-dataset re-runs E4B
+with the hint in its system message (tools/agent_eval.py install_hints); resolved re-runs become training data with
+the hint removed (every trained token is E4B's own).
+
+    python training/b/hints.py --run data/b/s1/student --judge data/b/judge/s1-v2 --out data/b/hints/s1 [--max-usd 5]
+    python training/b/hints.py ... --dry-run       # tasks, prompt size, cost estimate; no API call, no key
+    python training/b/hints.py ... --mock          # the whole path with a canned hint; no API call, no key
+    python training/b/hints.py ... --revalidate    # re-check saved hints; no API call
+    python training/b/hints.py ... --stage b-hints-s1   # data/b/upload/<slug>/hints.json (ok hints only) + metadata
+
+Leak checks (validate_hint): no hindsight words (reference fix, grading tests, previous attempt, the agent), no line
+numbers, and no identifier or quoted code that only the fix's added lines contain (not the issue, not the fix's
+existing lines, not anything E4B read in its run, i.e. not existing repository code). Held-out tasks
+(data/b/heldout.txt) and dev/eval tasks are never hinted. Key from DEEPSEEK_API_KEY or DEEP_SEEK_API_KEY, never
+printed or written; spend cap; resumable."""
+import argparse
+import json
+import os
+import re
+import subprocess
+import sys
+import time
+from concurrent.futures import ThreadPoolExecutor
+from datetime import datetime, timezone
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.path[:0] = [str(ROOT / "training" / "b"), str(ROOT / "training" / "sft"), str(ROOT / "training" / "dagger")]
+import bcore  # noqa: E402
+import convert  # noqa: E402
+import judge  # noqa: E402
+from label import Budget, forbidden_ids, plain  # noqa: E402
+
+SYSTEM = """You help a small coding agent (Gemma 4 E4B, about 4B parameters) that failed to resolve a Python \
+repository issue. You know the reference fix, the grading tests and how its run went. Write a short HINT that the \
+agent will get at the START of a fresh attempt at the same issue, so that it avoids the mistake that made it fail.
+
+Rules:
+- Point the way, do not give the answer. Say where to look, what the issue implies that is easy to miss, what to \
+check before editing, and how to verify. Never give the code of the fix, exact expressions or values from it, line \
+numbers, or names of new functions, parameters or variables that the fix introduces.
+- You may name existing files, classes and functions of the repository, and anything stated in the issue.
+- Write it as advice to an engineer starting the task. Do not mention a previous attempt, the agent, its run, the \
+reference fix, or hidden/grading tests.
+- Address the decisive problem of this run (for example: editing the wrong place; a second location that needs the \
+same change; a wrong belief about the cause; a test that never actually ran, such as "collected 0 items" from a \
+wrong test path). If the run ended without a working check, say how to check properly (which existing test file to \
+run, or a small reproduction of the issue's example).
+- Respect the agent's environment: offline sandbox, no installs; read_file returns at most 150 lines; code-search \
+tools do not work (use grep or find limited to a directory); about 60 tool calls and 5 minutes; after roughly 9 \
+steps its memory of the early steps is replaced by a summary. Keep the hint short and actionable.
+
+Reply with JSON only: {"hint": "<2-4 sentences>"}"""
+
+HINDSIGHT = re.compile(r"\b(reference (fix|patch|solution|implementation)|gold(en)? (patch|fix)|ground[- ]truth|hidden "
+                       r"tests?|grading tests?|(previous|prior|last|earlier|failed) (attempt|run|try)|the agent|your "
+                       r"(previous|earlier|last)|trajectory|you (previously|earlier) )", re.I)
+LINE_NO = re.compile(r"\blines? \d+|\bL\d{2,}\b", re.I)
+IDENT = re.compile(r"[A-Za-z_][A-Za-z0-9_]*(?:\.[A-Za-z_][A-Za-z0-9_]*)*")
+TICKED = re.compile(r"`([^`]{4,})`")
+
+
+def codeish(tok: str) -> bool:
+    """An identifier that looks like code, not an English word: has _ . or digits, or inner capitals."""
+    return len(tok) >= 4 and bool(re.search(r"[_.\d]|[a-z][A-Z]", tok))
+
+
+def patch_parts(patch: str) -> tuple[str, str]:
+    """(added-line text, existing-line text: removed and context lines) of a unified diff."""
+    add, old = [], []
+    for l in (patch or "").splitlines():
+        if l.startswith(("+++", "---", "@@", "diff ", "index ")):
+            continue
+        (add if l.startswith("+") else old).append(l[1:])
+    return "\n".join(add), "\n".join(old)
+
+
+def validate_hint(hint, task: dict, seen: str) -> str:
+    """'ok' or why the hint is not used."""
+    if not isinstance(hint, str) or not 40 <= len(hint.strip()) <= 700:
+        return "bad_length"
+    if HINDSIGHT.search(hint):
+        return "mentions_hindsight"
+    if LINE_NO.search(hint):
+        return "line_number"
+    added, existing = patch_parts(task.get("patch"))
+    known = " ".join([task.get("problem_statement") or "", existing, seen])
+    for frag in TICKED.findall(hint):
+        f = " ".join(frag.split())
+        if f in " ".join(added.split()) and f not in " ".join(known.split()):
+            return "code_from_fix"
+    for tok in set(IDENT.findall(hint)):
+        if codeish(tok) and tok in added and tok not in known:
+            return "new_identifier"
+    return "ok"
+
+
+def compressed_run(main: list, res: dict) -> str:
+    """HHD-style compression: every main step's action with a short thought and a short result."""
+    out = []
+    for k, c in enumerate(main):
+        msg = convert.response_message(c["response"])
+        th = " ".join((bcore.thought_of(msg) or "").split())
+        tcs = msg.get("tool_calls") or []
+        if not tcs:
+            out.append(f"[{k}] ANSWER: {judge.clip(convert.text_of(msg.get('content')), 300)}")
+            continue
+        for tc in tcs:
+            fn = tc.get("function") or {}
+            out.append(f"[{k}] THOUGHT: {judge.clip(th, 300)}\n    ACTION: {fn.get('name')}({judge.clip(fn.get('arguments'), 300)})"
+                       f"\n    RESULT: {judge.clip(' '.join(str(res.get(tc.get('id'), '')).split()), 400)}")
+    return "\n".join(out)
+
+
+def build_prompt(task: dict, main: list, res: dict, patch: str, test_out: str, verdict: dict | None) -> str:
+    diag = ""
+    if verdict:
+        diag = (f"DIAGNOSIS OF THE RUN (a reviewer's analysis; step numbers refer to the run below):\n"
+                f"decisive step {verdict.get('step')}, {verdict.get('error_type')}: {verdict.get('evidence')}\n"
+                f"why decisive: {verdict.get('why_decisive') or ''}")
+    return "\n\n".join(x for x in [
+        f"ISSUE ({task['repo']}):\n{judge.clip(task.get('problem_statement'), 10_000)}",
+        f"REFERENCE FIX (never reveal its code):\n{judge.clip(task.get('patch'), 10_000)}",
+        f"GRADING TESTS (the agent never sees them):\n{judge.clip(task.get('test_patch'), 6000)}",
+        f"AGENT'S FINAL PATCH:\n{judge.clip(patch or '(empty)', 5000)}",
+        f"GRADING TEST OUTPUT ON THAT PATCH:\n{judge.clip(test_out or '(none)', 3000)}",
+        diag,
+        f"THE RUN, COMPRESSED ({len(main)} main steps):\n{compressed_run(main, res)}",
+        "Return the JSON hint."] if x)
+
+
+def load_items(a) -> dict:
+    tasks = {t["instance_id"]: t for t in map(json.loads, a.tasks.read_text().splitlines())}
+    tools_by_sha = {p.stem[len("tools-"):]: json.loads(p.read_text()) for p in (a.run / "requests").glob("tools-*.json")}
+    heldout = {l.strip() for l in a.heldout.read_text().splitlines() if l.strip()}
+    banned = forbidden_ids()
+    verdicts = {}
+    if a.judge:
+        for f in a.judge.glob("*.json"):
+            v = json.loads(f.read_text())
+            if isinstance(v, dict) and v.get("instance_id") and (v.get("verdict") or {}).get("verdict") == "error":
+                verdicts[v["instance_id"]] = v["verdict"]
+    items = {}
+    for r in map(json.loads, (a.run / "results.jsonl").read_text().splitlines()):
+        iid = r["instance_id"]
+        if r.get("skipped") or r.get("resolved") or r.get("ended_by") == "sandbox_error" or iid in heldout:
+            continue
+        if iid in banned or iid not in tasks:
+            raise SystemExit(f"{iid}: not a training-pool task; refusing")
+        log = a.run / "requests" / f"{iid}.jsonl"
+        if not log.exists():
+            continue
+        calls = sorted((json.loads(l) for l in log.read_text().splitlines()), key=lambda c: c["t"])
+        main = convert.main_of(calls, tools_by_sha)
+        if not main:
+            continue
+        pf = a.run / "patches" / f"{iid.replace('/', '__')}.patch"
+        tf = a.run / "test_outputs" / iid
+        tf = tf if tf.exists() else next(iter(sorted((a.run / "test_outputs").glob(f"{iid}*"))), None)
+        seen = " ".join(convert._seen_text([convert.normalize(m) for m in c["messages"]]) for c in main)
+        items[iid] = {"task": tasks[iid], "seen": seen,
+                      "prompt": build_prompt(tasks[iid], main, judge.results_by_id(calls),
+                                             pf.read_text() if pf.exists() else "",
+                                             tf.read_text(errors="replace") if tf and tf.is_file() else "",
+                                             verdicts.get(iid))}
+        if a.limit_tasks and len(items) >= a.limit_tasks:
+            break
+    return items
+
+
+def hint_task(iid, item, a, budget, key, stats):
+    import litellm
+
+    f = a.out / f"{iid}.json"
+    if f.exists() and "hint" in json.loads(f.read_text()):
+        return
+    if not budget.ok():
+        return
+    req = dict(model=f"openai/{a.model}", messages=[{"role": "system", "content": SYSTEM},
+                                                    {"role": "user", "content": item["prompt"]}],
+               api_base=a.api_base, api_key=key, timeout=a.timeout, max_tokens=24000,
+               response_format={"type": "json_object"}, extra_body={"thinking": {"type": "enabled"}})
+    if a.mock:
+        req["mock_response"] = json.dumps({"hint": "Before editing, reproduce the issue's example with a short "
+                                                   "Python snippet, then run the existing tests for the module you "
+                                                   "change and make sure they actually collect tests."})
+    rec = None
+    for attempt in range(5):
+        try:
+            resp = plain(litellm.completion(**req))
+            usage = resp.get("usage") or {}
+            usd = budget.cost(usage)
+            budget.add(usd)
+            text = convert.response_message(resp).get("content") or ""
+            v = judge.parse_verdict(text) or {}
+            hint = v.get("hint")
+            rec = {"instance_id": iid, "hint": hint, "validation": validate_hint(hint, item["task"], item["seen"]),
+                   "usage": usage, "usd": round(usd, 6), "raw": text[:5000],
+                   "reasoning_chars": len(bcore.thought_of(convert.response_message(resp)))}
+            break
+        except Exception as e:
+            code = getattr(e, "status_code", None)
+            msg = f"{type(e).__name__} {code}: {str(e)[:300]}"
+            msg = msg.replace(key, "<key>") if key else msg
+            if code == 402 or "Insufficient Balance" in msg:
+                budget.stop = "insufficient balance (HTTP 402)"
+                return
+            if code in (400, 401, 403, 404, 413, 422) or attempt == 4:
+                rec = {"instance_id": iid, "error": msg}
+                break
+            time.sleep(min(60, 5 * 2 ** attempt))
+    text = json.dumps(rec, default=plain)
+    if key and key in text:
+        raise RuntimeError("a hint record would contain the API key; not written")
+    f.write_text(text)
+    with budget.lock:
+        k = rec.get("validation", "error") if "error" not in rec else "error"
+        stats[k] = stats.get(k, 0) + 1
+
+
+def stage(a) -> int:
+    banned = forbidden_ids()
+    heldout = {l.strip() for l in a.heldout.read_text().splitlines() if l.strip()}
+    hints = {}
+    for f in sorted(a.out.glob("*.json")):
+        if f.name in ("provenance.json", "summary.json"):
+            continue
+        r = json.loads(f.read_text())
+        if r.get("validation") == "ok":
+            assert r["instance_id"] not in banned and r["instance_id"] not in heldout, r["instance_id"]
+            hints[r["instance_id"]] = " ".join(r["hint"].split())
+    up = ROOT / "data" / "b" / "upload" / a.stage
+    up.mkdir(parents=True, exist_ok=True)
+    (up / "hints.json").write_text(json.dumps(hints, indent=1, sort_keys=True))
+    (up / "dataset-metadata.json").write_text(json.dumps({
+        "title": a.stage, "id": f"ozdogant/{a.stage}", "licenses": [{"name": "CC-BY-4.0"}],
+        "description": "Hindsight hints (DeepSeek V4 Pro) for fresh E4B attempts on SWE-rebench training-pool tasks "
+                       "it failed; for hinted re-runs (training data). No dev/eval or held-out tasks."}, indent=1))
+    ids = ROOT / "data" / "b" / f"{a.stage}-ids.txt"
+    ids.write_text("".join(i + "\n" for i in sorted(hints)))
+    print(f"staged {len(hints)} hints in {up} | ids {ids}\nnext: .venv/bin/kaggle datasets create -p {up}")
+    return 0
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--run", type=Path, required=True, help="S1 student run dir")
+    ap.add_argument("--judge", type=Path, help="judge v2 verdicts (the diagnosis goes into the prompt)")
+    ap.add_argument("--tasks", type=Path, default=ROOT / "data/b/tasks.jsonl")
+    ap.add_argument("--heldout", type=Path, default=ROOT / "data/b/heldout.txt")
+    ap.add_argument("--out", type=Path, required=True)
+    ap.add_argument("--model", default="deepseek-v4-pro")
+    ap.add_argument("--api-base", default="https://api.deepseek.com/v1")
+    ap.add_argument("--key-env", default="DEEPSEEK_API_KEY")
+    ap.add_argument("--max-usd", type=float, default=5.0)
+    # deepseek-v4-pro list prices per 1M tokens at peak (off-peak half), as in judge.py
+    ap.add_argument("--price-hit", type=float, default=0.044)
+    ap.add_argument("--price-miss", type=float, default=1.32)
+    ap.add_argument("--price-out", type=float, default=3.96)
+    ap.add_argument("--workers", type=int, default=8)
+    ap.add_argument("--timeout", type=float, default=900)
+    ap.add_argument("--limit-tasks", type=int)
+    ap.add_argument("--dry-run", action="store_true")
+    ap.add_argument("--mock", action="store_true")
+    ap.add_argument("--revalidate", action="store_true")
+    ap.add_argument("--stage", metavar="SLUG")
+    a = ap.parse_args()
+    if a.stage:
+        assert a.stage.startswith("b-hints-"), "slug must start with b-hints-"
+        return stage(a)
+    items = load_items(a)
+    chars = sum(len(SYSTEM) + len(x["prompt"]) for x in items.values())
+    est = (chars / 3.6 * a.price_miss + len(items) * 6000 * a.price_out) / 1e6
+    print(f"failed runs to hint {len(items)} (held-out excluded) | prompt chars {chars:,} (~{chars / 3.6 / 1e6:.2f}M "
+          f"tokens) | estimate ${est:.2f} at peak prices, ${est / 2:.2f} off-peak (cap ${a.max_usd})", flush=True)
+    if a.dry_run:
+        return 0
+    if a.revalidate:
+        stats = {}
+        for iid, it in items.items():
+            f = a.out / f"{iid}.json"
+            r = json.loads(f.read_text()) if f.exists() else {}
+            if "hint" not in r:
+                continue
+            new = validate_hint(r["hint"], it["task"], it["seen"])
+            if new != r.get("validation"):
+                r.setdefault("validation_history", []).append({"was": r.get("validation"), "now": new})
+                r["validation"] = new
+                f.write_text(json.dumps(r))
+            stats[new] = stats.get(new, 0) + 1
+        print("revalidated", stats)
+        return 0
+    key = None if a.mock else (os.environ.get(a.key_env) or os.environ.get("DEEP_SEEK_API_KEY"))
+    if not a.mock and not key:
+        raise SystemExit(f"neither {a.key_env} nor DEEP_SEEK_API_KEY is set (load it into the environment without "
+                         "printing it)")
+    import litellm
+
+    litellm.drop_params = True
+    a.out.mkdir(parents=True, exist_ok=True)
+    commit = subprocess.run(["git", "rev-parse", "--short", "HEAD"], cwd=ROOT, capture_output=True, text=True).stdout.strip()
+    (a.out / "provenance.json").write_text(json.dumps({
+        "kind": "plan B hinted re-runs: hindsight hints for fresh E4B attempts (training data)", "model": a.model,
+        "api_base": a.api_base, "student_run": str(a.run), "judge": str(a.judge), "git_commit": commit, "mock": a.mock,
+        "prices_per_m": [a.price_hit, a.price_miss, a.price_out],
+        "started_utc": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")}, indent=1))
+    budget = Budget(a.max_usd, (a.price_hit, a.price_miss, a.price_out))
+    for f in a.out.glob("*.json"):
+        if f.name not in ("provenance.json", "summary.json"):
+            budget.spent += json.loads(f.read_text()).get("usd") or 0
+    stats, t0 = {}, time.time()
+    with ThreadPoolExecutor(a.workers) as ex:
+        futs = [ex.submit(hint_task, iid, it, a, budget, key, stats) for iid, it in items.items()]
+        while any(not f.done() for f in futs):
+            time.sleep(15)
+            print(f"{(time.time() - t0) / 60:.0f} min | {stats} | ${budget.spent:.2f}" +
+                  (f" | STOP: {budget.stop}" if budget.stop else ""), flush=True)
+        for f in futs:
+            f.result()
+    summary = {"stats": stats, "usd": round(budget.spent, 4), "stop": budget.stop, "tasks": len(items),
+               "minutes": round((time.time() - t0) / 60, 1),
+               "finished_utc": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")}
+    (a.out / "summary.json").write_text(json.dumps(summary, indent=1))
+    print(json.dumps(summary))
+    return 0 if not budget.stop or budget.stop.startswith("spend cap") else 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

@@ -13,7 +13,12 @@ requests/, traces, patches), provenance.json, vllm.log, run.log. Writes kaggle/<
 With an adapter, the session first runs serving_check.behavior_probe (48 turn starts from the --probe-data SFT rows,
 base vs adapter on the same server, ~10 min): if the adapter fails it (think rate < 80% of base or repeat rate > base
 + 10 points) or the probe errors, the server restarts on the --fallback arm's bundle (no adapter) and that arm is the
-student. The choice and the probe numbers are in provenance.json (student_arm, probe)."""
+student. The choice and the probe numbers are in provenance.json (student_arm, probe).
+
+Hinted re-runs (--hints-dataset OWNER/SLUG, training/b/hints.py --stage): the same tasks run once per --arms entry
+in one session: "hinted" (agent_eval --hints: the task's hint in the main agent's system message; request logs keep
+the hint-free messages) and "plain" (no hint, the control and extra self-generated data). Output
+student/<arm>/ for each arm in student.tgz."""
 import argparse
 import hashlib
 import json
@@ -30,6 +35,8 @@ ap.add_argument("--ids", type=Path, default=Path("data/dagger/ids.txt"))
 ap.add_argument("--packs", default="ozdogant/pool-env-pack-s1,ozdogant/pool-env-pack-s2")
 ap.add_argument("--probe-data", default="ozdogant/e4b-sft-paid1r-actions", help="SFT rows dataset for the probe")
 ap.add_argument("--fallback", default="E014-check-patch-skill", help="student arm if the adapter fails the probe")
+ap.add_argument("--hints-dataset", help="hinted re-runs: private dataset with hints.json (training/b/hints.py --stage)")
+ap.add_argument("--arms", default="hinted,plain", help="with --hints-dataset: runs in this order, same tasks")
 A = ap.parse_args()
 ROOT = Path(__file__).resolve().parent.parent.parent
 HERE = ROOT / "kaggle" / A.name
@@ -47,6 +54,14 @@ banned = set()
 for n in ("dev.txt", "eval.txt", "invalid.txt"):
     banned |= {l.split()[0] for l in (ROOT / "eval" / n).read_text().splitlines() if l.strip() and not l.startswith("#")}
 assert not banned & set(ids), "dev/eval task in the DAgger ids"
+ARMS = A.arms.split(",") if A.hints_dataset else [None]
+if A.hints_dataset:
+    assert set(ARMS) <= {"hinted", "plain"} and "hinted" in ARMS, ARMS
+    local = ROOT / "data" / "b" / "upload" / A.hints_dataset.split("/")[-1] / "hints.json"
+    assert local.exists(), f"stage the hints first: {local}"
+    hint_ids = set(json.loads(local.read_text()))
+    heldout = {l.strip() for l in (ROOT / "data/b/heldout.txt").read_text().splitlines() if l.strip()}
+    assert set(ids) <= hint_ids and not heldout & set(ids), "every task needs a hint; no held-out task"
 TOOLS = {n: (ROOT / "tools" / n).read_text() for n in ("agent_eval.py", "scorer_env.py", "serving_check.py")}
 
 
@@ -75,6 +90,9 @@ PROVENANCE = {"kind": "DAgger student rollouts on training-pool tasks (states fo
               "statements": "training/pool/statements.py (PR title + body, dev format)",
               "budget": {"concurrency": A.concurrency, "time_scale": A.time_scale},
               "fallback_arm": A.fallback if ADAPTER else None}
+if A.hints_dataset:
+    PROVENANCE.update(kind="plan B hinted re-runs on training-pool tasks E4B failed (hinted + plain control)",
+                      hints_dataset=A.hints_dataset, arms=ARMS)
 
 write = "\n".join([
     "TOOLS = " + repr(TOOLS),
@@ -83,6 +101,8 @@ write = "\n".join([
     "FALLBACK_FILES = " + repr(FALLBACK_FILES),
     "PROBE_DATA = " + repr(A.probe_data.split("/")[-1]),
     "IDS = " + repr(ids),
+    "ARMS = " + repr(ARMS),
+    "HINTS = " + repr(A.hints_dataset.split("/")[-1] if A.hints_dataset else None),
     "PROVENANCE = " + repr(PROVENANCE),
     r'''import tarfile
 for n, src in TOOLS.items(): (W / n).write_text(src)
@@ -124,7 +144,15 @@ RUN_IDS = [i for i in IDS if i in valid and i in tasks]
 (W / 'pool-ids.txt').write_text(''.join(i + '\n' for i in RUN_IDS))
 status = scorer_env.prepare(POOL, RUN_IDS)  # offline: every repo-month env must already exist
 assert all(v == 'ok' for v in status.values()) and (scorer_env.BASE / '.ready').exists(), status
-print(f'packs extracted in {time.time() - t:.0f} s | tasks to run {len(RUN_IDS)} of {len(IDS)} | deps envs {len(status)}')''',
+print(f'packs extracted in {time.time() - t:.0f} s | tasks to run {len(RUN_IDS)} of {len(IDS)} | deps envs {len(status)}')
+if HINTS:  # hinted re-runs: the staged hints (training/b/hints.py --stage)
+    hf = sorted(glob.glob(f'/kaggle/input/**/{HINTS}/**/hints.json', recursive=True)) or \
+        sorted(glob.glob('/kaggle/input/**/hints.json', recursive=True))
+    assert len(hf) == 1, hf
+    shutil.copy(hf[0], W / 'hints.json')
+    _h = json.loads((W / 'hints.json').read_text())
+    assert all(i in _h for i in RUN_IDS), 'a task without a hint'
+    print('hints', len(_h), 'from', hf[0])''',
 ])
 
 run = r'''import agent_eval as ae
@@ -165,12 +193,6 @@ if ADAPTER:  # behaviour probe (serving_check.behavior_probe): the student must 
                                                          'vllm_version': version('vllm'), 'log': server.log_path}, indent=1))
         print('adapter failed the probe: student is', PROVENANCE['student_arm'], '| server up in', round(startup_s), 's', flush=True)
 (W / 'provenance.json').write_text(json.dumps(PROVENANCE, indent=1, default=str))
-OUT = W / 'student'
-log = W / 'run.log'
-argv = [sys.executable, str(W / 'agent_eval.py'), 'run', '--bundle', str(B), '--data', str(POOL), '--model-path', str(MODEL_PATH),
-        '--split', 'pool', '--deadline', str(DEADLINE),
-        '--server-info', str(W / 'server_info.json'), '--concurrency', str(CONCURRENCY), '--time-scale', str(TIME_SCALE),
-        '--keep-text', '--log-requests', '--skip-canaries']
 t, checked = time.time(), False
 def tick(o, p):  # every 4 min: progress, the model server's health, and (once) the request-log canary
     global checked
@@ -206,32 +228,42 @@ def restart():  # after a model-server hang (agent_eval watchdog): diagnostics k
     server, s, _ = ae.serve(B, MODEL_PATH)
     PROVENANCE.setdefault('server_restarts', []).append({'at_h': round((time.time() - T0) / 3600, 2), 'startup_s': round(s)})
     print(f'server restarted in {s:.0f} s', flush=True)
-rc = ae.run_guarded(argv, OUT, W / 'pool-ids.txt', log, restart, DEADLINE, tick=tick, every=240, cwd=str(W),
-                    env={**os.environ, 'CUDA_VISIBLE_DEVICES': ''})
-for lg in sorted(W.glob('run*.log')):
-    print(lg.name, open(lg).read()[-2000:])
-assert rc in (0, ae.HANG_EXIT), f'run exited {rc}'
-rows = [json.loads(l) for l in open(OUT / 'results.jsonl')]
-ran = [r for r in rows if not r.get('skipped')]
 from collections import Counter
-PROVENANCE['hang_left'] = sum(bool(r.get('hang')) for r in rows)
-print(f'resolved {sum(r["resolved"] for r in rows)}/{len(rows)}, ran {len(ran)}, hang rows left {PROVENANCE["hang_left"]}, ended_by',
-      Counter(r.get('ended_by') for r in ran))'''
+for ARM in ARMS:  # one arm without --hints-dataset; hinted then plain with it (same tasks)
+    OUT = W / 'student' / ARM if ARM else W / 'student'
+    log = W / (f'run-{ARM}.log' if ARM else 'run.log')
+    argv = [sys.executable, str(W / 'agent_eval.py'), 'run', '--bundle', str(B), '--data', str(POOL), '--model-path', str(MODEL_PATH),
+            '--split', 'pool', '--deadline', str(DEADLINE),
+            '--server-info', str(W / 'server_info.json'), '--concurrency', str(CONCURRENCY), '--time-scale', str(TIME_SCALE),
+            '--keep-text', '--log-requests', '--skip-canaries'] + (['--hints', str(W / 'hints.json')] if ARM == 'hinted' else [])
+    rc = ae.run_guarded(argv, OUT, W / 'pool-ids.txt', log, restart, DEADLINE, tick=tick, every=240, cwd=str(W),
+                        env={**os.environ, 'CUDA_VISIBLE_DEVICES': ''})
+    for lg in sorted(W.glob('run*.log')):
+        print(lg.name, open(lg).read()[-2000:])
+    assert rc in (0, ae.HANG_EXIT), f'run exited {rc}'
+    rows = [json.loads(l) for l in open(OUT / 'results.jsonl')]
+    ran = [r for r in rows if not r.get('skipped')]
+    PROVENANCE.setdefault('arms_result', {})[ARM or 'student'] = {
+        'resolved': sum(bool(r.get('resolved')) for r in rows), 'ran': len(ran), 'hang_left': sum(bool(r.get('hang')) for r in rows)}
+    PROVENANCE['hang_left'] = sum(v['hang_left'] for v in PROVENANCE['arms_result'].values())
+    print(f'{ARM or "student"}: resolved {sum(bool(r.get("resolved")) for r in rows)}/{len(rows)}, ran {len(ran)}, hang rows left '
+          f'{PROVENANCE["arms_result"][ARM or "student"]["hang_left"]}, ended_by', Counter(r.get('ended_by') for r in ran), flush=True)'''
 
 finish = r'''shutil.copy(server.log_path, W / 'vllm.log'); server.stop()
 PROVENANCE.update(session_h=round((time.time() - T0) / 3600, 2), tasks_run=len(RUN_IDS))
 (W / 'provenance.json').write_text(json.dumps(PROVENANCE, indent=1, default=str))
-shutil.copy(W / 'provenance.json', OUT / 'provenance.json')
-files = [p for p in OUT.rglob('*') if p.is_file()]
+shutil.copy(W / 'provenance.json', W / 'student' / 'provenance.json')
+files = [p for p in (W / 'student').rglob('*') if p.is_file()]
 with tarfile.open(W / 'student.tgz', 'w:gz') as tf:  # one archive: the output listing is paged
-    tf.add(OUT, arcname='student')
+    tf.add(W / 'student', arcname='student')
 with tarfile.open(W / 'student.tgz') as tf:
     n = sum(1 for m in tf.getmembers() if m.isfile())
 assert n == len(files), (n, len(files))
-shutil.rmtree(OUT); shutil.rmtree(POOL, ignore_errors=True); shutil.rmtree(W / 'bundle' / 'adapters', ignore_errors=True)
+shutil.rmtree(W / 'student'); shutil.rmtree(POOL, ignore_errors=True); shutil.rmtree(W / 'bundle' / 'adapters', ignore_errors=True)
 print(f'student.tgz {n} files, {(W / "student.tgz").stat().st_size / 1e6:.1f} MB | session {(time.time() - T0) / 3600:.2f} h')'''
 
-cells = [f"# {A.name}: DAgger student rollouts, arm {A.arm}, {len(ids)} pool tasks, concurrency {A.concurrency}\n"
+cells = [f"# {A.name}: {'hinted re-runs ' + str(ARMS) if A.hints_dataset else 'DAgger student rollouts'}, arm {A.arm}, "
+         f"{len(ids)} pool tasks, concurrency {A.concurrency}\n"
          "Built by `kaggle/dagger-rollout/build.py`. Training-pool tasks only; labels are added offline.",
          setup, write, run, finish]
 HERE.mkdir(parents=True, exist_ok=True)
@@ -244,7 +276,8 @@ nb = {"nbformat": 4, "nbformat_minor": 5,
 (HERE / "kernel-metadata.json").write_text(json.dumps({
     "id": f"ozdogant/{A.name}", "title": A.name, "code_file": "notebook.ipynb", "language": "python",
     "kernel_type": "notebook", "is_private": True, "enable_gpu": True, "enable_tpu": False, "enable_internet": False,
-    "dataset_sources": ["metric/gemma-4-developer-agent-wheelhouse"] + ([A.probe_data] if ADAPTER else []),
+    "dataset_sources": ["metric/gemma-4-developer-agent-wheelhouse"] + ([A.probe_data] if ADAPTER else [])
+                       + ([A.hints_dataset] if A.hints_dataset else []),
     "competition_sources": ["gemma-4-developer-agent"],
     "kernel_sources": A.packs.split(",") + ([ADAPTER["kernel"]] if ADAPTER else []),
     "model_sources": ["google/gemma-4/Other/gemma-4-e4b-it-qat-w4a16-ct/2"],
