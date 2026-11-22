@@ -1,0 +1,2 @@
+{"adapter": "main_lora", "kernel": "ozdogant/trainer-bhint1", "path": "train-run/adapter",
+ "sha256": "c9b30f4200a3ad8c52d256bea2312c04bd6d15597ba39fa48d2a2c1ad7d4842d"}

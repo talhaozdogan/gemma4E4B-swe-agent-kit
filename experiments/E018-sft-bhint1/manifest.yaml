@@ -1,0 +1,35 @@
+id: E018-sft-bhint1
+created: 2026-11-22
+parent: E017-caps-5min
+variable: "LoRA adapter main_lora on the main agent (trainer-bhint1 v1: r16 alpha16, lr 1e-4, 2 epochs, 36 steps on data/sft/b-hint1.jsonl = E4B's own resolved runs on 77 training-pool tasks: S1, hinted re-runs round 1 + plain control, round 2; hint text never in any context, hint mentions stripped; adapter_model.safetensors sha256 c9b30f4200a3); agent.yaml gains `adapter: main_lora`, nothing else changes (sub-agent stays on the base model)"
+hypothesis: "Eval +2 to +5 tasks over an in-session E017 control. The rows are E4B's own tokens (no teacher-style shift, the cause of adapter v1's loops); 39 of the 77 tasks were solved only in re-runs (with hindsight hints or a lucky plain re-run), so the adapter sees behaviour E4B does not reach on its own on those tasks: targeted localization, checking the second occurrence, verifying with an existing test. Evidence: Opera (2609.33987, 9B: held-out SWE-Pro 28.7 -> 38.9 from critic-guided own rollouts), HHD (2605.11556, hints at the start, +7 over RFT at 72B). Risks: 144 rows / 77 tasks is small (overfitting); decode 23% slower (89.5 vs 115.8 tok/s) against the 5-min cap; round-2 hints were prescriptive; key-step held-out probe barely moved (fix 4% -> 8% on 12 states)."
+stop_rule: "Gate (trainer): PASS (behaviour think 97.9% = base, repeats 0, parity, long prompt). Eval: drop if E018 <= the in-session E017 control on eval; keep only with a stats-referee verdict REAL (>= 8 discordant pairs, >= 75% won) or, if NOISE but ahead, a second seed before any submission. /budget-check SAFE at the E017 caps before any submission."
+target: kaggle
+splits: [eval]          # one seed this week (GPU quota); E017 control in the same session, concurrency 4, time scale 1.6
+seeds: [0]
+
+environment:
+  git_sha: ""
+  bundle_sha256: ""
+  model: gemma-4-e4b-it-qat-w4a16-ct
+  model_revision: "kaggle models google/gemma-4/other/gemma-4-e4b-it-qat-w4a16-ct/2"
+  adapter_sha256: "c9b30f4200a3ad8c52d256bea2312c04bd6d15597ba39fa48d2a2c1ad7d4842d"
+  wheelhouse_version: "swegemma 0.2.11, adk-submission 0.2.13, google-adk 1.36.1"
+  sandbox_python: "3.13.13"
+  scorer_env_sha: ""
+  deps_envs: []
+  canaries_passed: false
+  vllm_version: "0.19.1"
+  eval_config: {timeout_seconds: 60, max_tool_calls: 60, max_time_minutes: 5, max_turns: 70}
+  sampling: {temperature: 0.2, top_p: 0.95, max_output_tokens: 16384, thinking_budget: 4096, include_thoughts: true}
+  hardware: kaggle-L4x4
+
+results:
+  trainer: {kernel: "ozdogant/trainer-bhint1 v1", steps: "36/36", train_s: 9206, rows: 144, trained_tokens: 294778,
+            parity_hf_nll_trained_tokens: "base 0.20-0.34 -> adapter 0.09-0.21 (4 rows); vLLM gains match HF",
+            gate: "PASS: listed, 4/5 greedy differ, 24k-token prompt ok (tool call), decode 89.5 vs base 115.8 tok/s",
+            behaviour_probe: "think 0.979 vs 0.979, repeats 0 vs 0, call rate 0.958 vs 1.0, median thought 1043 vs 1001 chars",
+            keystep_heldout: "12 states x 8: fix 0.042 -> 0.083, original mistake 0.448 -> 0.562",
+            keystep_train: "20 states x 8: fix 0.0 -> 0.037, original mistake 0.469 -> 0.425"}
+verdict: ""
+decision: ""
