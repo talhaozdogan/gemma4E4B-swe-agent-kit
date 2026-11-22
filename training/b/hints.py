@@ -47,8 +47,9 @@ numbers, or names of new functions, parameters or variables that the fix introdu
 reference fix, or hidden/grading tests.
 - Address the decisive problem of this run (for example: editing the wrong place; a second location that needs the \
 same change; a wrong belief about the cause; a test that never actually ran, such as "collected 0 items" from a \
-wrong test path). If the run ended without a working check, say how to check properly (which existing test file to \
-run, or a small reproduction of the issue's example).
+wrong test path). If the run ended without a working check, say how to check properly (which EXISTING test file to \
+run, or a small reproduction of the issue's example). The grading tests do not exist in the agent's checkout: never \
+name a test function, test file or fixture that only the grading tests add, and never say "the new tests".
 - Respect the agent's environment: offline sandbox, no installs; read_file returns at most 150 lines; code-search \
 tools do not work (use grep or find limited to a directory); about 60 tool calls and 5 minutes; after roughly 9 \
 steps its memory of the early steps is replaced by a summary. Keep the hint short and actionable.
@@ -59,6 +60,8 @@ HINDSIGHT = re.compile(r"\b(reference (fix|patch|solution|implementation)|gold(e
                        r"tests?|grading tests?|(previous|prior|last|earlier|failed) (attempt|run|try)|the agent|your "
                        r"(previous|earlier|last)|trajectory|you (previously|earlier) )", re.I)
 LINE_NO = re.compile(r"\blines? \d+|\bL\d{2,}\b", re.I)
+NEW_TESTS = re.compile(r"\bnew ([\w/-]+ ){0,2}(tests?|test cases?|cases?|assertions?)\b|\btests? (that|which) (will be|are|were) "
+                       r"added\b|\bupdated tests?\b", re.I)
 IDENT = re.compile(r"[A-Za-z_][A-Za-z0-9_]*(?:\.[A-Za-z_][A-Za-z0-9_]*)*")
 TICKED = re.compile(r"`([^`]{4,})`")
 
@@ -78,16 +81,30 @@ def patch_parts(patch: str) -> tuple[str, str]:
     return "\n".join(add), "\n".join(old)
 
 
+def new_files(patch: str) -> set:
+    """Paths a diff creates (--- /dev/null)."""
+    out, prev = set(), ""
+    for l in (patch or "").splitlines():
+        if l.startswith("+++ b/") and prev.startswith("--- /dev/null"):
+            out.add(l[len("+++ b/"):].strip())
+        prev = l
+    return out
+
+
 def validate_hint(hint, task: dict, seen: str) -> str:
-    """'ok' or why the hint is not used."""
+    """'ok' or why the hint is not used. The grading tests count as hindsight too: no test file the test patch
+    creates, no name only its added lines contain, no talk of "new tests"."""
     if not isinstance(hint, str) or not 40 <= len(hint.strip()) <= 700:
         return "bad_length"
     if HINDSIGHT.search(hint):
         return "mentions_hindsight"
     if LINE_NO.search(hint):
         return "line_number"
+    if NEW_TESTS.search(hint):
+        return "mentions_hindsight"
     added, existing = patch_parts(task.get("patch"))
-    known = " ".join([task.get("problem_statement") or "", existing, seen])
+    t_added, t_existing = patch_parts(task.get("test_patch"))
+    known = " ".join([task.get("problem_statement") or "", existing, t_existing, seen])
     for frag in TICKED.findall(hint):
         f = " ".join(frag.split())
         if f in " ".join(added.split()) and f not in " ".join(known.split()):
@@ -95,7 +112,27 @@ def validate_hint(hint, task: dict, seen: str) -> str:
     for tok in set(IDENT.findall(hint)):
         if codeish(tok) and tok in added and tok not in known:
             return "new_identifier"
+        if codeish(tok) and tok in t_added and tok not in known and tok not in added:
+            return "test_leak"
+    for f in new_files(task.get("test_patch")):
+        if f in hint or (f.rsplit("/", 1)[-1] in hint and f.rsplit("/", 1)[-1] not in known):
+            return "test_leak"
     return "ok"
+
+
+SENT = re.compile(r"(?<=[.!?])\s+(?=[A-Z`(])")
+
+
+def repair_hint(hint: str, task: dict, seen: str):
+    """Drop the sentences that fail validate_hint (a leak is usually one "verify with ..." sentence); the rest is
+    used if it passes as a whole, keeps >= 2 sentences and >= 150 chars. None if that does not work."""
+    sents = [x.strip() for x in SENT.split(hint or "") if x.strip()]
+    keep = [x for x in sents if validate_hint(x if len(x) >= 40 else x + " " * (40 - len(x)), task, seen)
+            in ("ok", "bad_length")]
+    out = " ".join(keep)
+    if len(keep) >= 2 and len(keep) < len(sents) and len(out) >= 150 and validate_hint(out, task, seen) == "ok":
+        return out
+    return None
 
 
 def compressed_run(main: list, res: dict) -> str:
@@ -285,8 +322,16 @@ def main() -> int:
             r = json.loads(f.read_text()) if f.exists() else {}
             if "hint" not in r:
                 continue
-            new = validate_hint(r["hint"], it["task"], it["seen"])
-            if new != r.get("validation"):
+            orig = r.get("hint_original", r["hint"])
+            new = validate_hint(orig, it["task"], it["seen"])
+            r.pop("repaired", None)
+            if new == "ok":
+                r["hint"] = orig
+                r.pop("hint_original", None)
+            elif (fixed := repair_hint(orig, it["task"], it["seen"])) is not None:
+                r.update(hint=fixed, hint_original=orig, repaired=new)
+                new = "ok"
+            if new != r.get("validation") or r.get("repaired"):
                 r.setdefault("validation_history", []).append({"was": r.get("validation"), "now": new})
                 r["validation"] = new
                 f.write_text(json.dumps(r))
