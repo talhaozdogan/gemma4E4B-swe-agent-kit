@@ -699,3 +699,14 @@ scorer-like env differs). Decision: no change to the screening plan; keep public
   scale 1.6. Gate H: hinted arm resolves >= 20% of the tasks it ran AND hinted-only > plain-only among tasks run in
   both arms. If it passes: second sample + round-2 hints, then rows (E4B's own resolved runs, hint-free) and SFT.
   If it fails: E4B cannot use even persistent guidance; next lever is an Opera-style live critic.
+
+## 2026-11-22 Hints generated; b-hinted pilot pushed
+
+- H (user ran; data/b/hints/s1): 82 failed non-held-out runs, ~$0.9 at peak list prices (Sunday: off-peak).
+  At generation 72 ok. Read by hand: concrete, directional, with a verification step, but some named the hidden
+  grading tests ("tests/test_cli.py, which includes the new encoding tests"; test_assign_shift_right,
+  test_issue_515, custom_field). New checks: test_leak (test names/files only the test patch adds) and "new
+  tests/cases" phrases; sentence-level repair drops failing sentences if the rest passes as a whole (>= 2
+  sentences, >= 150 chars). Final: 76 ok (18 repaired), 6 rejected. Prompt updated for later rounds.
+- Pilot ozdogant/b-hinted v1 (dataset ozdogant/b-hints-s1): 76 tasks, arms hinted then plain, E017, concurrency 4,
+  time scale 1.6, HOURS 3.0. Pushed 10:25 UTC. Gate H as pre-registered.
