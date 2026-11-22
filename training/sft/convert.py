@@ -83,6 +83,24 @@ def text_of(content) -> str:
     return ""
 
 
+# Hinted re-runs (training/b/hints.py): E4B quotes the hint ("as suggested by the hint ..."). With --strip-hint-mentions
+# those sentences leave every assistant message (targets and history alike, so contexts still chain), as Opera does.
+STRIP_MENTIONS = False
+MENTION = re.compile(r"\bguidance\b|(?<!type )(?<!typing )\bhints?\b|\bthe (provided |given )?note\b|"
+                     r"\bas (advised|instructed)\b", re.I)
+_SENT = re.compile(r"(?<=[.!?:])\s+")
+
+
+def strip_mentions(text: str) -> str:
+    """The text without the sentences that mention the hint; lines without a mention are kept as they are."""
+    out = []
+    for line in (text or "").split("\n"):
+        if MENTION.search(line):
+            line = " ".join(x for x in _SENT.split(line) if not MENTION.search(x))
+        out.append(line)
+    return re.sub(r"\n{3,}", "\n\n", "\n".join(out)).strip()
+
+
 def normalize(m: dict) -> dict:
     """One message as vLLM hands it to the template, in E4B's output format."""
     m = dict(m)
@@ -102,6 +120,8 @@ def normalize(m: dict) -> dict:
         calls.append({"id": tc.get("id"), "type": "function", "function": fn})
     thought = (m.get("reasoning") or m.get("reasoning_content") or "").strip()
     content = text_of(m.get("content")).strip()
+    if STRIP_MENTIONS:
+        thought, content = strip_mentions(thought), strip_mentions(content)
     if calls and content:
         thought, content = (thought + "\n\n" + content).strip(), ""
     out = {"role": "assistant", "content": content}
@@ -231,6 +251,8 @@ def convert_task(render, tok, calls, tools_by_sha, thinking_budget, card, loss_o
             "enable_thinking", True))
         msgs = [normalize(m) for m in c["messages"]]
         resp = normalize(response_message(c["response"]))
+        raw = response_message(c["response"])
+        raw_thought = (raw.get("reasoning") or raw.get("reasoning_content") or "").strip()
         tools = tools_by_sha[c["tools_sha"]]
         ctx, out = output_text(render, msgs, resp, tools, thinking)
         train, why = True, None
@@ -244,6 +266,11 @@ def convert_task(render, tok, calls, tools_by_sha, thinking_budget, card, loss_o
             train, why = False, "thought_over_budget"
         elif k in breaks:
             train, why = False, breaks[k]
+        elif STRIP_MENTIONS and MENTION.search(raw_thought) and (
+                len(resp.get("reasoning") or "") < max(60, 0.6 * len(raw_thought))):
+            train, why = False, "hint_mention"  # most of the thought was about the hint: context only
+        if STRIP_MENTIONS and MENTION.search(raw_thought + text_of(raw.get("content"))):
+            card["hint_mention_turns_stripped"] += 1
         if why:
             card["masked_" + why] += 1
         if cur is not None and ctx.startswith(cur["text"]):
@@ -443,7 +470,12 @@ def main() -> int:
                     help="DAgger: training/dagger/label.py output for the student run given as the same-position --run")
     ap.add_argument("--dagger-rows", type=int, default=4, help="DAgger: disagreement rows per task at most")
     ap.add_argument("--exclude", type=Path, help="instance ids never trained on (plan B held-out split, data/b/heldout.txt)")
+    ap.add_argument("--strip-hint-mentions", action="store_true",
+                    help="hinted re-runs: drop sentences that mention the hint from every assistant message; a turn "
+                         "left with < 60% of its thought (or < 60 chars) is context only")
     a = ap.parse_args()
+    global STRIP_MENTIONS
+    STRIP_MENTIONS = a.strip_hint_mentions
     excluded = {l.split()[0] for l in a.exclude.read_text().splitlines() if l.strip()} if a.exclude else set()
     labels_for = dict(zip(a.run, a.labels or []))
     assert not a.labels or len(a.labels) == len(a.run), "--labels: one per --run (DAgger runs only; no mixing)"
