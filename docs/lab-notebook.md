@@ -710,3 +710,15 @@ scorer-like env differs). Decision: no change to the screening plan; keep public
   sentences, >= 150 chars). Final: 76 ok (18 repaired), 6 rejected. Prompt updated for later rounds.
 - Pilot ozdogant/b-hinted v1 (dataset ozdogant/b-hints-s1): 76 tasks, arms hinted then plain, E017, concurrency 4,
   time scale 1.6, HOURS 3.0. Pushed 10:25 UTC. Gate H as pre-registered.
+
+## 2026-11-22 Pilot result: gate H PASS (hinted 23/76 vs plain 10/76)
+
+- ozdogant/b-hinted v1: 1.81 h session (~3.6 quota h), no hang. 76 tasks E4B failed in S1. Hinted 23/76 resolved
+  (30%), plain 10/76 (13%); 63 tasks ran in both arms without a sandbox error: both 6, hinted only 15, plain only 3,
+  neither 39 (sign test on 15 vs 3: p ~0.008). Gate H (>= 20% and hinted-only > plain-only): PASS. Yield: 27 tasks
+  solved in at least one arm.
+- E4B uses the hint and quotes it in its thoughts ("as suggested by the hint", "The instructions also provide a
+  hint: ..."): 33 hinted runs, 64 turns (plain baseline 11 runs, 23 turns). Rows must drop those sentences from
+  targets and histories (as Opera does). Solved hinted runs: median 6 tool calls (same tasks' failed S1 runs: 13).
+- Round 2 (pre-registered plan): hints.py --prev-hints on the 48 tasks the hinted arm still failed (no sandbox
+  error); dry run ~0.29M tokens, $0.76 off-peak (estimate).
