@@ -664,3 +664,17 @@ scorer-like env differs). Decision: no change to the screening plan; keep public
   No verdict mentions compaction.
 - S2-j2 (ozdogant/b-replay-j2 v1, judge ozdogant/b-judge-s1v2, new matcher, hinted logging): 65 plans
   (read_file 20, run_command 45: search 20, python 18, git 5). Pushed 22:50 UTC.
+
+## 2026-11-22 S2-j2 result: G3 FAIL again (1 verified); the bottleneck is E4B, not the judge
+
+- S2-j2 (ozdogant/b-replay-j2 v1, judge v2, strict matcher): 65 states; step k own 2, hinted 5, none 58. Own samples
+  matched the v2 decision 5/260 (2%: v2 picks the decisive moment, where E4B is set on editing/submitting). Hinted:
+  33/126 samples matched (26%), 11 leaked the hint, 15 states rejected by the likelihood floor. E4B ignores hints
+  (git diff -> submit_patch; grep -> edit_file); hinted Python repros 0/18. Replay: 7 injected, 1 resolved.
+- Two S2 runs, two judges: one corrected step rarely flips an E4B run (2/19, 1/7) and E4B rarely takes the
+  corrected step on its own. G3 (>= 25 verified) is out of reach with ~65-80 states.
+- Verification gap (S1, all non-sandbox-error runs): failed runs ended with no working verification in 45%
+  (no tests ran 24%, never ran a test/repro 19%, collection error 3%) vs 19% of resolved runs; 10% of failed runs
+  submitted right after a failing test. E4B's prompt lets it submit when the test "cannot run for pre-existing
+  reasons"; it reads "collected 0 items" (usually its own wrong test path) as that. check_s2 --tag needs "=" for
+  values starting with "-".
