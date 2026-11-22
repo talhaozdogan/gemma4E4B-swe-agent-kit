@@ -747,3 +747,14 @@ scorer-like env differs). Decision: no change to the screening plan; keep public
   eval only, concurrency 4, time scale 1.6, --hours 2.5; ~2.9 h session, ~5.8 quota h (estimate). Quota by my
   count ~22.8 of 30 h used this week, so it is not pushed until the user confirms what Kaggle shows.
 - User: 7 quota h left -> screen-bhint1 v1 pushed 17:35 UTC.
+
+## 2026-11-22 screen-bhint1: E018 = E017 on eval (13/87 each, NOISE); E018 dropped
+
+- ozdogant/screen-bhint1 v1 (eval only, seed 0, concurrency 4, time scale 1.6; results eval/results/<arm>/screen-bhint1/
+  eval-s0): E017 13/87 (submitted 73, time_cap 4, sandbox_error 10), E018 13/87 (74, 5, 8). tools/paired_stats.py:
+  discordant 10, 5 vs 5, McNemar p 1.0, NOISE. Stop rule -> drop. Median task time 2.57 vs 2.10 min (adapter decode
+  ~23% slower); total agent time 4.44 vs 3.64 h at these settings.
+- Reading (aggregate only): the adapter changes outcomes on ~11% of eval tasks without a net gain. The hinted
+  re-run pipeline works as a data generator (39 new tasks solved), but 144 rows from 77 pool tasks (LoRA r16, 2 epochs)
+  do not move eval. Opera's 9B gain used ~8,400 turn samples (full SFT, 3 epochs); ours had ~1,000 trained turns.
+- Quota: ~1.2 h left this week (user: 7 h before this session). Next GPU work after the weekly reset.

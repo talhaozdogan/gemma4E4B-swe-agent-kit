@@ -25,11 +25,13 @@ environment:
   hardware: kaggle-L4x4
 
 results:
+  eval: {screen: "ozdogant/screen-bhint1 v1", E017: "13/87 (submitted 73, time_cap 4, sandbox_error 10)",
+         E018: "13/87 (submitted 74, time_cap 5, sandbox_error 8)", discordant: "5 vs 5"}
   trainer: {kernel: "ozdogant/trainer-bhint1 v1", steps: "36/36", train_s: 9206, rows: 144, trained_tokens: 294778,
             parity_hf_nll_trained_tokens: "base 0.20-0.34 -> adapter 0.09-0.21 (4 rows); vLLM gains match HF",
             gate: "PASS: listed, 4/5 greedy differ, 24k-token prompt ok (tool call), decode 89.5 vs base 115.8 tok/s",
             behaviour_probe: "think 0.979 vs 0.979, repeats 0 vs 0, call rate 0.958 vs 1.0, median thought 1043 vs 1001 chars",
             keystep_heldout: "12 states x 8: fix 0.042 -> 0.083, original mistake 0.448 -> 0.562",
             keystep_train: "20 states x 8: fix 0.0 -> 0.037, original mistake 0.469 -> 0.425"}
-verdict: ""
-decision: ""
+verdict: "NOISE: eval (screen-bhint1, seed 0, in-session control) E017 13/87, E018 13/87; discordant 10 (5-5), McNemar p 1.0"
+decision: "drop per stop rule (E018 <= E017). Median task time 2.57 vs 2.10 min (concurrency 4, time scale 1.6; not budget numbers)"
