@@ -746,3 +746,4 @@ scorer-like env differs). Decision: no change to the screening plan; keep public
 - E018-sft-bhint1 (parent E017; variable: the adapter). Eval notebook kaggle/ab-run/screen-bhint1: E017 + E018,
   eval only, concurrency 4, time scale 1.6, --hours 2.5; ~2.9 h session, ~5.8 quota h (estimate). Quota by my
   count ~22.8 of 30 h used this week, so it is not pushed until the user confirms what Kaggle shows.
+- User: 7 quota h left -> screen-bhint1 v1 pushed 17:35 UTC.
