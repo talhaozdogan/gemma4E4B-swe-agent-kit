@@ -758,3 +758,19 @@ scorer-like env differs). Decision: no change to the screening plan; keep public
   re-run pipeline works as a data generator (39 new tasks solved), but 144 rows from 77 pool tasks (LoRA r16, 2 epochs)
   do not move eval. Opera's 9B gain used ~8,400 turn samples (full SFT, 3 epochs); ours had ~1,000 trained turns.
 - Quota: ~1.2 h left this week (user: 7 h before this session). Next GPU work after the weekly reset.
+
+## 2026-11-22 E018 probe prepared; agent fixes E019 + E020 built
+
+- E018 public probe (user: "submit e018, there is not a bad side"): adapter files from trainer-bhint1 (sha256
+  c9b30f42 verified) in the bundle (adapters/ now gitignored), validate_bundle GO, dist/E018-sft-bhint1.zip sha256
+  5fae42aa773b; budget_model on the screen durations SAFE (P(>11 h) 0%, median 6.18 h). kaggle/submission/build.py
+  now handles LoRA bundles (binary from the trainer kernel, sha256-checked); ozdogant/e018-sft-bhint1-submission v1
+  rebuilt the zip on Kaggle: sha256 MATCHES. Submission itself: the user runs /submit-kaggle (model invocation off).
+- Agent fixes (user: "start with agent fixes"):
+  - E019-verify-tests: "a test that did not run is not a pass" + where tests live; submit condition reworded.
+  - E020-issue-in-instruction: {problem_description} at the end of system.md. HARNESS_README 5.1 + agent_runner.py:
+    session state problem_description; checked with the installed ADK (LlmAgent + fake model + Runner): substituted,
+    no placeholder left; the instruction is rebuilt per call, so compaction cannot drop it. Pool issue length median
+    ~120 tokens, max ~1,500.
+  - Both GO. Eval notebook kaggle/ab-run/screen-fixes (E017 + E019 + E020, eval, concurrency 4, time scale 1.6,
+    --hours 4.0; ~4.3 h session, ~8.6 quota h, estimate) waits for the weekly quota reset (~1.2 h left).
