@@ -722,3 +722,16 @@ scorer-like env differs). Decision: no change to the screening plan; keep public
   targets and histories (as Opera does). Solved hinted runs: median 6 tool calls (same tasks' failed S1 runs: 13).
 - Round 2 (pre-registered plan): hints.py --prev-hints on the 48 tasks the hinted arm still failed (no sandbox
   error); dry run ~0.29M tokens, $0.76 off-peak (estimate).
+
+## 2026-11-22 Round 2 result; dataset e4b-sft-bhint1; trainer-bhint1 pushed
+
+- ozdogant/b-hinted-r2 v1 (round-2 hints, 44 tasks the pilot's hinted arm failed): 15/44 resolved (34%), 0.76 h
+  session (~1.5 quota h). Round-2 hints are more prescriptive than round 1 (some name a key or method to use);
+  their rows carry the run path (hinted2) so they can be dropped in an ablation.
+- Rows (convert.py --strip-hint-mentions --exclude data/b/heldout.txt; S1 + pilot hinted + pilot plain + round 2):
+  144 examples, 77 tasks (39 solved only by re-runs), 1.76M tokens, 295k trained; 27 hint-mention turns stripped;
+  0 rows with the hint header, 0 mentions in trained tokens, 0 held-out tasks. Sources: S1 69, hinted 31, plain 15,
+  round 2 29. keystep-states.json from judge v2: 12 held-out + 20 train states.
+- trainer-bhint1: E017 bundle, LoRA r16 alpha 16, lr 1e-4, 2 epochs (literature used 3; 2 to keep quota for this
+  week's eval: ~1.3 h per epoch by adapter v2's token rate, estimate), --hours 4.0 cutoff; gate as for v2
+  (serving checks, parity, behaviour probe) + keystep_heldout/keystep_train.
