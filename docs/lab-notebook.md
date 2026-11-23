@@ -805,3 +805,4 @@ scorer-like env differs). Decision: no change to the screening plan; keep public
   then: cfn-lint, dask, keras, modin, tablib). Yield is low because the leftover candidates sit in repos whose envs
   fail to build (earlier batches already took the buildable repos' tasks). data/pool/select3-p8/valid-ids.txt: 31.
   E018 still PENDING at 14:21 UTC.
+- pool-env-pack-y-s2 v2 (re-pushed; v1's cancel was neither the user's nor ours): 14/51 valid. Batch 3 total 45/152 (30%); data/pool/select3-p8/valid-ids.txt. Pool for the next data round: 154 + 91 + 45 = 290 tasks (23 held out). E018 still PENDING at 15:30 UTC.
