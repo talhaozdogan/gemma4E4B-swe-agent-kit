@@ -24,6 +24,9 @@ ap = argparse.ArgumentParser()
 ap.add_argument("--ids", type=Path, required=True)
 ap.add_argument("--shard", help="I/N: this kernel's share of the ids (whole repos)")
 ap.add_argument("--env-workers", type=int, default=6)
+ap.add_argument("--full-check", action="store_true",
+                help="new, unvalidated tasks: keep pool-validity's full rule (gold twice, empty fails, gold <= 120 s, "
+                     "concurrency 2 for honest timings) instead of the single gold pass for pre-validated ids")
 ap.add_argument("--name", default="pool-env-pack", help="kernel name prefix (a new pack must not overwrite the "
                 "kernels other notebooks attach: pool-env-pack-s1/-s2)")
 a = ap.parse_args()
@@ -72,11 +75,11 @@ with ThreadPoolExecutor({a.env_workers}) as ex:  # build_deps_env locks per key 
     _dirs = list(ex.map(_build, _keys))
 status = {{d.name: 'ok' if (d / 'meta.json').exists() else 'FAILED' for d in _dirs}}''')
 run, summarize = PV["run"], PV["summarize"]
-for old, new in [("for mode in ['gold', 'empty', 'gold2']:", "for mode in ['gold']:  # these tasks passed gold/empty/gold2 before"),
+for old, new in [] if a.full_check else [("for mode in ['gold', 'empty', 'gold2']:", "for mode in ['gold']:  # these tasks passed gold/empty/gold2 before"),
                  ("'--concurrency', '2'", "'--concurrency', '6'")]:
     assert run.count(old) == 1, old
     run = run.replace(old, new)
-for old, new in [("bool(g.get('resolved')) and bool(g2.get('resolved')) and e.get('resolved') is False",
+for old, new in [] if a.full_check else [("bool(g.get('resolved')) and bool(g2.get('resolved')) and e.get('resolved') is False",
                   "bool(g.get('resolved'))"),
                  ("'flaky': bool(g.get('resolved')) != bool(g2.get('resolved')),", "'flaky': False,")]:
     assert summarize.count(old) == 1, old
