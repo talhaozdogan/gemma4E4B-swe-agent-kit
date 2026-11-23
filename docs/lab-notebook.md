@@ -800,3 +800,8 @@ scorer-like env differs). Decision: no change to the screening plan; keep public
   (data/pool/select3-p8; diversity over volume, eval and hidden repos are unseen). No dev/eval, held-out or earlier ids.
 - pool-env-pack --full-check keeps pool-validity's rule (gold twice, empty fails, gold <= 120 s, concurrency 2).
   ozdogant/pool-env-pack-y-s1..s3 v1 (51/51/50 tasks, CPU) pushed 12:41 UTC. Expect ~40-48% valid (batches 1-2).
+- Batch 3 results: pool-env-pack-y-s1 13/51 valid (13 deps envs failed: bump-my-version, conan, dspy, pyautofit,
+  pybamm, sdk), -s3 18/50, -s2 CANCEL_ACKNOWLEDGED after 946 s (not cancelled by us; 14 deps envs had failed by
+  then: cfn-lint, dask, keras, modin, tablib). Yield is low because the leftover candidates sit in repos whose envs
+  fail to build (earlier batches already took the buildable repos' tasks). data/pool/select3-p8/valid-ids.txt: 31.
+  E018 still PENDING at 14:21 UTC.
