@@ -806,3 +806,19 @@ scorer-like env differs). Decision: no change to the screening plan; keep public
   fail to build (earlier batches already took the buildable repos' tasks). data/pool/select3-p8/valid-ids.txt: 31.
   E018 still PENDING at 14:21 UTC.
 - pool-env-pack-y-s2 v2 (re-pushed; v1's cancel was neither the user's nor ours): 14/51 valid. Batch 3 total 45/152 (30%); data/pool/select3-p8/valid-ids.txt. Pool for the next data round: 154 + 91 + 45 = 290 tasks (23 held out). E018 still PENDING at 15:30 UTC.
+
+## 2026-11-23 Was E018's adapter really active? Yes (user asked: "13 = 13 is suspicious")
+
+- Weights: all 258 LoRA modules trained (||B|| > 0 everywhere, median 0.127; ||dW|| = ||BA|| median 0.076, max 0.21,
+  largest in gate/up_proj). Trainer parity: loss on the trained tokens of 4 training rows halved (HF and vLLM agree).
+- Eval session (screen-bhint1): adapter copied with sha c9b30f4200a3; E018's server started with --enable-lora
+  --lora-modules main_lora=...; vllm.log "Loaded new LoRA adapter: name 'main_lora'". E017's server had no LoRA flags.
+- Routing: vLLM's own stats, generation tok/s per running request at equal load, E017 vs E018 server: 89.8 vs 71.8 (1
+  running), 88.1 vs 66.8 (2), 69.9 vs 60.4 (3), 59.1 vs 51.3 (4): 13-24% slower, as the trainer gate's adapter decode
+  (-23%); base requests on a LoRA server run at full speed. So the agent's calls went through main_lora.
+- Behaviour changed a little (eval aggregates): LLM calls per task 21.2 vs 19.9, tool calls 18.2 vs 16.9, patch size
+  median 627 vs 655 bytes but mean 2014 vs 886 (a few much larger patches), time caps 5 vs 4; outcomes differ on 10
+  tasks (5-5).
+- Reading: the adapter is real and active; the tie means no measurable net effect (one seed, 87 tasks: a true +-4
+  is not excluded). Consistent with self-imitation: it fit its own runs (training loss halved) without changing
+  decisions (behaviour probe ~ base; key-step held-out fix 4% -> 8%, original-mistake rate 45% -> 56%).
