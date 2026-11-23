@@ -781,3 +781,11 @@ scorer-like env differs). Decision: no change to the screening plan; keep public
   openai/main_lora, sub-agent on base; adapter 258 modules under language_model; zip rebuilds byte for byte).
   Submitted 08:15:55 UTC from notebook ozdogant/e018-sft-bhint1-submission v1 (CLI -k/-v/-f submission.zip),
   ref 58768428, sha 5fae42aa773b. Public score pending; compare with E014's 0.10 (ref 58400105).
+
+## 2026-11-23 Data round prep: packs for the 92 other valid pool tasks (CPU)
+
+- 246 gold-valid pool tasks exist (data/pool/select{,2}/valid.txt); the first 154 (data/dagger/ids.txt) are the
+  teacher-resolved ones. The other 92 (data/b/pool2/ids.txt; no dev/eval, no held-out) are packed by
+  ozdogant/pool-env-pack-x-s1/-s2 v1 (CPU, internet on, no GPU quota), pushed 10:23 UTC. pool-env-pack got --name so
+  new packs never overwrite pool-env-pack-s1/-s2, which every pool notebook attaches.
+- E018 probe (ref 58768428): PENDING at 10:21 UTC.
