@@ -789,3 +789,5 @@ scorer-like env differs). Decision: no change to the screening plan; keep public
   ozdogant/pool-env-pack-x-s1/-s2 v1 (CPU, internet on, no GPU quota), pushed 10:23 UTC. pool-env-pack got --name so
   new packs never overwrite pool-env-pack-s1/-s2, which every pool notebook attaches.
 - E018 probe (ref 58768428): PENDING at 10:21 UTC.
+- pool-env-pack-x-s1 v1: 45/46 valid (1 invalid); -s2 v1: 46/46. data/b/pool2/valid-ids.txt: 91 tasks, ready for an
+  S1-style run after the quota reset (packs attach next to pool-env-pack-s1/-s2). E018 still PENDING at 12:09 UTC.
