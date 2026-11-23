@@ -24,6 +24,8 @@ ap = argparse.ArgumentParser()
 ap.add_argument("--ids", type=Path, required=True)
 ap.add_argument("--shard", help="I/N: this kernel's share of the ids (whole repos)")
 ap.add_argument("--env-workers", type=int, default=6)
+ap.add_argument("--name", default="pool-env-pack", help="kernel name prefix (a new pack must not overwrite the "
+                "kernels other notebooks attach: pool-env-pack-s1/-s2)")
 a = ap.parse_args()
 
 ids = [l.split()[0] for l in a.ids.read_text().splitlines() if l.strip()]
@@ -31,7 +33,7 @@ banned = set()
 for n in ("dev.txt", "eval.txt", "invalid.txt"):
     banned |= {l.split()[0] for l in (ROOT / "eval" / n).read_text().splitlines() if l.strip() and not l.startswith("#")}
 assert not banned & set(ids), "dev/eval task in the pool ids"
-kernel, ids_path = "pool-env-pack", a.ids
+kernel, ids_path = a.name, a.ids
 if a.shard:
     si, sn = map(int, a.shard.split("/"))
     assert 1 <= si <= sn, a.shard
@@ -46,7 +48,7 @@ if a.shard:
         load[j] += len(groups[r])
     ids_path = a.ids.parent / f"pack-shard-{si}of{sn}.txt"
     ids_path.write_text("".join(x + "\n" for x in ids if x in pick[si - 1]))
-    kernel = f"pool-env-pack-s{si}"
+    kernel = f"{a.name}-s{si}"
 HERE = ROOT / "kaggle" / kernel
 
 # The pool-validity cells for exactly these ids: fallback 1, source pool, build requires 1 (as the paid teacher runs)
