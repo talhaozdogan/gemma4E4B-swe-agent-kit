@@ -791,3 +791,12 @@ scorer-like env differs). Decision: no change to the screening plan; keep public
 - E018 probe (ref 58768428): PENDING at 10:21 UTC.
 - pool-env-pack-x-s1 v1: 45/46 valid (1 invalid); -s2 v1: 46/46. data/b/pool2/valid-ids.txt: 91 tasks, ready for an
   S1-style run after the quota reset (packs attach next to pool-env-pack-s1/-s2). E018 still PENDING at 12:09 UTC.
+
+## 2026-11-23 Batch 3 of pool tasks (CPU, full validity)
+
+- select.py batch 3 (parquets re-downloaded to data/pool/src from the pool-validity URLs; candidates sha e63dd639 as
+  before): with batches 1 + 2 excluded, every repo was already at the per-repo cap of 3 (0 selected). Yields by cap:
+  5 -> 91 (54 repos), 8 -> 152 (54 repos, <= 5 new per repo), 20 -> 229 (sqlglot/moto/cfn-lint 17 each). Chosen: 8
+  (data/pool/select3-p8; diversity over volume, eval and hidden repos are unseen). No dev/eval, held-out or earlier ids.
+- pool-env-pack --full-check keeps pool-validity's rule (gold twice, empty fails, gold <= 120 s, concurrency 2).
+  ozdogant/pool-env-pack-y-s1..s3 v1 (51/51/50 tasks, CPU) pushed 12:41 UTC. Expect ~40-48% valid (batches 1-2).
