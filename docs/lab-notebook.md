@@ -822,3 +822,13 @@ scorer-like env differs). Decision: no change to the screening plan; keep public
 - Reading: the adapter is real and active; the tie means no measurable net effect (one seed, 87 tasks: a true +-4
   is not excluded). Consistent with self-imitation: it fit its own runs (training loss halved) without changing
   decisions (behaviour probe ~ base; key-step held-out fix 4% -> 8%, original-mistake rate 45% -> 56%).
+
+## 2026-11-23 Parked: ETO-style DPO on E4B's failure/success pairs (after the main approach)
+
+- User: skip for now, keep it for after the main approach (agent fixes eval, data round, retrain, final eval).
+- Idea: for tasks with an E4B failure (S1) and an E4B success (hinted/plain re-run; logs hint-free), train "prefer the
+  success over the failure" with DPO (ETO, 2403.02502), starting from the SFT adapter (--init-from); reference = base
+  with the adapter off. Needs a DPO loss in train_lora.py (new code + CPU test); ~2-3x the cost per step of SFT.
+- Gate before any eval: hold out ~20% of pairs; skip the eval if the adapter does not prefer the success on them.
+- My estimate (judgment): beats E018-style SFT ~55-60%; measurable gain over the base agent ~25-35%; first to drop if
+  quota is short. Details: docs/context/research.md.
