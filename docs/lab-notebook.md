@@ -774,3 +774,10 @@ scorer-like env differs). Decision: no change to the screening plan; keep public
     ~120 tokens, max ~1,500.
   - Both GO. Eval notebook kaggle/ab-run/screen-fixes (E017 + E019 + E020, eval, concurrency 4, time scale 1.6,
     --hours 4.0; ~4.3 h session, ~8.6 quota h, estimate) waits for the weekly quota reset (~1.2 h left).
+
+## 2026-11-23 E018 public probe submitted
+
+- /submit-kaggle (user), probe requested by the user: harness-validator GO (official_check compiles; root ->
+  openai/main_lora, sub-agent on base; adapter 258 modules under language_model; zip rebuilds byte for byte).
+  Submitted 08:15:55 UTC from notebook ozdogant/e018-sft-bhint1-submission v1 (CLI -k/-v/-f submission.zip),
+  ref 58768428, sha 5fae42aa773b. Public score pending; compare with E014's 0.10 (ref 58400105).
