@@ -1,0 +1,13 @@
+id: E022-e014-verify-tests
+created: 2026-11-24
+parent: E014-check-patch-skill
+variable: "system.md section 3: new rule 'A Test That Did Not Run Is Not a Pass' (collected 0 items / no tests ran / file not found / ImportError while collecting your own test file = wrong command or path; tests usually live in tests/ or test/ at the root; find the file and rerun; verification needs a run that lists passed or failed tests), and section 4's submit condition 'or the test cannot run for pre-existing reasons' becomes 'or, after you found and ran the right test file, its failures are unrelated to your change' (E019's change, rebased on E014)"
+hypothesis: "Eval +1 to +3 over an in-session E014 control. In S1 (training pool) 45% of failed runs ended with no working verification (no tests ran 24%, never ran a test 19%, collection error 3%) vs 19% of resolved runs; E4B read 'collected 0 items' from its own wrong path as a pre-existing failure, which the old wording allowed. Risks: more turns per task against the 4-min cap; E013 (a run-tests skill) did not beat E014 (14 vs 16)."
+stop_rule: "Drop if eval <= the in-session E014 control. Keep only with stats-referee REAL, or NOISE but ahead and a second seed (or a public score above E014's 0.10) before it replaces E014 as a final."
+target: kaggle
+splits: [eval]
+seeds: [0]
+environment: {model: gemma-4-e4b-it-qat-w4a16-ct, eval_config: {timeout_seconds: 60, max_tool_calls: 40, max_time_minutes: 4, max_turns: 50}, hardware: kaggle-L4x4}
+results: {}
+verdict: ""
+decision: ""
