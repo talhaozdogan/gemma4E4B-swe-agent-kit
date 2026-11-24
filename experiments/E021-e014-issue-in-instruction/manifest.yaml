@@ -1,0 +1,13 @@
+id: E021-e014-issue-in-instruction
+created: 2026-11-24
+parent: E014-check-patch-skill
+variable: "system.md ends with '## The Issue (repeated here because older messages get summarized during long runs)' and {problem_description} (the E020 change, rebased on E014; ADK fills it from session state on every call, so ADK compaction cannot drop the issue text)"
+hypothesis: "Eval +2 to +4 over an in-session E014 control. ADK compaction (token_threshold 14,336, retain 5 events) replaces the history, including the harness's task message, with a summary E4B writes; 72 of 97 failed S1 pool runs were compacted (first after main step 9, median), and compacted runs resolved 20% vs 47% (confounded by difficulty). Rebased on E014 (not E017) because E018 (E017 caps + adapter) scored 0.05 public vs E014's 0.10, and E017's caps were never shown to be at least as good as E014's."
+stop_rule: "Drop if eval <= the in-session E014 control. Keep only with stats-referee REAL, or NOISE but ahead and a second seed (or a public score above E014's 0.10) before it replaces E014 as a final."
+target: kaggle
+splits: [eval]
+seeds: [0]
+environment: {model: gemma-4-e4b-it-qat-w4a16-ct, eval_config: {timeout_seconds: 60, max_tool_calls: 40, max_time_minutes: 4, max_turns: 50}, hardware: kaggle-L4x4}
+results: {}
+verdict: ""
+decision: ""
