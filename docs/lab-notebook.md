@@ -854,3 +854,12 @@ scorer-like env differs). Decision: no change to the screening plan; keep public
   swegemma's EvalConfig defaults events_compaction_config to None; HARNESS_README 7.2 says the scorer's
   scripts/inference.py sets interval 15 / overlap 2 / threshold 14,336 / retain 5 (what agent_eval passes). The scorer
   script is not in the wheelhouse, so this rests on the README; without compaction E021 only repeats the issue.
+
+## 2026-11-24 Paired eval of the agent fixes on E014 pushed (user: 17 quota h left)
+
+- E022-e014-verify-tests: E019's verification rule rebased on E014 (diff vs E014: one bullet in section 3, one changed
+  submit condition), GO.
+- ozdogant/screen-fixes-e014 v1: E014 (control) + E021 (issue in the instruction) + E022 (verification rule), eval only,
+  seed 0, concurrency 4, time scale 1.6 (as screen-skills), --hours 4.5; one shared vLLM server (no adapters). Pushed
+  20:49 UTC; ~4 h session, ~8 quota h (estimate), leaving ~9 h before the Saturday reset. Paired stats per fix vs E014
+  (aggregates only). E021 public probe (ref 58820690) still pending.
