@@ -832,3 +832,12 @@ scorer-like env differs). Decision: no change to the screening plan; keep public
 - Gate before any eval: hold out ~20% of pairs; skip the eval if the adapter does not prefer the success on them.
 - My estimate (judgment): beats E018-style SFT ~55-60%; measurable gain over the base agent ~25-35%; first to drop if
   quota is short. Details: docs/context/research.md.
+
+## 2026-11-24 E018 public 0.05 (E014 0.10)
+
+- ozdogant/e018-sft-bhint1-submission v1, ref 58768428: public 0.05 vs E014's 0.10 (ref 58400105). On ~60 public
+  tasks that is ~3 vs ~6 solved; binomial SE at p 0.10, n 60 is ~0.04, so about one SE: a weak negative sample, not a
+  verdict. E018 differs from E014 in TWO things: E017's caps (5 min / 60 calls / 70 turns vs 4 / 40 / 50) and the
+  adapter; E017 was never submitted. Local evals in different sessions: E014 16/87 (Nov 15), E017 13/87 (Nov 22).
+- Consequence: E014 stays finalist 1. The agent fixes E019/E020 are built on E017, whose caps are not shown to be
+  at least as good as E014's; the fixes eval should include E014 or the fixes should be rebased on E014.
