@@ -841,3 +841,11 @@ scorer-like env differs). Decision: no change to the screening plan; keep public
   adapter; E017 was never submitted. Local evals in different sessions: E014 16/87 (Nov 15), E017 13/87 (Nov 22).
 - Consequence: E014 stays finalist 1. The agent fixes E019/E020 are built on E017, whose caps are not shown to be
   at least as good as E014's; the fixes eval should include E014 or the fixes should be rebased on E014.
+
+## 2026-11-24 E021 = E014 + issue in the instruction; public probe prepared
+
+- User: "let's go with e021". E021-e014-issue-in-instruction: E014's bundle (prompts identical to E017's; only caps
+  differ) + E020's final section with {problem_description}. validate_bundle GO (worst case 9.0 h at the 4-min cap),
+  zip sha256 547e0df78f2a; budget_model on E014's screen-skills eval durations SAFE (median 5.04 h, p99 5.56 h, P(>11 h)
+  0%); ozdogant/e021-e014-issue-in-instruction-submission v1 rebuilt the zip on Kaggle: MATCHES. The user submits
+  with /submit-kaggle. Saturday's fixes eval to be rebased the same way (E014 control).
