@@ -849,3 +849,8 @@ scorer-like env differs). Decision: no change to the screening plan; keep public
   zip sha256 547e0df78f2a; budget_model on E014's screen-skills eval durations SAFE (median 5.04 h, p99 5.56 h, P(>11 h)
   0%); ozdogant/e021-e014-issue-in-instruction-submission v1 rebuilt the zip on Kaggle: MATCHES. The user submits
   with /submit-kaggle. Saturday's fixes eval to be rebased the same way (E014 control).
+- Submitted 2026-11-24 08:46:50 UTC (ref 58820690) after harness-validator GO (official compile accepts the
+  placeholder; ADK's inject_session_state fills it once, braces in the issue stay literal). Validator note:
+  swegemma's EvalConfig defaults events_compaction_config to None; HARNESS_README 7.2 says the scorer's
+  scripts/inference.py sets interval 15 / overlap 2 / threshold 14,336 / retain 5 (what agent_eval passes). The scorer
+  script is not in the wheelhouse, so this rests on the README; without compaction E021 only repeats the issue.
