@@ -133,10 +133,14 @@ def validate_hint(hint, task: dict, seen: str, require_check: bool = True) -> st
     added, existing = patch_parts(task.get("patch"))
     t_added, t_existing = patch_parts(task.get("test_patch"))
     known = " ".join([task.get("problem_statement") or "", existing, t_existing, seen])
+    known_n, t_added_n = " ".join(known.split()), " ".join(t_added.split())
     for frag in TICKED.findall(hint):
         f = " ".join(frag.split())
-        if f in " ".join(added.split()) and f not in " ".join(known.split()):
+        if f in " ".join(added.split()) and f not in known_n:
             return "code_from_fix"
+        # quoted code (symbols, spaces or an identifier, not a plain word) that only the grading tests contain
+        if (codeish(f) or re.search(r"[^\w]", f)) and f in t_added_n and f not in known_n:
+            return "test_leak"
     for tok in set(IDENT.findall(hint)):
         if codeish(tok) and tok in added and tok not in known:
             return "new_identifier"
