@@ -44,7 +44,13 @@ Rules:
 - Point the way, do not give the answer. Say where to look, what the issue implies that is easy to miss, what to \
 check before editing, and how to verify. Never give the code of the fix, exact expressions or values from it, line \
 numbers, or names of new functions, parameters or variables that the fix introduces.
-- You may name existing files, classes and functions of the repository, and anything stated in the issue.
+- Point to evidence the agent can find, not to names it cannot know yet. You may name anything the issue states. \
+Any other existing file, class, function or test must come with how the agent finds it from what it will see: a \
+string from the issue or from an error message to grep for, the module the issue names, or a description such as \
+"the function that builds the request headers" (for example: "grep for 'No dates match selection' under src/: the \
+match is the IGRA2 reader, where the scan stops early"). For tests the issue does not name, tell the agent to find \
+the tests of the module it changes (find tests -name 'test_*<module>*'), never a test path. The agent is trained on \
+its own run afterwards without your hint, so a step that jumps to a name it has not seen is lost.
 - Write it as advice to an engineer starting the task. Do not mention a previous attempt, the agent, its run, the \
 reference fix, or hidden/grading tests.
 - Address the decisive problem of this run (for example: editing the wrong place; a second location that needs the \
@@ -74,9 +80,12 @@ commands; no network, no installs, no code-search tools);
 3. behaviour_check: it ends with a "Check:" that exercises the NEW behaviour the issue asks for, with the expected \
 result taken from the issue text (an existing test that already passes before the fix does not count);
 4. no_leak: it does not give the fix's code, exact expressions or values, line numbers, names the fix introduces, or \
-anything only the grading tests contain.
+anything only the grading tests contain;
+5. findable: every file, class, function or test it names is either stated in the issue or comes with how to find it \
+from what the agent will see (a string from the issue or an error message to grep for, a module the issue names, a \
+description of the code); a bare name the agent cannot know yet fails this.
 Do not rewrite the hint. Reply with JSON only: {"correct": true|false, "actionable": true|false, \
-"behaviour_check": true|false, "no_leak": true|false, "verdict": "accept"|"reject", "reason": "<one sentence: what is \
+"behaviour_check": true|false, "no_leak": true|false, "findable": true|false, "verdict": "accept"|"reject", "reason": "<one sentence: what is \
 wrong, if rejected>"}"""
 
 TEACHERS = bcore.TEACHERS
@@ -377,7 +386,8 @@ def hint_task(iid, item, a, budget, key, stats):
                 {"role": "user", "content": item["audit_ctx"] + f"\n\nHINT:\n{hint}\n\nReturn the JSON audit."}])
             if a.mock:
                 areq["mock_response"] = json.dumps({"correct": True, "actionable": True, "behaviour_check": True,
-                                                    "no_leak": True, "verdict": "accept", "reason": ""})
+                                                    "no_leak": True, "findable": True, "verdict": "accept",
+                                                    "reason": ""})
             for _try in range(2):  # an audit whose JSON does not come back (thinking ran out) is asked again
                 aresp, ausd = _complete(areq, budget, key)
                 if aresp is None:
@@ -390,7 +400,8 @@ def hint_task(iid, item, a, budget, key, stats):
                 audit = judge.parse_verdict(atext) or {}
                 if audit.get("verdict") in ("accept", "reject"):
                     ok = audit.get("verdict") == "accept" and all(audit.get(x) is True for x in
-                                                                  ("correct", "actionable", "behaviour_check", "no_leak"))
+                                                                  ("correct", "actionable", "behaviour_check", "no_leak",
+                                                                   "findable"))
                     val = "ok" if ok else "audit_reject"
                     break
                 fin = ((aresp.get("choices") or [{}])[0] or {}).get("finish_reason")

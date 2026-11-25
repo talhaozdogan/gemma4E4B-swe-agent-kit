@@ -31,6 +31,8 @@ test_patch), or changes more than 3 x gold + 10 lines. Gold patches come from th
 """
 import re
 import argparse
+import builtins
+import hashlib
 import json
 import sys
 from collections import Counter
@@ -91,23 +93,144 @@ MENTION = re.compile(r"\bguidance\b|(?<!type )(?<!typing )\bhints?\b|\bthe (prov
 _SENT = re.compile(r"(?<=[.!?:])\s+")
 
 
-def strip_mentions(text: str) -> str:
-    """The text without the sentences that mention the hint; lines without a mention are kept as they are."""
+def strip_mentions(text: str, bad=None) -> str:
+    """The text without the sentences that mention the hint; lines without a mention are kept as they are.
+    bad(sentence) -> bool picks the sentences to drop (default: the MENTION words)."""
+    bad = bad or MENTION.search
     out = []
     for line in (text or "").split("\n"):
-        if MENTION.search(line):
-            line = " ".join(x for x in _SENT.split(line) if not MENTION.search(x))
+        if bad(line):
+            line = " ".join(x for x in _SENT.split(line) if not bad(x))
         out.append(line)
     return re.sub(r"\n{3,}", "\n\n", "\n".join(out)).strip()
 
 
-def normalize(m: dict) -> dict:
-    """One message as vLLM hands it to the template, in E4B's output format."""
+# Hinted re-runs (tools/agent_eval.py --hints): E4B wrote these turns with the hint in its system message; they are
+# trained from the context without it, so nothing in a trained turn may rest on the hint. Applied to hinted runs
+# only (calls logged with "hinted": true); plain runs are never changed. HintGuard holds one task's hint:
+#   strip:  sentences of E4B's text (thoughts, answers, compaction summaries) that refer to the hint (MENTION_HINTED:
+#           in a hinted run the hint sits in the system message, so "the instructions say ..." may mean the hint) or
+#           copy it (8+ consecutive words of the hint that the issue does not contain);
+#   mask:   (no loss, kept as context) a turn that uses a name from the hint the environment has not shown yet in this
+#           run (issue, system prompt, tool schemas, tool outputs; E4B's own words and summaries are not evidence),
+#           a turn whose tool call still copies the hint, a turn whose context shows hint text in a tool output, and
+#           (as before) a turn whose thought lost most of its text to stripping.
+MENTION_HINTED = re.compile(MENTION.pattern + r"|\binstructions?\b|\bsuggested by\b|"
+                            r"\bas (suggested|requested|specified|stated)\b|"
+                            r"\bthe provided (plan|advice|approach|guidance|steps?)\b", re.I)
+HINT_NGRAM = 8
+_WORDS = re.compile(r"[a-z0-9_]+")
+_NAME_TOK = re.compile(r"[A-Za-z_][\w.\-/]*\w")
+_FILE_EXT = re.compile(r"\.(py|pyi|pyx|toml|cfg|ini|json|ya?ml|txt|md|rst|c|h|js|ts|sh)$")
+GENERIC_NAMES = {"__init__.py", "conftest.py", "setup.py", "setup.cfg", "pyproject.toml", "README.md", "tox.ini",
+                 "pytest.ini", "requirements.txt"}
+
+
+BUILTIN_NAMES = set(dir(builtins))  # ValueError, isinstance ...: Python, not knowledge the environment must show
+
+
+def _codelike(k: str) -> bool:
+    if len(k) < 4 or re.fullmatch(r"__\w+__", k) or k in GENERIC_NAMES or k in BUILTIN_NAMES:
+        return False
+    return bool(_FILE_EXT.search(k) or ("_" in k and k.strip("_")) or re.search(r"[a-z][A-Z]", k)
+                or re.search(r"[A-Za-z]\d|\d[A-Za-z]", k))
+
+
+def hint_names(hint: str) -> set[str]:
+    """Code names a hint gives: file basenames (a path's directories are what a listing shows anyway) and the
+    code-like parts of dotted names (BlobWriter._upload_chunks -> BlobWriter, _upload_chunks)."""
+    keys = set()
+    for t in _NAME_TOK.findall(re.sub(r"\b(?:https?://|www\.)\S+", " ", hint or "")):  # a URL's path is not code
+        t = t.strip(".-/")
+        if "/" in t or _FILE_EXT.search(t):
+            parts = [t.rsplit("/", 1)[-1]]
+        else:
+            parts = t.split(".")
+        keys |= {p for p in parts if _codelike(p)}
+    return keys
+
+
+def has_name(name: str, text: str) -> bool:
+    return re.search(r"(?<!\w)" + re.escape(name) + r"(?!\w)", text) is not None
+
+
+def ngrams(text: str, n: int = HINT_NGRAM) -> set[str]:
+    w = _WORDS.findall((text or "").lower())
+    return {" ".join(w[i:i + n]) for i in range(len(w) - n + 1)}
+
+
+class HintGuard:
+    def __init__(self, hint: str, issue: str):
+        self.hint = hint
+        self.names = hint_names(hint)
+        self.grams = ngrams(hint) - ngrams(issue)  # the hint's own word runs (the issue's may be quoted freely)
+
+    def copies(self, text: str) -> set[str]:
+        return self.grams & ngrams(text) if self.grams else set()
+
+    def bad_sentence(self, s: str) -> bool:
+        return bool(MENTION_HINTED.search(s) or self.copies(s))
+
+    def strip(self, text: str) -> str:
+        return strip_mentions(text, self.bad_sentence)
+
+
+def _strings(x):
+    """Every string inside a JSON value (tool results are JSON: their stdout's line breaks are escaped there)."""
+    if isinstance(x, str):
+        yield x
+    elif isinstance(x, dict):
+        for v in x.values():
+            yield from _strings(v)
+    elif isinstance(x, list):
+        for v in x:
+            yield from _strings(v)
+
+
+def _decoded(text: str) -> str:
+    try:
+        return "\n".join(_strings(json.loads(text)))
+    except (json.JSONDecodeError, TypeError):
+        return text
+
+
+def env_text(messages: list, tools: list) -> str:
+    """What the environment showed in this request: system prompt, task and nudge messages, tool outputs (decoded
+    from their JSON), tool schemas. Not E4B's messages, and not ADK's "For context:" parts that quote a model
+    ("[model] said: ..." compaction summaries); other quoted parts (tool results of retained events) count."""
+    parts = ["\n".join(_strings(tools))]
+    for m in messages:
+        role, c = m.get("role"), m.get("content")
+        if role == "assistant":
+            continue
+        if role == "user" and isinstance(c, list):
+            texts = [(x.get("text") or "") if isinstance(x, dict) else str(x) for x in c]
+            if texts and texts[0].strip() == "For context:":
+                parts += [_decoded(t) for t in texts[1:] if not re.match(r"\[[^\]]+\] said:", t)]
+                continue
+        parts.append(_decoded(text_of(c)) if role == "tool" else text_of(c))
+    return "\n".join(parts)
+
+
+_NO_STRIP = object()
+
+
+def normalize(m: dict, guard=_NO_STRIP) -> dict:
+    """One message as vLLM hands it to the template, in E4B's output format. guard: a HintGuard (hinted run: E4B's
+    text is stripped of hint references), None (never stripped), or unset (the --strip-hint-mentions flag decides,
+    with the MENTION words: the DAgger and replay paths)."""
+    if guard is _NO_STRIP:
+        guard = "flag" if STRIP_MENTIONS else None
     m = dict(m)
     if m.get("role") != "assistant":
         c = m.get("content")
         if isinstance(c, str) and c:  # vLLM passes string content as text parts (openai content format); the template
             m["content"] = [{"type": "text", "text": c}]  # then puts a space before the tool declarations (smoke, Nov 16)
+        c = m.get("content")
+        if isinstance(guard, HintGuard) and m.get("role") == "user" and isinstance(c, list) and c and \
+                isinstance(c[0], dict) and (c[0].get("text") or "").strip() == "For context:":
+            m["content"] = [dict(x, text=guard.strip(x["text"])) if isinstance(x, dict) and
+                            re.match(r"\[[^\]]+\] said:", x.get("text") or "") else x for x in c]  # summaries
         return m
     calls = []
     for tc in m.get("tool_calls") or []:
@@ -120,7 +243,9 @@ def normalize(m: dict) -> dict:
         calls.append({"id": tc.get("id"), "type": "function", "function": fn})
     thought = (m.get("reasoning") or m.get("reasoning_content") or "").strip()
     content = text_of(m.get("content")).strip()
-    if STRIP_MENTIONS:
+    if isinstance(guard, HintGuard):
+        thought, content = guard.strip(thought), guard.strip(content)
+    elif guard == "flag":
         thought, content = strip_mentions(thought), strip_mentions(content)
     if calls and content:
         thought, content = (thought + "\n\n" + content).strip(), ""
@@ -237,42 +362,69 @@ def action_start(out: str) -> int | None:
 
 
 def convert_task(render, tok, calls, tools_by_sha, thinking_budget, card, loss_on="all", keep=None,
-                 masks=True) -> list[dict]:
+                 masks=True, hint=None, issue="", report=None) -> list[dict]:
     """keep (DAgger): main-call indices whose output may be trained (the teacher's label agrees); others are context.
     masks=False (RL rows with a negative advantage, training/b/rl.py): turns with tool errors, rule breaks or
-    over-budget thoughts are trained too (pushed down), not masked."""
+    over-budget thoughts are trained too (pushed down), not masked. hint, issue: a hinted run's hint and the task's
+    issue text (HintGuard); report: a list that gets one record per main call of a hinted run (for review)."""
     main = [c for c in calls if any((t.get("function") or {}).get("name") == "submit_patch"
                                     for t in tools_by_sha[c["tools_sha"]])]
     card["calls_other"] += len(calls) - len(main)
+    hinted = any(c.get("hinted") for c in main)
+    if hinted and not hint:
+        raise SystemExit("a hinted run without its hint text: refusing (the hint guards need it)")
+    guard = HintGuard(hint, issue) if hinted else None
     breaks = rule_breaks(main)
-    examples, cur = [], None
+    examples, cur, evidence = [], None, {}
     for k, c in enumerate(main):
         thinking = bool(((c["params"].get("extra_body") or {}).get("chat_template_kwargs") or {}).get(
             "enable_thinking", True))
-        msgs = [normalize(m) for m in c["messages"]]
-        resp = normalize(response_message(c["response"]))
+        msgs = [normalize(m, guard) for m in c["messages"]]  # guard None (plain run): E4B's text is never changed
+        resp = normalize(response_message(c["response"]), guard)
         raw = response_message(c["response"])
         raw_thought = (raw.get("reasoning") or raw.get("reasoning_content") or "").strip()
         tools = tools_by_sha[c["tools_sha"]]
         ctx, out = output_text(render, msgs, resp, tools, thinking)
+        hint_why, rec = [], None
+        if hinted:
+            env = env_text(c["messages"], tools)
+            evidence.setdefault(hash(env), env)  # everything the environment has shown in this run so far
+            seen = "\n".join(evidence.values())
+            unseen = sorted(n for n in guard.names if has_name(n, out) and not has_name(n, seen))
+            copied_out, copied_env = guard.copies(out), guard.copies(env)
+            stripped = MENTION_HINTED.search(raw_thought + " " + text_of(raw.get("content"))) or \
+                guard.copies(raw_thought + " " + text_of(raw.get("content")))
+            if unseen:
+                hint_why.append("hint_only_name")
+            if copied_out:
+                hint_why.append("hint_copy_in_output")
+            if copied_env:
+                hint_why.append("hint_text_in_context")
+            if raw_thought and len(resp.get("reasoning") or "") < max(60, 0.6 * len(raw_thought)) and stripped:
+                hint_why.append("hint_mention")  # most of the thought was about the hint: context only
+            if stripped:
+                card["hint_mention_turns_stripped"] += 1
+            rec = {"k": k, "unseen_names": unseen, "copied_out": sorted(copied_out)[:3],
+                   "copied_env": sorted(copied_env)[:3], "stripped": bool(stripped),
+                   "where": {n: out[max(0, out.find(n) - 120): out.find(n) + len(n) + 60] for n in unseen[:2]},
+                   "near_in_evidence": sorted(n for n in unseen if n.lower() in seen.lower())}
         train, why = True, None
         if keep is not None and k not in keep:
             train = False
         elif not masks:
             pass
-        elif k + 1 < len(main) and tool_errors([normalize(m) for m in main[k + 1]["messages"]], resp):
+        elif k + 1 < len(main) and tool_errors([normalize(m, None) for m in main[k + 1]["messages"]], resp):
             train, why = False, "tool_error"
         elif len(tok.encode(resp.get("reasoning") or "", add_special_tokens=False).ids) > thinking_budget:
             train, why = False, "thought_over_budget"
         elif k in breaks:
             train, why = False, breaks[k]
-        elif STRIP_MENTIONS and MENTION.search(raw_thought) and (
-                len(resp.get("reasoning") or "") < max(60, 0.6 * len(raw_thought))):
-            train, why = False, "hint_mention"  # most of the thought was about the hint: context only
-        if STRIP_MENTIONS and MENTION.search(raw_thought + text_of(raw.get("content"))):
-            card["hint_mention_turns_stripped"] += 1
+        if train and hint_why:  # after the usual masks (so their counts stay comparable); in every mode, RL included
+            train, why = False, hint_why[0]
         if why:
             card["masked_" + why] += 1
+        if rec is not None and report is not None:
+            report.append(dict(rec, reasons=hint_why, trained=train, masked_by=why))
         if cur is not None and ctx.startswith(cur["text"]):
             cur["text"] = ctx
         else:
@@ -471,8 +623,8 @@ def main() -> int:
     ap.add_argument("--dagger-rows", type=int, default=4, help="DAgger: disagreement rows per task at most")
     ap.add_argument("--exclude", type=Path, help="instance ids never trained on (plan B held-out split, data/b/heldout.txt)")
     ap.add_argument("--strip-hint-mentions", action="store_true",
-                    help="hinted re-runs: drop sentences that mention the hint from every assistant message; a turn "
-                         "left with < 60% of its thought (or < 60 chars) is context only")
+                    help="DAgger/replay paths only: drop sentences with the MENTION words. Hinted re-runs are always "
+                         "guarded (HintGuard, their calls are logged hinted) and plain runs never changed, flag or not")
     a = ap.parse_args()
     global STRIP_MENTIONS
     STRIP_MENTIONS = a.strip_hint_mentions
@@ -485,10 +637,17 @@ def main() -> int:
     render = template()
     banned = forbidden_ids()
     card = Counter()
-    rows = []
+    rows, hint_report = [], []
     for run in a.run:
         prov = provenance_for(run)
         gold = tasks_for(run)
+        run_hints, hints_sha = {}, None
+        if prov.get("hints_dataset"):  # a hinted re-run session: its hints as staged (training/b/hints.py --stage)
+            hf = ROOT / "data" / "b" / "upload" / prov["hints_dataset"].split("/")[-1] / "hints.json"
+            if not hf.exists():
+                raise SystemExit(f"{run}: hinted session but {hf} is missing; refusing")
+            run_hints = json.loads(hf.read_text())
+            hints_sha = hashlib.sha256(hf.read_bytes()).hexdigest()[:16]
         results = {r["instance_id"]: r for r in map(json.loads, (run / "results.jsonl").read_text().splitlines())}
         repos = {r["instance_id"]: r.get("repo") for r in map(json.loads, (run / "task_results.jsonl").read_text().splitlines())}
         tools_by_sha = {p.stem[len("tools-"):]: json.loads(p.read_text()) for p in (run / "requests").glob("tools-*.json")}
@@ -566,12 +725,19 @@ def main() -> int:
                 card["drop_weak_" + why] += 1
                 continue
             calls = sorted(map(json.loads, log.read_text().splitlines()), key=lambda c: c["t"])
+            hinted = any(c.get("hinted") for c in calls)
+            first_user = next((text_of(m.get("content")) for c in calls for m in c["messages"] if m.get("role") == "user"), "")
+            issue = ((gold.get(iid) or {}).get("problem_statement") or "") + "\n" + first_user
+            task_report = []
             try:
-                examples = convert_task(render, tok, calls, tools_by_sha, a.thinking_budget, card, a.loss_on)
+                examples = convert_task(render, tok, calls, tools_by_sha, a.thinking_budget, card, a.loss_on,
+                                        hint=run_hints.get(iid) if hinted else None, issue=issue, report=task_report)
             except (AssertionError, KeyError) as e:  # one odd log drops its task, not the conversion
                 card["drop_render_error"] += 1
                 print(f"{iid}: dropped ({type(e).__name__}: {e})", file=sys.stderr)
                 continue
+            hint_report += [dict(x, instance_id=iid, run=str(run)) for x in task_report]
+            card["hinted_tasks_converted"] += hinted
             for i, ex in enumerate(examples):
                 ids, labels, straddle = tokenize(tok, ex)
                 card["straddling_tokens"] += straddle
@@ -588,7 +754,8 @@ def main() -> int:
                              "n_tokens": len(ids), "input_ids": ids, "labels": labels,
                              "provenance": {"run": str(run), "teacher": prov.get("teacher_model"), "kind": prov.get("kind"),
                                             "bundle_sha256_of_files": prov.get("bundle_sha256_of_files"),
-                                            "git_commit": prov.get("git_commit"), "sources": prov.get("task_sources")}})
+                                            "git_commit": prov.get("git_commit"), "sources": prov.get("task_sources"),
+                                            **({"hinted": True, "hints_sha256": hints_sha} if hinted else {})}})
             card["tasks_used"] += 1
     if a.allow_any_task:
         print("format test:", dict(card))
@@ -599,6 +766,10 @@ def main() -> int:
             f.write(json.dumps(row) + "\n")
     Path(str(a.out) + ".card.json").write_text(json.dumps({"runs": [str(r) for r in a.run], "loss_on": a.loss_on,
                                                            **dict(card)}, indent=1))
+    if hint_report:  # one line per main call of a hinted run: what the hint guards found (manual review)
+        with open(str(a.out) + ".hints.jsonl", "w") as f:
+            for x in hint_report:
+                f.write(json.dumps(x) + "\n")
     print(dict(card))
     return 0
 

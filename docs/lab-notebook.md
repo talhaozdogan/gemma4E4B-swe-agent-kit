@@ -989,3 +989,29 @@ scorer-like env differs). Decision: no change to the screening plan; keep public
 - ozdogant/b-hints-r1 uploaded (148 hints, private). ozdogant/b-hinted-x v1 (72 x tasks) and ozdogant/b-hinted-yz v1
   (76 y+z tasks) pushed 13:28 UTC: E019, hinted arm only, concurrency 4, time scale 1.6, --hours 1.4 each;
   estimate ~1.1 h sessions, ~4.5 quota h together.
+
+## 2026-11-25 Hint removal for training made strict (convert.py HintGuard); round-2 hints must be findable
+
+- Problem (pilot hinted runs, 38 solved, 439 turns): besides direct mentions ("the hint suggests"), E4B uses names
+  only the hint gave before the environment shows them (37 of 38 runs, ~11% of turns), quotes the hint verbatim, and
+  credits it to the issue ("as suggested by the problem description"). Trained without the hint, those turns teach
+  jumps to unseen names. HHD does not address this (success filter only); Opera avoids it at the source (its critic
+  sees only the agent's run, no gold) and rewrites the note as the model's reasoning on 4.9% of turns.
+- convert.py now guards hinted runs (calls logged "hinted"; the hint from the session's staged hints.json, refused if
+  missing): strips sentences that mention the hint (wider list, incl. "instructions", "suggested by", "the provided
+  plan") or copy 8+ hint words not in the issue, in E4B's text and in compaction summaries; masks (no loss, kept as
+  context) turns that use a hint name the environment has not shown yet in the run (issue, system prompt, tool
+  schemas, tool outputs decoded from JSON; not E4B's words or summaries; Python builtins excluded), turns whose tool
+  call copies the hint, turns with hint text in a tool output, and turns that lost most of the thought. Plain runs
+  are never changed (before, --strip-hint-mentions also edited 7 plain rows, e.g. "type hint" sentences).
+  Per-call review file <out>.hints.jsonl.
+- Tests: unit cases (URL paths, word boundaries, summaries, builtins). E018 inputs, old vs new code: 144 examples
+  both; all 84 plain rows byte-identical to the unstripped conversion; 60 hinted rows, none gained trained tokens,
+  trained 124,890 -> 101,989 (-18%); masked: hint_only_name 70, hint_mention 8 of 431 hinted calls. Manual reading
+  of all 80 flagged turns: real jumps (plans naming hint functions at turn 0, test files no listing showed); 2
+  pipeline bugs found and fixed (a URL path read as a file name; JSON-escaped tool output hid names, 3 false masks).
+  The 161 copy strips are hint quotes or restatements; none is environment text. Decoded trained tokens: 0 mentions,
+  0 hint copies; no context holds the hint header.
+- hints.py for round 2: the writer must point to evidence the agent can find (a grep string from the issue or an
+  error, the module the issue names, a description), never a bare name it cannot know yet or a test path; the audit
+  has a 5th criterion, findable. Mock run OK.
