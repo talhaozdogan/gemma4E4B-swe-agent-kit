@@ -273,9 +273,11 @@ def load_items(a) -> dict:
             if isinstance(v, dict) and v.get("instance_id") and (v.get("verdict") or {}).get("verdict") == "error":
                 verdicts[v["instance_id"]] = v["verdict"]
     items = {}
+    overflow = bcore.overflow_ids(a.run)
     for r in map(json.loads, (a.run / "results.jsonl").read_text().splitlines()):
         iid = r["instance_id"]
-        if r.get("skipped") or r.get("resolved") or r.get("ended_by") == "sandbox_error" or iid in heldout or \
+        if r.get("skipped") or r.get("resolved") or (r.get("ended_by") == "sandbox_error" and iid not in overflow) or \
+                iid in heldout or \
                 (getattr(a, "ids", None) and iid not in a.ids):
             continue
         if iid in banned or iid not in tasks:

@@ -437,9 +437,11 @@ def load_items(a) -> dict:
     caps = run_caps(run)
     want = {l.split()[0] for l in a.ids.read_text().splitlines() if l.strip()} if a.ids else None
     items = {}
+    overflow = bcore.overflow_ids(run)
     for r in results:
         iid = r["instance_id"]
-        if r.get("skipped") or r.get("resolved") or r.get("ended_by") == "sandbox_error" or (want and iid not in want):
+        if r.get("skipped") or r.get("resolved") or (r.get("ended_by") == "sandbox_error" and iid not in overflow) or \
+                (want and iid not in want):
             continue
         if (iid in banned or iid not in tasks) and not a.allow_any_task:
             raise SystemExit(f"{iid}: not a training-pool task; refusing")

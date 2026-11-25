@@ -29,6 +29,17 @@ LEAK = re.compile(r"\bhint\b|\bthe note\b|\bas (suggested|instructed|told)\b|\bi
 _PATHISH = re.compile(r"[\w.\-]+(?:/[\w.\-]+)+|[\w\-]+\.(?:py|pyi|cfg|toml|ini|txt|rst|md|json|yaml|yml)\b")
 
 
+def overflow_ids(run) -> set:
+    """Runs ended as sandbox_error because the prompt outgrew the context window (litellm ContextWindowExceededError):
+    the agent's own failure, judged and hinted like any other; other sandbox errors are infrastructure."""
+    from pathlib import Path
+    f = Path(run) / "agent_errors.jsonl"
+    if not f.exists():
+        return set()
+    return {x.get("instance_id") for x in map(json.loads, f.read_text().splitlines() if f.read_text().strip() else [])
+            if "ContextWindowExceeded" in str(x.get("error"))}
+
+
 def norm_path(p) -> str:
     p = str(p or "").strip()
     for pre in ("/workspace/", "./"):
