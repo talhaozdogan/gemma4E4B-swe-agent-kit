@@ -275,7 +275,8 @@ def load_items(a) -> dict:
     items = {}
     for r in map(json.loads, (a.run / "results.jsonl").read_text().splitlines()):
         iid = r["instance_id"]
-        if r.get("skipped") or r.get("resolved") or r.get("ended_by") == "sandbox_error" or iid in heldout:
+        if r.get("skipped") or r.get("resolved") or r.get("ended_by") == "sandbox_error" or iid in heldout or \
+                (getattr(a, "ids", None) and iid not in a.ids):
             continue
         if iid in banned or iid not in tasks:
             raise SystemExit(f"{iid}: not a training-pool task; refusing")
@@ -458,6 +459,7 @@ def main() -> int:
     ap.add_argument("--run", type=Path, required=True, help="S1 student run dir")
     ap.add_argument("--judge", type=Path, help="judge v2 verdicts (the diagnosis goes into the prompt)")
     ap.add_argument("--prev-hints", type=Path, help="round 2+: hints.json the --run had; the prompt shows it")
+    ap.add_argument("--ids", type=Path, help="only these instance ids (one per line), e.g. the tasks still unsolved")
     ap.add_argument("--tasks", type=Path, default=ROOT / "data/b/tasks.jsonl")
     ap.add_argument("--heldout", type=Path, default=ROOT / "data/b/heldout.txt")
     ap.add_argument("--out", type=Path, required=True)
@@ -485,6 +487,8 @@ def main() -> int:
     ap.add_argument("--manual", type=Path, help="json {instance_id: reason}: mark those saved hints manual_reject "
                                                 "(no API call); a later --retry-rejected shows the reason to the model")
     a = ap.parse_args()
+    if a.ids:
+        a.ids = {l.split()[0] for l in a.ids.read_text().splitlines() if l.strip()}
     t_model, t_hit, t_miss, t_out = TEACHERS[a.teacher]
     a.model = a.model or t_model
     a.price_hit = t_hit if a.price_hit is None else a.price_hit
@@ -516,6 +520,9 @@ def main() -> int:
         print(f"applied {len(marks)} reviewer verdicts in {a.out}")
         return 0
     items = load_items(a)
+    if a.judge:
+        n_diag = sum("DIAGNOSIS OF THE RUN" in x["prompt"] for x in items.values())
+        print(f"tasks with a judge diagnosis in the prompt: {n_diag} of {len(items)}", flush=True)
     chars = sum(len(SYSTEM) + len(x["prompt"]) for x in items.values())
     achars = 0 if a.no_audit else sum(len(AUDIT_SYSTEM) + len(x["audit_ctx"]) + 900 for x in items.values())
     # hint ~6k output tokens (thinking included), audit ~3k; ~30% of tasks regenerate once (estimate)
