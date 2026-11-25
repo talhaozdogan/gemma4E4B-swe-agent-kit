@@ -9,5 +9,5 @@ splits: [eval]
 seeds: [0]
 environment: {model: gemma-4-e4b-it-qat-w4a16-ct, eval_config: {timeout_seconds: 60, max_tool_calls: 40, max_time_minutes: 4, max_turns: 50}, hardware: kaggle-L4x4}
 results: {}
-verdict: ""
-decision: ""
+verdict: "NOISE: eval (screen-fixes-e014, seed 0, in-session E014 control) E014 11/87, E022 12/87; discordant 7 (4 won, 3 lost), McNemar p 1.0"
+decision: "not proven; ahead by 1, below the REAL bar; keep as a candidate only with more evidence (second seed or public score)"

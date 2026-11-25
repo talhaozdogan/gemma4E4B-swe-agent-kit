@@ -9,5 +9,5 @@ splits: [eval]
 seeds: [0]
 environment: {model: gemma-4-e4b-it-qat-w4a16-ct, eval_config: {timeout_seconds: 60, max_tool_calls: 40, max_time_minutes: 4, max_turns: 50}, hardware: kaggle-L4x4}
 results: {}
-verdict: ""
-decision: ""
+verdict: "NOISE: eval (screen-fixes-e014, seed 0, in-session E014 control) E014 11/87, E021 9/87; discordant 2 (0 won, 2 lost), McNemar p 0.5"
+decision: "drop per stop rule (E021 <= E014); public probe ref 58820690 pending"

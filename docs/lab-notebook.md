@@ -863,3 +863,13 @@ scorer-like env differs). Decision: no change to the screening plan; keep public
   seed 0, concurrency 4, time scale 1.6 (as screen-skills), --hours 4.5; one shared vLLM server (no adapters). Pushed
   20:49 UTC; ~4 h session, ~8 quota h (estimate), leaving ~9 h before the Saturday reset. Paired stats per fix vs E014
   (aggregates only). E021 public probe (ref 58820690) still pending.
+
+## 2026-11-25 screen-fixes-e014: no fix shows a gain (E014 11, E021 9, E022 12 of 87)
+
+- ozdogant/screen-fixes-e014 v1 done 01:50 UTC (~5.0 h session, ~10 quota h; user ~7 h left before the Saturday reset).
+  Eval (87, seed 0, concurrency 4, time scale 1.6): E014 11 (submitted 81, sandbox_error 5, call_cap 1); E021 9 (80,
+  no_submit 1, sandbox_error 5, time_cap 1); E022 12 (82, call_cap 1, sandbox_error 2, time_cap 1, unsubmitted_diff 1).
+  paired_stats: E021 vs E014 discordant 2 (0-2), p 0.5, NOISE; E022 vs E014 discordant 7 (4-3), p 1.0, NOISE.
+- E014 itself: 16/87 on Nov 15 (screen-skills), 11/87 here, same settings: session-to-session spread ~5 tasks (E004
+  10-16 across four sessions). One seed cannot resolve +-2-task effects; neither can one public sample (~60 tasks).
+- Decisions: E021 dropped (stop rule). E022 not proven (+1). E014 stays finalist 1.
