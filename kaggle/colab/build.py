@@ -166,7 +166,12 @@ NEW_UNPACK = """    _mark = Path('/root/.unpacked') / (Path(pk).parent.name + '-
             subprocess.run(['apt-get', 'install', '-y', '-qq', 'pigz'], capture_output=True)
         _tar = ['tar', '-I', 'pigz', '-xf'] if shutil.which('pigz') else ['tar', '-xzf']
         _r = subprocess.run([*_tar, pk, '-C', '/'], capture_output=True, text=True)
-        assert _r.returncode == 0, f'unpack {pk} failed: ' + _r.stderr[-2000:]
+        # packs share files (the uv Python): tar cannot reset an existing directory's metadata, contents are complete
+        _bad = [l for l in _r.stderr.splitlines() if l.strip() and 'Directory renamed before its status could be extracted'
+                not in l and 'Exiting with failure status due to previous errors' not in l]
+        assert _r.returncode == 0 or not _bad, f'unpack {pk} failed: ' + '\\n'.join(_bad)[-2000:]
+        if _r.returncode:
+            print('  (tar could not reset the metadata of some existing directories: ignored)', flush=True)
         _mark.parent.mkdir(exist_ok=True); _mark.write_text('ok')
         print(f'unpacked {Path(pk).parent.name} in {time.time() - _t:.0f} s', flush=True)"""
 for c in out_nb["cells"]:
