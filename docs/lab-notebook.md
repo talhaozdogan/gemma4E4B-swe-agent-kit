@@ -983,3 +983,9 @@ scorer-like env differs). Decision: no change to the screening plan; keep public
   a test class that only the grading tests add). --manual now accepts one named teacher attempt (hint_prefix); no
   hint text is written by Claude. Excluded polyfactory-653 (test expects exact seeded values of the fix's formula).
 - Final: x 72 ok / 76, y+z 76 ok / 78 (6 excluded in all). Restaged ozdogant/b-hints-r1: 148 hints, not uploaded.
+- User (13:20 UTC): 5.5 Kaggle quota h left; run both hinted rounds on Kaggle, training on Colab; E014 resubmit
+  (noise check) declined for now. E021 public 0.05 (ref 58820690), same as E018; E014 0.10. Reading: public is
+  ~60 tasks, so 0.10 vs 0.05 is 6 vs 3 solves, inside single-run noise (E014 itself 16/87 and 11/87 locally).
+- ozdogant/b-hints-r1 uploaded (148 hints, private). ozdogant/b-hinted-x v1 (72 x tasks) and ozdogant/b-hinted-yz v1
+  (76 y+z tasks) pushed 13:28 UTC: E019, hinted arm only, concurrency 4, time scale 1.6, --hours 1.4 each;
+  estimate ~1.1 h sessions, ~4.5 quota h together.
