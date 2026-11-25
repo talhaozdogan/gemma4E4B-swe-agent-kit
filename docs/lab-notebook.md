@@ -973,3 +973,13 @@ scorer-like env differs). Decision: no change to the screening plan; keep public
   (issue says only "Fixed tone_detector bug"), dask-8240 (test checks replica behaviour the issue never states).
 - Result: x 69 ok / 76, y+z 71 ok / 78 (5 excluded, 9 still rejected). Flash cost of the three retries ~$1.2 billed
   off-peak. Staged ozdogant/b-hints-r1 (140 hints, both dirs; hints.py --stage-from), not yet uploaded.
+- The last 9 rejected tasks, read by hand with every DeepSeek attempt (52 candidates): 8 accepted, 1 excluded.
+  False alarms: pip-tools (pip's public `FormatControl` class counted as fix code), icontract (the library's own
+  `icontract.invariant` counted as test-only), pythonlibcore (`lib.keywords`), sqlfluff-2998 (rule code L027 read
+  as a line number; fixed: hits that are in the issue do not count). Pipeline bug found: 25 of 82 audit_reject
+  verdicts had no parsed audit (empty JSON, likely thinking cut at the 12k-token limit), so good hints were dropped
+  without a reason (pythonlibcore, modin, mpmath, pyspellchecker candidates). Fixed: audit gets 24k tokens and one
+  retry; unparsed becomes audit_error and is kept, not regenerated. anta-815: audit override (it asked for a Check on
+  a test class that only the grading tests add). --manual now accepts one named teacher attempt (hint_prefix); no
+  hint text is written by Claude. Excluded polyfactory-653 (test expects exact seeded values of the fix's formula).
+- Final: x 72 ok / 76, y+z 76 ok / 78 (6 excluded in all). Restaged ozdogant/b-hints-r1: 148 hints, not uploaded.
