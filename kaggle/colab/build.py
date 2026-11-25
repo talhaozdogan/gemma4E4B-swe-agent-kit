@@ -73,19 +73,42 @@ def kaggle(*args):
         print((r.stdout + '\n' + r.stderr)[-2500:], flush=True)
         raise SystemExit(f'kaggle {args[0]} {args[1]} failed (exit {r.returncode}): see the message above')
 kaggle('datasets', 'files', SOURCES['datasets'][-1])  # credentials check on our own private dataset
+# A run before this one in the same runtime: keep its outputs apart (they are uploaded already) so they never mix in
+_prev_done = (WORK / 'student.tgz').exists()  # a finished run: the inputs it downloaded are complete
+if WORK.exists() and any(WORK.iterdir()):
+    WORK.rename(WORK.parent / f'working-prev-{int(time.time())}'); WORK.mkdir(parents=True)
+    print('previous outputs moved aside', flush=True)
+jobs = []  # (dir, kaggle args, after): downloaded 4 at a time; a dir with .done is not downloaded again
 for d in SOURCES['datasets']:
-    kaggle('datasets', 'download', d, '-p', str(IN / d.split('/')[-1]), '--unzip')
+    jobs.append((IN / d.split('/')[-1], ('datasets', 'download', d, '-p', str(IN / d.split('/')[-1]), '--unzip'), None))
 for k in SOURCES['kernels']:
     pat = r'(pool-env\.tar\.gz|pool-data\.tar|pack\.json)$' if 'pool-env-pack' in k else r'.*(adapter_model\.safetensors|adapter_config\.json|training_meta\.json|\.json|\.tgz)$'
-    kaggle('kernels', 'output', k, '-p', str(IN / k.split('/')[-1]), '--page-size', '200', '--file-pattern', pat)
+    jobs.append((IN / k.split('/')[-1], ('kernels', 'output', k, '-p', str(IN / k.split('/')[-1]), '--page-size', '200', '--file-pattern', pat), None))
 for m in SOURCES['models']:
     owner, model, fw, inst, ver = m.split('/')
     dst = IN / 'models' / owner / model / fw.lower() / inst / ver
-    kaggle('models', 'instances', 'versions', 'download', f'{owner}/{model}/{fw.lower()}/{inst}/{ver}', '-p', str(dst), '--untar')
+    jobs.append((dst, ('models', 'instances', 'versions', 'download', f'{owner}/{model}/{fw.lower()}/{inst}/{ver}', '-p', str(dst), '--untar'), None))
 if SOURCES['competition']:  # only tasks.jsonl + sandbox wheels/, archived by the ozdogant/comp-subset CPU kernel
-    kaggle('kernels', 'output', 'ozdogant/comp-subset', '-p', str(IN / '_comp'), '--page-size', '200', '--file-pattern', r'^comp-subset\.tgz$')
-    with tarfile.open(IN / '_comp' / 'comp-subset.tgz') as tf:
-        tf.extractall(IN, filter='data')
+    def _comp():
+        with tarfile.open(IN / '_comp' / 'comp-subset.tgz') as tf:
+            tf.extractall(IN, filter='data')
+    jobs.append((IN / '_comp', ('kernels', 'output', 'ozdogant/comp-subset', '-p', str(IN / '_comp'), '--page-size', '200', '--file-pattern', r'^comp-subset\.tgz$'), _comp))
+def _fetch(job):
+    dst, args, after = job
+    if (dst / '.done').exists() or (_prev_done and dst.exists() and any(x.name != '.done' for x in dst.iterdir())):
+        print('already downloaded:', dst.name, flush=True)
+        return
+    t = time.time()
+    kaggle(*args)
+    if after:
+        after()
+    dst.mkdir(parents=True, exist_ok=True)
+    (dst / '.done').write_text('ok')
+    print(f'downloaded {dst.name} in {time.time() - t:.0f} s', flush=True)
+from concurrent.futures import ThreadPoolExecutor
+with ThreadPoolExecutor(4) as _ex:
+    for _f in [_ex.submit(_fetch, j) for j in jobs]:
+        _f.result()
 print(subprocess.run(['nvidia-smi', '-L'], capture_output=True, text=True).stdout)
 print('disk free', shutil.disk_usage('/').free // 2**30, 'GiB | RAM', os.sysconf('SC_PAGE_SIZE') * os.sysconf('SC_PHYS_PAGES') // 2**30, 'GiB', flush=True)
 print('inputs ready in', round(time.time() - t0), 's |', sorted(p.name for p in IN.iterdir()), flush=True)'''
