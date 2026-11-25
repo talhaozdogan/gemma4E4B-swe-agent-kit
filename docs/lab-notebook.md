@@ -1058,3 +1058,18 @@ scorer-like env differs). Decision: no change to the screening plan; keep public
   that the environment has not shown (`hint_only_literal`). Calibration: pilot plain arm 0 hits. Round-1 rows
   unchanged (tokens and labels identical); pilot: 6 more turns masked (1 example, trained 270,045 -> 266,558); all 6
   read by hand are real (e.g. "Expected comma after entry key" in a thought before any output showed it).
+
+## 2026-11-25 Round-2 hinted run prepared for Colab (L4)
+
+- Retry (round2_retry.sh, ~$0.15): 8 more accepted after review; sqlfluff-5362 (Check passes before the fix),
+  narwhals-1869 and equinox-1018 (too long) stay out. ozdogant/b-hints-round2 uploaded (private, 130 hints, sha256
+  0b44ac7796c44551; local copy read-only).
+- convert hint_only_literal refined (2104993): apostrophes and spans between two different quotes are not literals,
+  dotted names judged by their parts, two-word plain prose skipped. Round-1 rows and all 84 unhinted rows unchanged;
+  pilot 7 turns masked, all read. Longest training example so far 18,736 tokens (p90 15.7k): one L4 is enough for
+  training if the per-layer embeddings and the vision/audio towers stay on CPU (to measure in a smoke).
+- User: run round 2 on Colab (L4; A100 rarely available). kaggle/colab/build.py --gpu L4 (default) and prints disk
+  and RAM. Notebooks (E019, hinted arm only, concurrency 4, time-scale 4.0 as a first guess for one L4 vs 4x L4 TP;
+  round 1 on Kaggle: median 1.8 agent-min, 8.4 s per LLM call): kaggle/colab/b-r2-smoke (8 older-pool tasks, real
+  data), b-r2-old (27), b-r2-x (52), b-r2-yz (43, six packs); outputs to private datasets ozdogant/b-r2-<name>-run.
+  Run the smoke first: it measures s per call (to set the time-scale of the other three), disk and the wheel install.

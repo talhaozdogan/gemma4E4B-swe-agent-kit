@@ -21,6 +21,7 @@ ap = argparse.ArgumentParser()
 ap.add_argument("src", type=Path, help="kaggle/<name> with notebook.ipynb and kernel-metadata.json")
 ap.add_argument("--dataset", required=True, help="private dataset slug for the outputs")
 ap.add_argument("--outputs", default="student.tgz", help="comma-separated files in /kaggle/working to upload")
+ap.add_argument("--gpu", default="L4", choices=("L4", "A100"), help="Colab runtime GPU (both run the w4a16 kernels)")
 A = ap.parse_args()
 ROOT = Path(__file__).resolve().parent.parent.parent
 nb = json.loads((A.src / "notebook.ipynb").read_text())
@@ -32,7 +33,7 @@ OUTPUTS = [x for x in A.outputs.split(",") if x]
 guard = r'''try:
     import google.colab  # noqa: F401
 except ImportError:
-    raise SystemExit('This notebook is for Google Colab (A100). On Kaggle it stops here on purpose: open it in Colab.')'''
+    raise SystemExit('This notebook is for Google Colab. On Kaggle it stops here on purpose: open it in Colab.')'''
 
 prelude = "SOURCES = " + json.dumps(SOURCES) + "\nDATASET = " + repr(A.dataset) + "\nOUTPUTS = " + repr(OUTPUTS) + r'''
 import os, subprocess, sys, shutil, tarfile, time
@@ -62,6 +63,7 @@ if SOURCES['competition']:  # only tasks.jsonl + sandbox wheels/, archived by th
     with tarfile.open(IN / '_comp' / 'comp-subset.tgz') as tf:
         tf.extractall(IN, filter='data')
 print(subprocess.run(['nvidia-smi', '-L'], capture_output=True, text=True).stdout)
+print('disk free', shutil.disk_usage('/').free // 2**30, 'GiB | RAM', os.sysconf('SC_PAGE_SIZE') * os.sysconf('SC_PHYS_PAGES') // 2**30, 'GiB', flush=True)
 print('inputs ready in', round(time.time() - t0), 's |', sorted(p.name for p in IN.iterdir()), flush=True)'''
 
 upload = r'''import json, subprocess, shutil
@@ -92,11 +94,11 @@ for c in nb["cells"]:
     cells.append({"cell_type": c["cell_type"], "metadata": {}, "source": src,
                   **({"outputs": [], "execution_count": None} if c["cell_type"] == "code" else {})})
 intro = (f"# {A.src.name} (Colab)\nBuilt by `kaggle/colab/build.py` from `{A.src}`. Training-pool data generation only.\n\n"
-         "1. Runtime > Change runtime type > **A100 GPU**.\n2. Secrets (key icon): `KAGGLE_USERNAME`, `KAGGLE_KEY`, "
+         f"1. Runtime > Change runtime type > **{A.gpu} GPU**.\n2. Secrets (key icon): `KAGGLE_USERNAME`, `KAGGLE_KEY`, "
          "notebook access on.\n3. Runtime > **Run all**; keep this tab open until the last cell prints `uploaded`.")
 out_nb = {"nbformat": 4, "nbformat_minor": 5,
           "metadata": {"kernelspec": {"name": "python3", "display_name": "Python 3"}, "language_info": {"name": "python"},
-                       "accelerator": "GPU", "colab": {"gpuType": "A100", "provenance": []}},
+                       "accelerator": "GPU", "colab": {"gpuType": A.gpu, "provenance": []}},
           "cells": [{"cell_type": "markdown", "metadata": {}, "source": intro},
                     {"cell_type": "code", "metadata": {}, "source": guard, "outputs": [], "execution_count": None},
                     {"cell_type": "code", "metadata": {}, "source": prelude, "outputs": [], "execution_count": None},
