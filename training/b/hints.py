@@ -84,7 +84,8 @@ TEACHERS = bcore.TEACHERS
 HINDSIGHT = re.compile(r"\b(reference (fix|patch|solution|implementation)|gold(en)? (patch|fix)|ground[- ]truth|hidden "
                        r"tests?|grading tests?|(previous|prior|last|earlier|failed) (attempt|run|try)|the agent|your "
                        r"(previous|earlier|last)|trajectory|you (previously|earlier) )", re.I)
-LINE_NO = re.compile(r"\blines? \d+|\bL\d{2,}\b", re.I)
+LINE_NO = re.compile(r"\blines? \d+|\bL\d{2,}\b|\b(read|reading|lines?|range|around)\b[^\n]{0,24}?(?<![\d.])\d{2,5}\s*(-|–|to)\s*\d{2,5}\b",
+                     re.I)  # "line 40", "L120", "read e.g. 120-230"
 NEW_TESTS = re.compile(r"\bnew ([\w/-]+ ){0,2}(tests?|test cases?|cases?|assertions?)\b|\btests? (that|which) (will be|are|were) "
                        r"added\b|\bupdated tests?\b", re.I)
 IDENT = re.compile(r"[A-Za-z_][A-Za-z0-9_]*(?:\.[A-Za-z_][A-Za-z0-9_]*)*")
@@ -122,6 +123,9 @@ def new_files(patch: str) -> set:
     return out
 
 
+RUN = 28  # characters (whitespace removed) of test-only code that make a hint a test leak
+
+
 def validate_hint(hint, task: dict, seen: str, require_check: bool = True) -> str:
     """'ok' or why the hint is not used. The grading tests count as hindsight too: no test file the test patch
     creates, no name only its added lines contain, no talk of "new tests". require_check: the hint must contain a
@@ -146,6 +150,16 @@ def validate_hint(hint, task: dict, seen: str, require_check: bool = True) -> st
             return "code_from_fix"
         # quoted code (symbols, spaces or an identifier, not a plain word) that only the grading tests contain
         if (codeish(f) or re.search(r"[^\w]", f)) and f in t_added_n and f not in known_n:
+            return "test_leak"
+    # a long run of the grading tests' added code, compared with all whitespace removed, so a test call copied with
+    # its spacing changed (`f(10,0.1)` for `f(10, 0.1)`) or cut out of a longer expression still counts
+    # (its words and numbers alone must be new too: an issue path quoted with other punctuation is not a leak)
+    sq = lambda x: re.sub(r"[\s`'\"]+", "", x)
+    words = lambda x: re.sub(r"\W+", "", x)
+    h_sq, t_sq, k_sq, k_w = sq(hint), sq(t_added), sq(known), words(known)
+    for i in range(max(0, len(h_sq) - RUN + 1)):
+        w = h_sq[i:i + RUN]
+        if re.search(r"[^\w./-]", w) and w in t_sq and w not in k_sq and words(w) not in k_w:
             return "test_leak"
     for tok in set(IDENT.findall(hint)):
         if codeish(tok) and tok in added and tok not in known:
@@ -286,6 +300,19 @@ def _complete(req: dict, budget, key):
             time.sleep(min(60, 5 * 2 ** attempt))
 
 
+WHY = {  # automatic rejection codes, in words, for the regeneration prompt
+    "bad_length": "it must be 40 to 1200 characters long",
+    "no_check": "it has no 'Check:' sentence",
+    "mentions_hindsight": "it mentions the reference fix, hindsight or new tests",
+    "line_number": "it gives line numbers or line ranges; name the function and a string to grep for instead",
+    "code_from_fix": "it quotes code that only the reference fix contains",
+    "new_identifier": "it names an identifier that only the reference fix introduces",
+    "test_leak": ("it uses a name, file, value or piece of code that only the grading tests contain (for example a "
+                  "test's call or input copied, even with its spacing changed); use inputs from the issue or state a "
+                  "property instead"),
+}
+
+
 def _mock_hint(iid: str, attempt: int) -> str:
     """--mock: on odd-hash tasks the first hint lacks the Check sentence, so the regeneration path runs too."""
     base = ("Before editing, find every place in the module that builds the value the issue is about and read the "
@@ -307,9 +334,13 @@ def hint_task(iid, item, a, budget, key, stats):
     base = dict(model=f"openai/{a.model}", api_base=a.api_base, api_key=key, timeout=a.timeout,
                 response_format={"type": "json_object"}, extra_body={"thinking": {"type": "enabled"}})
     note = ""
-    if prev_rec.get("manual_reason"):  # a human reviewer rejected the saved hint: say why, so the new one avoids it
-        note = (f"\n\nA reviewer rejected an earlier hint for this task:\n{prev_rec.get('hint')}\nReason: "
-                f"{prev_rec['manual_reason']}\nWrite a new hint that avoids that problem and follows every rule.")
+    why = prev_rec.get("manual_reason") or WHY.get(prev_rec.get("validation"))
+    if prev_rec.get("validation") == "audit_reject":
+        why = (prev_rec.get("audit") or {}).get("reason") or "an audit found it incorrect or leaky"
+    if why and prev_rec.get("hint"):  # the saved hint was rejected (reviewer, audit or check): say why
+        who = "A reviewer" if prev_rec.get("manual_reason") else "A check"
+        note = (f"\n\n{who} rejected an earlier hint for this task:\n{prev_rec.get('hint')}\nReason: "
+                f"{why}\nWrite a new hint that avoids that problem and follows every rule.")
     msgs = [{"role": "system", "content": SYSTEM}, {"role": "user", "content": item["prompt"] + note}]
     attempts, rec, usd_total = [], None, 0.0
     for k in range(a.attempts):  # the hint, then regenerations with the rejection reason
@@ -353,7 +384,7 @@ def hint_task(iid, item, a, budget, key, stats):
                   if prev_rec.get("hint") else {})}
         if val == "ok" or k == a.attempts - 1:
             break
-        reason = (audit or {}).get("reason") if val == "audit_reject" else f"it failed an automatic check ({val})"
+        reason = (audit or {}).get("reason") if val == "audit_reject" else WHY.get(val, f"it failed a check ({val})")
         msgs = msgs + [{"role": "assistant", "content": text},
                        {"role": "user", "content": f"That hint was rejected: {reason or val}. Write a corrected hint "
                                                    "that follows every rule. Return the JSON hint."}]
