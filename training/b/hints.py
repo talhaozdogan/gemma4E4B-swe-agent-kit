@@ -414,13 +414,15 @@ def stage(a) -> int:
     banned = forbidden_ids()
     heldout = {l.strip() for l in a.heldout.read_text().splitlines() if l.strip()}
     hints = {}
-    for f in sorted(a.out.glob("*.json")):
-        if f.name in ("provenance.json", "summary.json"):
-            continue
-        r = json.loads(f.read_text())
-        if r.get("validation") == "ok":
-            assert r["instance_id"] not in banned and r["instance_id"] not in heldout, r["instance_id"]
-            hints[r["instance_id"]] = " ".join(r["hint"].split())
+    for d in a.stage_from or [a.out]:  # several hint dirs (e.g. one per pool pack) make one dataset
+        for f in sorted(Path(d).glob("*.json")):
+            if f.name in ("provenance.json", "summary.json"):
+                continue
+            r = json.loads(f.read_text())
+            if r.get("validation") == "ok":
+                assert r["instance_id"] not in banned and r["instance_id"] not in heldout, r["instance_id"]
+                assert r["instance_id"] not in hints, f"{r['instance_id']} has a hint in two dirs"
+                hints[r["instance_id"]] = " ".join(r["hint"].split())
     up = ROOT / "data" / "b" / "upload" / a.stage
     up.mkdir(parents=True, exist_ok=True)
     (up / "hints.json").write_text(json.dumps(hints, indent=1, sort_keys=True))
@@ -462,6 +464,7 @@ def main() -> int:
     ap.add_argument("--mock", action="store_true")
     ap.add_argument("--revalidate", action="store_true")
     ap.add_argument("--stage", metavar="SLUG")
+    ap.add_argument("--stage-from", nargs="+", type=Path, help="with --stage: hint dirs to combine (default --out)")
     ap.add_argument("--manual", type=Path, help="json {instance_id: reason}: mark those saved hints manual_reject "
                                                 "(no API call); a later --retry-rejected shows the reason to the model")
     a = ap.parse_args()
