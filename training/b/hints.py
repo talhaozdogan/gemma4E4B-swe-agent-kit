@@ -53,8 +53,10 @@ same change; a wrong belief about the cause; an incomplete fix; a test that neve
 - End with a behaviour check that proves the NEW behaviour the issue asks for, as its own sentence starting with \
 "Check:": a command or a short Python snippet built from the issue's own example, and the result the issue says it \
 must give (what must be printed, returned or raised). Existing tests usually pass before the fix too, so a passing \
-existing test is not proof. Take the expected result from the issue text, never from the reference fix or the \
-grading tests. The grading tests do not exist in the agent's checkout: never name a test function, test file or \
+existing test is not proof. Take inputs and expected results ONLY from the issue text. If the issue states no exact \
+output, give a property the result must have instead (no exception; the same order as the input; a value that \
+changes after the call), not invented values. Never use inputs, values or messages that appear only in the grading \
+tests or the reference fix. The grading tests do not exist in the agent's checkout: never name a test function, test file or \
 fixture that only the grading tests add, and never say "the new tests".
 - Respect the agent's environment: offline sandbox, no installs; read_file returns at most 150 lines; code-search \
 tools do not work (use grep or find limited to a directory); about 60 tool calls and 5 minutes; after roughly 9 \
@@ -118,7 +120,7 @@ def validate_hint(hint, task: dict, seen: str, require_check: bool = True) -> st
     """'ok' or why the hint is not used. The grading tests count as hindsight too: no test file the test patch
     creates, no name only its added lines contain, no talk of "new tests". require_check: the hint must contain a
     "Check:" sentence (behaviour check); off for the single sentences repair_hint tests."""
-    if not isinstance(hint, str) or not 40 <= len(hint.strip()) <= 900:
+    if not isinstance(hint, str) or not 40 <= len(hint.strip()) <= 1200:
         return "bad_length"
     if require_check and "Check:" not in hint:
         return "no_check"
@@ -281,7 +283,8 @@ def _mock_hint(iid: str, attempt: int) -> str:
 
 def hint_task(iid, item, a, budget, key, stats):
     f = a.out / f"{iid}.json"
-    if f.exists() and "hint" in json.loads(f.read_text()):
+    prev_rec = json.loads(f.read_text()) if f.exists() else {}
+    if "hint" in prev_rec and not (a.retry_rejected and prev_rec.get("validation") != "ok"):
         return
     if not budget.ok():
         return
@@ -289,7 +292,7 @@ def hint_task(iid, item, a, budget, key, stats):
                 response_format={"type": "json_object"}, extra_body={"thinking": {"type": "enabled"}})
     msgs = [{"role": "system", "content": SYSTEM}, {"role": "user", "content": item["prompt"]}]
     attempts, rec, usd_total = [], None, 0.0
-    for k in range(2):  # the hint, then at most one regeneration with the rejection reason
+    for k in range(a.attempts):  # the hint, then regenerations with the rejection reason
         req = dict(base, messages=msgs, max_tokens=24000)
         if a.mock:
             req["mock_response"] = json.dumps({"hint": _mock_hint(iid, k)})
@@ -325,8 +328,10 @@ def hint_task(iid, item, a, budget, key, stats):
         attempts.append({"hint": hint, "validation": val, "audit": audit, "usage": resp.get("usage"),
                          "reasoning_chars": len(bcore.thought_of(convert.response_message(resp)))})
         rec = {"instance_id": iid, "hint": hint, "validation": val, "audit": audit, "attempts": attempts,
-               "model": a.model, "usd": round(usd_total, 6), "raw": text[:5000]}
-        if val == "ok" or k == 1:
+               "model": a.model, "usd": round(usd_total, 6), "raw": text[:5000],
+               **({"previous": {k2: prev_rec.get(k2) for k2 in ("hint", "validation", "attempts", "usd")}}
+                  if prev_rec.get("hint") else {})}
+        if val == "ok" or k == a.attempts - 1:
             break
         reason = (audit or {}).get("reason") if val == "audit_reject" else f"it failed an automatic check ({val})"
         msgs = msgs + [{"role": "assistant", "content": text},
@@ -377,6 +382,9 @@ def main() -> int:
                     help="sets --model and the prices (explicit --model/--price-* override it)")
     ap.add_argument("--model")
     ap.add_argument("--no-audit", action="store_true", help="skip the audit call (tests only)")
+    ap.add_argument("--attempts", type=int, default=3, help="hint + regenerations with the rejection reason")
+    ap.add_argument("--retry-rejected", action="store_true",
+                    help="regenerate the tasks whose saved hint is not ok (the old record is kept under 'previous')")
     ap.add_argument("--api-base", default="https://api.deepseek.com/v1")
     ap.add_argument("--key-env", default="DEEPSEEK_API_KEY")
     ap.add_argument("--max-usd", type=float, default=5.0)

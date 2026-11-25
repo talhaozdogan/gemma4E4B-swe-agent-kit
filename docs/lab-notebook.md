@@ -931,3 +931,16 @@ scorer-like env differs). Decision: no change to the screening plan; keep public
 - Judge v2 + hints v3 dry runs on p3x with --teacher flash: 76 runs, judge ~$0.69, hints + audit ~$0.66 off-peak.
 - User: 8 Kaggle h left this week, Colab not connecting for now. ozdogant/b-rollout-pyz v1 (E019, the 45 batch-3 +
   56 batch-4 tasks, six y/z packs, ~25 GB unpacked) pushed 10:44 UTC (~3 quota h).
+
+## 2026-11-25 Judge + hints v3 on the x failures (Flash): hint yield 30/76; generator fixed
+
+- Judge v2 (Flash, 76 runs): 52 ok, 12 unseen_pattern, 7 unseen_target, 2 unfixable, 1 each already_read /
+  unparsed / same_as_student; $1.18 at peak list prices (off-peak, so ~$0.59 billed).
+- Hints v3 (Flash): first pass ok 21, test_leak 23, audit_reject 16, bad_length 11; after revalidate + repair
+  30 ok / 76 (39%; Pro rounds under the older rules: 93%, 92%). The audit's reasons: the new Check sentences took
+  inputs and expected values from the grading tests ("uses the exact grading-test input and expected output"). The
+  audit and the leak checks did their job; accepted hints read well (location + a behaviour check).
+- hints.py: Check inputs and results only from the issue text, otherwise a property (no exception, same order,
+  value changes), never test-only values; length limit 900 -> 1,200 chars (the 9 bad_length); --attempts (default
+  3); --retry-rejected regenerates non-ok records and keeps the old one under "previous". Mock: 30 ok untouched, 46
+  redone.
