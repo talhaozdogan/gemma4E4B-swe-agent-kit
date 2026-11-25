@@ -902,3 +902,18 @@ scorer-like env differs). Decision: no change to the screening plan; keep public
 - --teacher flash|pro (bcore.TEACHERS: model + peak prices) in hints.py and judge.py. User: DeepSeek Flash. Dry runs
   (82 / 97 runs): hints + audit $1.42 peak / $0.71 off-peak with Flash ($4.97 / $2.48 Pro); judge v2 $1.77 / $0.88
   with Flash ($6.62 / $3.31 Pro). Mock run: the regeneration path (no_check -> ok) and the audit path work.
+
+## 2026-11-25 First runs on Kaggle, batch 4 validation, Colab tooling
+
+- User: Kaggle for the first runs if it fits; most credit-efficient Colab GPU; batch-4 validation on Kaggle CPU.
+- ozdogant/b-rollout-px v3 (E019, 91 x tasks) pushed 09:04 UTC (v1 E017 and v2 cancelled by the user).
+- Batch 4: select.py --min-year (new; default 2023) at 2022, batches 1-3 excluded, per-repo 8: 184 tasks, all 2022,
+  140 repos (~80 new). No dev/eval, held-out or earlier ids. ozdogant/pool-env-pack-z-s1..s3 v1 (--full-check, CPU)
+  pushed 09:05 UTC.
+- Colab (rollouts only; evals stay on Kaggle 4x L4): kaggle/colab/build.py converts a built rollout notebook. Prelude:
+  Kaggle credentials from Colab Secrets (never printed), Kaggle CLI 2.2.5, inputs into the same /kaggle/input layout
+  (datasets, kernel outputs, the E4B model, and ozdogant/comp-subset v1 = tasks.jsonl + 124 sandbox wheels, 27.4 MB,
+  sha c82d6ca86af2). Patches: the 4x L4 assert -> one GPU (agent_eval already picks TP 1), a wheelhouse pass with
+  dependencies before the pinned --no-deps install. Output: a private dataset (fetch_run.py --dataset).
+  GPU: A100 expected most credit-efficient for decoding (bandwidth ~5x an L4 at ~2.5x the credits; T4 likely cannot
+  run the w4a16 Marlin kernels). Smoke test: kaggle/colab/b-colab-smoke.ipynb (10 y tasks, E019, small packs).
