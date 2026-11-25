@@ -157,11 +157,18 @@ out_nb = {"nbformat": 4, "nbformat_minor": 5,
 # Unpack the deps envs with the system tar (pigz: several cores) instead of Python's tarfile, slow on Colab's disk
 OLD_UNPACK = """    with tarfile.open(pk) as tf:
         tf.extractall('/', filter='fully_trusted')"""
-NEW_UNPACK = """    if not shutil.which('pigz'):
-        subprocess.run(['apt-get', 'install', '-y', '-qq', 'pigz'], capture_output=True)
-    _tar = ['tar', '-I', 'pigz', '-xf'] if shutil.which('pigz') else ['tar', '-xzf']
-    _r = subprocess.run([*_tar, pk, '-C', '/'], capture_output=True, text=True)
-    assert _r.returncode == 0, f'unpack {pk} failed: ' + _r.stderr[-2000:]"""
+NEW_UNPACK = """    _mark = Path('/root/.unpacked') / (Path(pk).parent.name + '-' + re.sub(r'\\W', '', str(info['built'])))
+    if _mark.exists():  # unpacked completely earlier in this runtime
+        print('already unpacked:', Path(pk).parent.name, flush=True)
+    else:
+        print('unpacking', Path(pk).parent.name, '...', flush=True); _t = time.time()
+        if not shutil.which('pigz'):
+            subprocess.run(['apt-get', 'install', '-y', '-qq', 'pigz'], capture_output=True)
+        _tar = ['tar', '-I', 'pigz', '-xf'] if shutil.which('pigz') else ['tar', '-xzf']
+        _r = subprocess.run([*_tar, pk, '-C', '/'], capture_output=True, text=True)
+        assert _r.returncode == 0, f'unpack {pk} failed: ' + _r.stderr[-2000:]
+        _mark.parent.mkdir(exist_ok=True); _mark.write_text('ok')
+        print(f'unpacked {Path(pk).parent.name} in {time.time() - _t:.0f} s', flush=True)"""
 for c in out_nb["cells"]:
     if c["cell_type"] == "code" and OLD_UNPACK in c["source"]:
         c["source"] = c["source"].replace(OLD_UNPACK, NEW_UNPACK)
