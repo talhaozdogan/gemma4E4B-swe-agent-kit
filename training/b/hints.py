@@ -88,7 +88,13 @@ LINE_NO = re.compile(r"\blines? \d+|\bL\d{2,}\b", re.I)
 NEW_TESTS = re.compile(r"\bnew ([\w/-]+ ){0,2}(tests?|test cases?|cases?|assertions?)\b|\btests? (that|which) (will be|are|were) "
                        r"added\b|\bupdated tests?\b", re.I)
 IDENT = re.compile(r"[A-Za-z_][A-Za-z0-9_]*(?:\.[A-Za-z_][A-Za-z0-9_]*)*")
-TICKED = re.compile(r"`([^`]{4,})`")
+QUOTES = (re.compile(r"`([^`]{4,})`"), re.compile(r"'([^'\n]{4,})'"), re.compile(r"\"([^\"\n]{4,})\""))
+
+
+def quoted(hint: str) -> list[str]:
+    """Every backticked, single- or double-quoted fragment, each kind on its own, so a string nested in a backticked
+    call (`parse_one("...")`) is checked as well."""
+    return [m for rx in QUOTES for m in rx.findall(hint or "")]
 
 
 def codeish(tok: str) -> bool:
@@ -134,7 +140,7 @@ def validate_hint(hint, task: dict, seen: str, require_check: bool = True) -> st
     t_added, t_existing = patch_parts(task.get("test_patch"))
     known = " ".join([task.get("problem_statement") or "", existing, t_existing, seen])
     known_n, t_added_n = " ".join(known.split()), " ".join(t_added.split())
-    for frag in TICKED.findall(hint):
+    for frag in quoted(hint):
         f = " ".join(frag.split())
         if f in " ".join(added.split()) and f not in known_n:
             return "code_from_fix"
@@ -292,6 +298,8 @@ def _mock_hint(iid: str, attempt: int) -> str:
 def hint_task(iid, item, a, budget, key, stats):
     f = a.out / f"{iid}.json"
     prev_rec = json.loads(f.read_text()) if f.exists() else {}
+    if prev_rec.get("validation") == "excluded":  # a reviewer dropped the task (e.g. unsolvable offline): no hint
+        return
     if "hint" in prev_rec and not (a.retry_rejected and prev_rec.get("validation") != "ok"):
         return
     if not budget.ok():
@@ -427,7 +435,7 @@ def main() -> int:
             f = a.out / f"{iid}.json"
             r = json.loads(f.read_text())
             r.setdefault("validation_history", []).append({"was": r.get("validation"), "now": "manual_reject"})
-            r.update(validation="manual_reject", manual_reason=reason)
+            r.update(validation="excluded" if reason.startswith("EXCLUDE") else "manual_reject", manual_reason=reason)
             f.write_text(json.dumps(r))
         print(f"marked {len(marks)} hints manual_reject in {a.out}")
         return 0
@@ -449,9 +457,12 @@ def main() -> int:
             r = json.loads(f.read_text()) if f.exists() else {}
             if "hint" not in r:
                 continue
+            if r.get("validation") in ("manual_reject", "excluded"):  # a reviewer's verdict always stands
+                stats[r["validation"]] = stats.get(r["validation"], 0) + 1
+                continue
             orig = r.get("hint_original", r["hint"])
             new = validate_hint(orig, it["task"], it["seen"], require_check=bool(r.get("attempts")))
-            if new == "ok" and r.get("validation") in ("audit_reject", "audit_error", "manual_reject"):
+            if new == "ok" and r.get("validation") in ("audit_reject", "audit_error", "manual_reject", "excluded"):
                 new = r["validation"]  # audit and reviewer verdicts stand; revalidation re-runs the automatic checks
             r.pop("repaired", None)
             if new == "ok":
