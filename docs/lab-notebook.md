@@ -955,3 +955,21 @@ scorer-like env differs). Decision: no change to the screening plan; keep public
   removed the leaking "Verify ..." sentence (it was the grading test step by step) and the sentence naming the
   methods, leaving "Both methods ... that snippet". Repairs that leave dangling references are now rejected (2 of 10
   repaired). b-hints-p3x restaged: 60 hints (dataset v2).
+
+## 2026-11-25 Manual review of every hint (x + y/z), three retry rounds: 140 hints staged
+
+- Every accepted hint read by hand against the issue, the fix and the grading tests (pool tasks), and again after
+  each retry. Problems the checks had missed: Check values copied from the grading tests with spacing changed
+  (pyerrors) or cut out of a longer call (fzakaria, flake8-gl, modin), literal test values (anta-815's IP and peer
+  group); expected behaviour taken from the fix, not the issue (dask, sqlfluff pos_marker, trestle header nesting,
+  pyspellchecker); broken text left by sentence repair (optimade, trestle-1834, quacc, skypilot); an instruction to
+  rewrite an existing test (faker-1754); a line range (cibuildwheel-1282). One rejection of mine was wrong: psyclone's
+  examples are in the issue.
+- New automatic rules (commits 4d37a2c, 5ac7cd7, 8393fa2): quotes checked per kind; a 28-char run of test-only code
+  compared with whitespace and quotes removed; line ranges; literal test values (addresses, dates, CONSTANT-NAMES);
+  reviewer verdicts (manual_reject, excluded) stand in revalidation; retries say in words why the last hint failed.
+- Excluded as unsolvable from the issue (any hint would be hindsight): georss-30 (new URL not in the issue, offline),
+  traitlets-724 (test patches a flag name the issue never gives), msdm-60 (exact error message), pythainlp-1046
+  (issue says only "Fixed tone_detector bug"), dask-8240 (test checks replica behaviour the issue never states).
+- Result: x 69 ok / 76, y+z 71 ok / 78 (5 excluded, 9 still rejected). Flash cost of the three retries ~$1.2 billed
+  off-peak. Staged ozdogant/b-hints-r1 (140 hints, both dirs; hints.py --stage-from), not yet uploaded.
