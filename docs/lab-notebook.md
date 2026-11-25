@@ -1040,3 +1040,21 @@ scorer-like env differs). Decision: no change to the screening plan; keep public
   debris lines, 0 attributions not quoting the issue, no hint header. Trained turn-0 thoughts read by hand: issue
   content; residual risk is a paraphrased fix idea that is also the issue's obvious next step (sqlparse, pyupgrade).
   Unit tests: training/sft/test_hintguard.py (run before converting hinted runs).
+
+## 2026-11-25 Round-2 hints (judge + Flash, findable rule) reviewed by hand; convert masks hint-only quoted strings
+
+- training/b/round2.sh (user-run, Flash): 140 tasks (x 58, y+z 46, older pool 26 + 4 + 6), every prompt with a judge
+  diagnosis except 2 unparsed verdicts; cost about $5.06 (judge $2.34, hints $2.72; estimate was $2.50). 128 passed
+  the automatic checks.
+- Every accepted hint read by hand against issue, fix and tests (verdicts in data/b/hints/r2-{hx,hyz}-manual.json):
+  7 tasks excluded because their grading tests require changes the issue never asks for (androidtv-351, aws-doc-sdk-39,
+  bump-my-version-326, trestle-1834, sqlfluff-6365, qiskit-bot-29, anta-1250); 3 rejected with a reason (einsumt-2
+  asks for an unrequested version bump, sqlglot-4935 tells the agent to edit a test, anta-815 points at a test dir the
+  grader strips); django-components-489: the teacher's unrepaired hint accepted (the repair left a dangling sentence).
+  Now 122 ok, 11 to retry (training/b/round2_retry.sh).
+- Gap found in the review: round-2 hints give grep patterns copied from the code ("Generating comment for PR"); the
+  name rule and the 6-word copy rule miss them. convert.py now masks a turn whose thought, answer or tool call uses a
+  quoted string of the hint (2+ words, 10+ chars; not a command, path or name; not in the issue or system prompt)
+  that the environment has not shown (`hint_only_literal`). Calibration: pilot plain arm 0 hits. Round-1 rows
+  unchanged (tokens and labels identical); pilot: 6 more turns masked (1 example, trained 270,045 -> 266,558); all 6
+  read by hand are real (e.g. "Expected comma after entry key" in a thought before any output showed it).

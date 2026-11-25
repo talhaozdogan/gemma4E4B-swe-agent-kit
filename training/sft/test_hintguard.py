@@ -92,6 +92,20 @@ check("system prompt phrases are not the hint's",
       C.HintGuard("Always run check-patch before you submit the patch.", "x", known="always run check-patch "
                   "before you submit the patch").grams, set())
 
+# quoted strings of the hint that are not names (grep patterns copied from the code)
+h5 = ("Grep for \"Generating comment for PR\" to find process_pr; `grep -n 'def log1p' x.py`, 'Cannot parse' and "
+      "'src/a/b.py' and `pytest tests/test_x.py`; grep 'if not field_meta.children'; the 'Type[' guard; 'BlobWriter'.")
+check("hint literals", sorted(C.hint_literals(h5, exclude="the error says Cannot parse")),
+      ["Generating comment for PR", "if not field_meta.children"])
+g5 = C.HintGuard(h5, issue="push on a tag crashes")
+grep_call = {"role": "assistant", "content": "", "tool_calls": [{"function": {"name": "run_command", "arguments":
+             '{"command": "grep -rn \\"Generating comment for PR\\" coverage_comment/"}'}}]}
+check("unseen literal in a tool call", g5.unseen_literals(grep_call, "SYS"), ["Generating comment for PR"])
+check("literal the environment showed", g5.unseen_literals(grep_call, "log.info('generating comment for pr')"), [])
+check("literal in a thought", g5.unseen_literals({"reasoning": "check if not  field_meta.children first"}, ""),
+      ["if not field_meta.children"])
+check("no literal", g5.unseen_literals({"content": "I will read main.py"}, ""), [])
+
 # plain runs and the old flag path are unchanged
 check("plain normalize untouched", C.normalize({"role": "assistant", "content": "", "reasoning": "The hint says so."},
                                                None).get("reasoning"), "The hint says so.")

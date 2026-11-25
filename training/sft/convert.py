@@ -134,7 +134,8 @@ def strip_mentions(text: str, bad=None, tidy=False, split=None) -> str:
 #           in a hinted run the hint sits in the system message, so "the instructions say ..." may mean the hint) or
 #           copy it (6+ consecutive words of the hint that the issue does not contain);
 #   mask:   (no loss, kept as context) a turn that uses a name from the hint the environment has not shown yet in this
-#           run (issue, system prompt, tool schemas, tool outputs; E4B's own words and summaries are not evidence),
+#           run (issue, system prompt, tool schemas, tool outputs; E4B's own words and summaries are not evidence) or
+#           a quoted string from the hint the environment has not shown (a grep pattern copied from the code),
 #           a turn whose tool call still copies the hint, a turn whose context shows hint text in a tool output, and
 #           (as before) a turn whose thought lost most of its text to stripping.
 MENTION_HINTED = re.compile(MENTION.pattern + r"|\binstructions?\b|\bsuggested by\b|"
@@ -176,6 +177,32 @@ def has_name(name: str, text: str) -> bool:
     return re.search(r"(?<!\w)" + re.escape(name) + r"(?!\w)", text) is not None
 
 
+# Quoted strings a hint gives that are not names: a grep pattern copied from the code ('Generating comment for PR'),
+# an error or comment text, a code fragment ('if not field_meta.children'). Each quote kind on its own, so a string
+# nested in a backticked command counts too. Commands, paths, bare names and short or one-word strings are left to
+# the other rules (E4B composes "pytest <a path it has seen>" or "def <a name from the issue>" itself).
+_QUOTED = (re.compile(r"`([^`\n]{4,})`"), re.compile(r"'([^'\n]{4,})'"), re.compile(r"\"([^\"\n]{4,})\""))
+_COMMAND = re.compile(r"^(?:pytest|python3?|find|grep|git|ls|cat|sed|head|tail|cd|echo|printf|pip|def|class|import|"
+                      r"from|return)\b")
+
+
+def _norm(s: str) -> str:
+    return " ".join((s or "").split())
+
+
+def hint_literals(hint: str, exclude: str = "") -> set[str]:
+    """Quoted strings of the hint (2+ words, 10+ characters) that are not commands, paths or bare names and that
+    `exclude` (the issue, the system prompt) does not contain."""
+    ex = _norm(exclude).lower()
+    out = set()
+    for v in (_norm(m) for rx in _QUOTED for m in rx.findall(hint or "")):
+        if (len(v) < 10 or _COMMAND.match(v) or re.fullmatch(r"[\w./*-]+", v)
+                or len(re.findall(r"[A-Za-z]{2,}", v)) < 2 or v.lower() in ex):
+            continue
+        out.add(v)
+    return out
+
+
 _CODE = re.compile(r"`[^`\n]*`|\S*[/_.]\w\S*|\S*[a-z][A-Z]\S*")  # paths, dotted names, identifiers, code spans
 
 
@@ -207,6 +234,20 @@ class HintGuard:
         self.issue5 = ngrams(issue, 5)
         self.hint5 = ngrams(hint, 5) - self.issue5
         self.names_not_in_issue = {n for n in self.names if not has_name(n, issue)}
+        self.literals = hint_literals(hint, issue + "\n" + known)
+
+    def unseen_literals(self, resp: dict, seen: str) -> list[str]:
+        """The hint's quoted strings that this response (thought, answer, tool-call arguments decoded) uses while the
+        environment (seen, case-insensitive) has not shown them."""
+        parts = [resp.get("reasoning") or "", text_of(resp.get("content"))]
+        for tc in resp.get("tool_calls") or []:
+            args = (tc.get("function") or {}).get("arguments") or ""
+            try:
+                parts += list(_strings(json.loads(args) if isinstance(args, str) else args))
+            except ValueError:
+                parts.append(args)
+        text, low = _norm(" ".join(parts)), _norm(seen).lower()
+        return sorted(v for v in self.literals if v in text and v.lower() not in low)
 
     def copies(self, text: str) -> set[str]:
         return self.grams & ngrams(text) if self.grams else set()
@@ -469,11 +510,14 @@ def convert_task(render, tok, calls, tools_by_sha, thinking_budget, card, loss_o
             evidence.setdefault(hash(env), env)  # everything the environment has shown in this run so far
             seen = "\n".join(evidence.values())
             unseen = sorted(n for n in guard.names if has_name(n, out) and not has_name(n, seen))
+            literals = guard.unseen_literals(resp, seen)
             copied_out, copied_env = guard.copies(out), guard.copies(env)
             raw_content = text_of(raw.get("content")).strip()
             stripped = guard.strip(raw_thought) != raw_thought or guard.strip(raw_content) != raw_content
             if unseen:
                 hint_why.append("hint_only_name")
+            if literals:
+                hint_why.append("hint_only_literal")
             if copied_out:
                 hint_why.append("hint_copy_in_output")
             if copied_env:
@@ -482,7 +526,7 @@ def convert_task(render, tok, calls, tools_by_sha, thinking_budget, card, loss_o
                 hint_why.append("hint_mention")  # most of the thought was about the hint: context only
             if stripped:
                 card["hint_mention_turns_stripped"] += 1
-            rec = {"k": k, "unseen_names": unseen, "copied_out": sorted(copied_out)[:3],
+            rec = {"k": k, "unseen_names": unseen, "unseen_literals": literals[:3], "copied_out": sorted(copied_out)[:3],
                    "copied_env": sorted(copied_env)[:3], "stripped": bool(stripped),
                    "where": {n: out[max(0, out.find(n) - 120): out.find(n) + len(n) + 60] for n in unseen[:2]},
                    "near_in_evidence": sorted(n for n in unseen if n.lower() in seen.lower())}
