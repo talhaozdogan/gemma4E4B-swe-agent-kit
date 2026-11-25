@@ -93,15 +93,37 @@ MENTION = re.compile(r"\bguidance\b|(?<!type )(?<!typing )\bhints?\b|\bthe (prov
 _SENT = re.compile(r"(?<=[.!?:])\s+")
 
 
-def strip_mentions(text: str, bad=None) -> str:
+_MARKER = re.compile(r"^\W*(\d+[.)]|[-*•>]|#+|\*\*[^*]{0,60}\*\*:?|[A-Z][\w /'-]{0,30}:)\W*$")
+
+
+def strip_mentions(text: str, bad=None, tidy=False, split=None) -> str:
     """The text without the sentences that mention the hint; lines without a mention are kept as they are.
-    bad(sentence) -> bool picks the sentences to drop (default: the MENTION words)."""
+    bad(sentence) -> bool picks the sentences to drop (default: the MENTION words). tidy (hinted runs): in a line
+    that lost a sentence, also drop what is left of it that says nothing (a list number, "Check:", a closing "...:"
+    intro), and drop a line ending in ":" whose next line was removed whole (it introduced the removed text).
+    split(line) -> sentences (default: after . ! ? :)."""
     bad = bad or MENTION.search
-    out = []
-    for line in (text or "").split("\n"):
+    split = split or _SENT.split
+    lines = (text or "").split("\n")
+    out, gone = [], []
+    for line in lines:
         if bad(line):
-            line = " ".join(x for x in _SENT.split(line) if not bad(x))
+            kept = [x for x in split(line) if not bad(x)]
+            if tidy:
+                kept = [x for x in kept if not _MARKER.match(x.strip())]
+                while kept and kept[-1].rstrip().endswith(":"):
+                    kept.pop()
+            line = " ".join(kept)
+            gone.append(tidy and not line.strip())
+        else:
+            gone.append(False)
         out.append(line)
+    if tidy:
+        for i in range(len(out)):
+            if out[i].rstrip().endswith(":") and not gone[i]:
+                j = next((j for j in range(i + 1, len(lines)) if lines[j].strip()), None)
+                if j is not None and gone[j]:
+                    out[i], gone[i] = "", True
     return re.sub(r"\n{3,}", "\n\n", "\n".join(out)).strip()
 
 
@@ -110,7 +132,7 @@ def strip_mentions(text: str, bad=None) -> str:
 # only (calls logged with "hinted": true); plain runs are never changed. HintGuard holds one task's hint:
 #   strip:  sentences of E4B's text (thoughts, answers, compaction summaries) that refer to the hint (MENTION_HINTED:
 #           in a hinted run the hint sits in the system message, so "the instructions say ..." may mean the hint) or
-#           copy it (8+ consecutive words of the hint that the issue does not contain);
+#           copy it (6+ consecutive words of the hint that the issue does not contain);
 #   mask:   (no loss, kept as context) a turn that uses a name from the hint the environment has not shown yet in this
 #           run (issue, system prompt, tool schemas, tool outputs; E4B's own words and summaries are not evidence),
 #           a turn whose tool call still copies the hint, a turn whose context shows hint text in a tool output, and
@@ -118,7 +140,7 @@ def strip_mentions(text: str, bad=None) -> str:
 MENTION_HINTED = re.compile(MENTION.pattern + r"|\binstructions?\b|\bsuggested by\b|"
                             r"\bas (suggested|requested|specified|stated)\b|"
                             r"\bthe provided (plan|advice|approach|guidance|steps?)\b", re.I)
-HINT_NGRAM = 8
+HINT_NGRAM = 6  # words in a row; on the pilot, thoughts without the hint share a 6-gram with it in 0.5% of sentences
 _WORDS = re.compile(r"[a-z0-9_]+")
 _NAME_TOK = re.compile(r"[A-Za-z_][\w.\-/]*\w")
 _FILE_EXT = re.compile(r"\.(py|pyi|pyx|toml|cfg|ini|json|ya?ml|txt|md|rst|c|h|js|ts|sh)$")
@@ -132,7 +154,7 @@ BUILTIN_NAMES = set(dir(builtins))  # ValueError, isinstance ...: Python, not kn
 def _codelike(k: str) -> bool:
     if len(k) < 4 or re.fullmatch(r"__\w+__", k) or k in GENERIC_NAMES or k in BUILTIN_NAMES:
         return False
-    return bool(_FILE_EXT.search(k) or ("_" in k and k.strip("_")) or re.search(r"[a-z][A-Z]", k)
+    return bool(_FILE_EXT.search(k) or ("_" in k and k.strip("_")) or re.search(r"[a-z][A-Z]|[A-Z]{2,}[a-z]", k)
                 or re.search(r"[A-Za-z]\d|\d[A-Za-z]", k))
 
 
@@ -154,25 +176,79 @@ def has_name(name: str, text: str) -> bool:
     return re.search(r"(?<!\w)" + re.escape(name) + r"(?!\w)", text) is not None
 
 
+_CODE = re.compile(r"`[^`\n]*`|\S*[/_.]\w\S*|\S*[a-z][A-Z]\S*")  # paths, dotted names, identifiers, code spans
+
+
 def ngrams(text: str, n: int = HINT_NGRAM) -> set[str]:
-    w = _WORDS.findall((text or "").lower())
+    """Word runs of the prose: each code token counts as one word ("zzcode"; names are the name rule's job), so a
+    long path or a quoted line of the repository's code is not a run of words."""
+    w = _WORDS.findall(_CODE.sub(" zzcode ", text or "").lower())
     return {" ".join(w[i:i + n]) for i in range(len(w) - n + 1)}
 
 
+# "the problem states / the issue points to / according to the prompt ...": in a hinted run E4B credits the hint to
+# the issue; such a sentence stays only if it quotes the issue (5+ words in a row from it). "The user wants ...":
+# stays unless it carries the hint (5+ words in a row from the hint, or a hint name the issue does not have).
+ATTRIB = re.compile(r"\b(?:the |this )?(?:problem|issue|bug|task|prompt|pr)(?: statement| description| report| text| "
+                    r"title)?(?:'s)? (?:\w+ly )?(?:says|said|states|stated|mentions|mentioned|suggests|suggested|points|"
+                    r"pointed|notes|noted|requires|required|asks|asked|implies|implied|specifies|specified|indicates|"
+                    r"indicated|gives|provides|describes|tells|explains)\b|\bthe requirement (?:is|was|says|states)\b|"
+                    r"\b(?:according to|based on|as per|per) the (?:problem|issue|bug|task|prompt)\b", re.I)
+USER_WANTS = re.compile(r"\bthe user (?:wants|asks|needs|is asking)\b", re.I)
+_LISTLINE = re.compile(r"^\s*(\d+[.)]|[-*•>]|\*\*)")
+
+
 class HintGuard:
-    def __init__(self, hint: str, issue: str):
+    def __init__(self, hint: str, issue: str, known: str = ""):
+        """known: text every run of the bundle shows (system prompt, tool schemas): its phrases are not the hint's."""
         self.hint = hint
         self.names = hint_names(hint)
-        self.grams = ngrams(hint) - ngrams(issue)  # the hint's own word runs (the issue's may be quoted freely)
+        self.grams = ngrams(hint) - ngrams(issue) - ngrams(known)  # the hint's own word runs
+        self.issue5 = ngrams(issue, 5)
+        self.hint5 = ngrams(hint, 5) - self.issue5
+        self.names_not_in_issue = {n for n in self.names if not has_name(n, issue)}
 
     def copies(self, text: str) -> set[str]:
         return self.grams & ngrams(text) if self.grams else set()
 
     def bad_sentence(self, s: str) -> bool:
-        return bool(MENTION_HINTED.search(s) or self.copies(s))
+        if MENTION_HINTED.search(s) or self.copies(s):
+            return True
+        if ATTRIB.search(s) and not (ngrams(s, 5) & self.issue5):
+            return True  # says the issue says it, but it is not the issue's text
+        if USER_WANTS.search(s) and (ngrams(s, 5) & self.hint5 or any(has_name(n, s) for n in self.names_not_in_issue)):
+            return True
+        return False
+
+    @staticmethod
+    def split(line: str) -> list[str]:
+        """Sentences; an attribution ending in ":" keeps the rest of the line with it ("The problem states: X." is
+        one claim about the issue, judged whole)."""
+        parts = _SENT.split(line)
+        for i, x in enumerate(parts):
+            if x.rstrip().endswith(":") and ATTRIB.search(x):
+                return parts[:i] + [" ".join(parts[i:])]
+        return parts
 
     def strip(self, text: str) -> str:
-        return strip_mentions(text, self.bad_sentence)
+        """strip_mentions with this hint's rules, plus: the block a removed attribution introduces ("The problem
+        states:" then the next line and the list or quote lines after it, up to a blank line) keeps only lines that
+        quote the issue; the rest is the hint restated as the issue's content."""
+        lines = (text or "").split("\n")
+        i = 0
+        while i < len(lines):
+            parts = self.split(lines[i])
+            last = parts[-1] if parts else ""
+            if last.rstrip().endswith(":") and ATTRIB.search(last) and not (ngrams(last, 5) & self.issue5):
+                j = i + 1
+                while j < len(lines) and lines[j].strip() and (j == i + 1 or _LISTLINE.match(lines[j])):
+                    if not (ngrams(lines[j], 5) & self.issue5):
+                        lines[j] = ""
+                    j += 1
+                i = j
+            else:
+                i += 1
+        return strip_mentions("\n".join(lines), self.bad_sentence, tidy=True, split=self.split)
 
 
 def _strings(x):
@@ -373,7 +449,9 @@ def convert_task(render, tok, calls, tools_by_sha, thinking_budget, card, loss_o
     hinted = any(c.get("hinted") for c in main)
     if hinted and not hint:
         raise SystemExit("a hinted run without its hint text: refusing (the hint guards need it)")
-    guard = HintGuard(hint, issue) if hinted else None
+    known = "\n".join([text_of(m.get("content")) for m in main[0]["messages"] if m.get("role") == "system"] +
+                      list(_strings(tools_by_sha[main[0]["tools_sha"]]))) if main else ""
+    guard = HintGuard(hint, issue, known) if hinted else None
     breaks = rule_breaks(main)
     examples, cur, evidence = [], None, {}
     for k, c in enumerate(main):
@@ -392,8 +470,8 @@ def convert_task(render, tok, calls, tools_by_sha, thinking_budget, card, loss_o
             seen = "\n".join(evidence.values())
             unseen = sorted(n for n in guard.names if has_name(n, out) and not has_name(n, seen))
             copied_out, copied_env = guard.copies(out), guard.copies(env)
-            stripped = MENTION_HINTED.search(raw_thought + " " + text_of(raw.get("content"))) or \
-                guard.copies(raw_thought + " " + text_of(raw.get("content")))
+            raw_content = text_of(raw.get("content")).strip()
+            stripped = guard.strip(raw_thought) != raw_thought or guard.strip(raw_content) != raw_content
             if unseen:
                 hint_why.append("hint_only_name")
             if copied_out:

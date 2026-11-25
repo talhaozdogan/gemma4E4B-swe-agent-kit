@@ -1015,3 +1015,28 @@ scorer-like env differs). Decision: no change to the screening plan; keep public
 - hints.py for round 2: the writer must point to evidence the agent can find (a grep string from the issue or an
   error, the module the issue names, a description), never a bare name it cannot know yet or a test path; the audit
   has a 5th criterion, findable. Mock run OK.
+
+## 2026-11-25 Hinted round 1 (Flash hints, E019): 32/148 solved; hint guards refined on its data
+
+- ozdogant/b-hinted-x v1: 11/72 (15%; sandbox_error 3), 1.06 h session. ozdogant/b-hinted-yz v1: 21/76 (28%;
+  sandbox_error 9), 0.99 h. Together 32/148 (22%): gate H's 20% passes overall, x alone does not. These tasks all
+  failed E019's plain attempt (x pool: tasks DeepSeek itself failed, plain 5/91; y+z plain 16/101). Pilot with Pro
+  hints on S1 failures: 30% (round 2 34%); comparable y+z here 28%. Local b-hints-r1/hints.json sha256 0426ddb04547
+  = the Kaggle dataset; made read-only.
+- Round-1 rows (convert.py with the guards, data/b/hx + data/b/hyz, held-out excluded): 43 examples, 29 tasks,
+  91,717 trained tokens; masked hint_only_name 39, hint_mention 18, hint copy in a tool call 1 (of 322 main calls).
+- Guard refinements found by reading round-1 data: (1) "The problem states: ..." credited the hint to the issue
+  after the hint quote was stripped; attribution sentences (problem/issue/prompt says ..., the requirement is,
+  according to the issue) now stay only if they quote the issue (5 words in a row), judged with the rest of the line
+  after the ":", and the list or quote block they introduce is judged line by line; "The user wants ..." goes if it
+  carries hint words or names. (2) Debris after stripping (orphan list numbers, bare "Check:", dangling "...:")
+  removed. (3) Copy threshold 8 -> 6 words, calibrated on the pilot's plain arm (same tasks, no hint): 6-gram overlap
+  with the hint in 0.47% of plain sentences vs 3.5% hinted (8: 0.02% vs 2.4%); missed paraphrases such as
+  sqlparse's "narrowing what is accepted after the matched keyword". (4) Code tokens count as one word for copies
+  (a long path or a quoted repo line had masked whole runs, e.g. faker 17 turns). (5) Acronym CamelCase names
+  (URLBuilder) count. Phrases of the system prompt and tool schemas are not hint text.
+- Checks after the refinements: plain rows 84/84 byte-identical to the unstripped conversion; no hinted row gains
+  trained tokens; decoded trained tokens (pilot 274 spans, round 1 235): 0 mentions, 0 hint 6-gram copies, 0
+  debris lines, 0 attributions not quoting the issue, no hint header. Trained turn-0 thoughts read by hand: issue
+  content; residual risk is a paraphrased fix idea that is also the issue's obvious next step (sqlparse, pyupgrade).
+  Unit tests: training/sft/test_hintguard.py (run before converting hinted runs).
