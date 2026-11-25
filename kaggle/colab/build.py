@@ -154,6 +154,17 @@ out_nb = {"nbformat": 4, "nbformat_minor": 5,
                     {"cell_type": "code", "metadata": {}, "source": prelude, "outputs": [], "execution_count": None},
                     *cells[1:],
                     {"cell_type": "code", "metadata": {}, "source": upload, "outputs": [], "execution_count": None}]}
+# Unpack the deps envs with the system tar (pigz: several cores) instead of Python's tarfile, slow on Colab's disk
+OLD_UNPACK = """    with tarfile.open(pk) as tf:
+        tf.extractall('/', filter='fully_trusted')"""
+NEW_UNPACK = """    if not shutil.which('pigz'):
+        subprocess.run(['apt-get', 'install', '-y', '-qq', 'pigz'], capture_output=True)
+    _tar = ['tar', '-I', 'pigz', '-xf'] if shutil.which('pigz') else ['tar', '-xzf']
+    _r = subprocess.run([*_tar, pk, '-C', '/'], capture_output=True, text=True)
+    assert _r.returncode == 0, f'unpack {pk} failed: ' + _r.stderr[-2000:]"""
+for c in out_nb["cells"]:
+    if c["cell_type"] == "code" and OLD_UNPACK in c["source"]:
+        c["source"] = c["source"].replace(OLD_UNPACK, NEW_UNPACK)
 # One session can run several notebooks: unpack only this run's packs, not every pack already downloaded
 for c in out_nb["cells"]:
     if c["cell_type"] == "code" and "glob.glob('/kaggle/input/**/pool-env.tar.gz', recursive=True)" in c["source"]:
