@@ -33,22 +33,45 @@ OUTPUTS = [x for x in A.outputs.split(",") if x]
 guard = r'''try:
     import google.colab  # noqa: F401
 except ImportError:
-    raise SystemExit('This notebook is for Google Colab. On Kaggle it stops here on purpose: open it in Colab.')'''
+    raise SystemExit('This notebook is for Google Colab. On Kaggle it stops here on purpose: open it in Colab.')
+import sys
+print('Python', sys.version.split()[0])
+assert sys.version_info[:2] == (3, 12), ('the wheelhouse is built for Python 3.12 (the Kaggle image): Runtime > Change '
+                                         'runtime type > Runtime version, pick one with Python 3.12, then Run all again')'''
 
-prelude = "SOURCES = " + json.dumps(SOURCES) + "\nDATASET = " + repr(A.dataset) + "\nOUTPUTS = " + repr(OUTPUTS) + r'''
+prelude = "SOURCES = " + repr(SOURCES) + "\nDATASET = " + repr(A.dataset) + "\nOUTPUTS = " + repr(OUTPUTS) + r'''
 import os, subprocess, sys, shutil, tarfile, time
 from pathlib import Path
 from google.colab import userdata
-os.environ['KAGGLE_USERNAME'] = userdata.get('KAGGLE_USERNAME')  # Colab Secrets; never printed
-os.environ['KAGGLE_KEY'] = userdata.get('KAGGLE_KEY')
-subprocess.run([sys.executable, '-m', 'pip', 'install', '-q', 'kaggle==2.2.5'], check=True)
+def _secret(n):  # Colab Secrets; never printed
+    try:
+        return (userdata.get(n) or '').strip() or None
+    except Exception:
+        return None
+_tok, _user, _key = _secret('KAGGLE_API_TOKEN'), _secret('KAGGLE_USERNAME'), _secret('KAGGLE_KEY')
+if not _tok and _key and _key.startswith('KGAT_'):  # a new-style token stored as KAGGLE_KEY
+    _tok = _key
+if _tok:
+    os.environ['KAGGLE_API_TOKEN'] = _tok
+else:
+    assert _user and _key, 'add Colab Secrets KAGGLE_USERNAME + KAGGLE_KEY (or KAGGLE_API_TOKEN) with notebook access on'
+    os.environ['KAGGLE_KEY'] = _key
+if _user:
+    os.environ['KAGGLE_USERNAME'] = _user
+print('kaggle credentials:', 'API token' if _tok else 'username + key', flush=True)
+_r = subprocess.run([sys.executable, '-m', 'pip', 'install', '-q', 'kaggle==2.2.5'], capture_output=True, text=True)
+assert _r.returncode == 0, (_r.stdout + _r.stderr)[-2000:]
 KG = shutil.which('kaggle') or str(Path(sys.executable).parent / 'kaggle')
 IN, WORK = Path('/kaggle/input'), Path('/kaggle/working')
 IN.mkdir(parents=True, exist_ok=True); WORK.mkdir(parents=True, exist_ok=True)
 t0 = time.time()
 def kaggle(*args):
-    print('$ kaggle', ' '.join(a for a in args if not a.startswith('/')), flush=True)
-    subprocess.run([KG, *args], check=True)
+    print('$ kaggle', ' '.join('<dir>' if a.startswith('/') else a for a in args), flush=True)
+    r = subprocess.run([KG, *args], capture_output=True, text=True)
+    if r.returncode:
+        print((r.stdout + '\n' + r.stderr)[-2500:], flush=True)
+        raise SystemExit(f'kaggle {args[0]} {args[1]} failed (exit {r.returncode}): see the message above')
+kaggle('datasets', 'files', SOURCES['datasets'][-1])  # credentials check on our own private dataset
 for d in SOURCES['datasets']:
     kaggle('datasets', 'download', d, '-p', str(IN / d.split('/')[-1]), '--unzip')
 for k in SOURCES['kernels']:
@@ -71,7 +94,7 @@ from pathlib import Path
 up = Path('/kaggle/working/_upload'); shutil.rmtree(up, ignore_errors=True); up.mkdir()
 for n in OUTPUTS:
     shutil.copy(Path('/kaggle/working') / n, up / n)
-user = os.environ['KAGGLE_USERNAME']
+user = os.environ.get('KAGGLE_USERNAME') or 'ozdogant'
 (up / 'dataset-metadata.json').write_text(json.dumps({'title': DATASET, 'id': f'{user}/{DATASET}',
                                                       'licenses': [{'name': 'CC-BY-4.0'}]}))
 exists = subprocess.run([KG, 'datasets', 'status', f'{user}/{DATASET}'], capture_output=True, text=True).returncode == 0
@@ -90,7 +113,9 @@ for c in nb["cells"]:
             src = src.replace(old, "assert gpus.strip(), 'no GPU: Runtime > Change runtime type'  # Colab: one GPU, tensor parallel 1")
         pinned = "subprocess.run([sys.executable, '-m', 'pip', 'install', '-q', '--no-deps', '--force-reinstall', *wheels], check=True)"
         if pinned in src:
-            src = src.replace(pinned, "subprocess.run([sys.executable, '-m', 'pip', 'install', '-q', *wheels], check=False)  # Colab: missing deps from PyPI\n" + pinned)
+            shown = ("_r = " + pinned.replace(", check=True)", ", capture_output=True, text=True)")
+                     + "\nassert _r.returncode == 0, 'pinned wheel install failed:\\n' + (_r.stdout + _r.stderr)[-3000:]")
+            src = src.replace(pinned, "subprocess.run([sys.executable, '-m', 'pip', 'install', '-q', *wheels], check=False)  # Colab: missing deps from PyPI\n" + shown)
     cells.append({"cell_type": c["cell_type"], "metadata": {}, "source": src,
                   **({"outputs": [], "execution_count": None} if c["cell_type"] == "code" else {})})
 intro = (f"# {A.src.name} (Colab)\nBuilt by `kaggle/colab/build.py` from `{A.src}`. Training-pool data generation only.\n\n"
