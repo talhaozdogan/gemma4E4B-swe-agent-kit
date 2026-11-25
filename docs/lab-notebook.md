@@ -944,3 +944,8 @@ scorer-like env differs). Decision: no change to the screening plan; keep public
   value changes), never test-only values; length limit 900 -> 1,200 chars (the 9 bad_length); --attempts (default
   3); --retry-rejected regenerates non-ok records and keeps the old one under "previous". Mock: 30 ok untouched, 46
   redone.
+- Retry (--retry-rejected, Flash, 3 attempts): 36 more ok -> 67/76; billed ~$0.52 off-peak (peak list $1.04).
+  Reading the new ones: some Check sentences quoted test-only code that the audit now passed (psyclone `a = (-b) ** c`,
+  sqlglot CREATE TABLE ..., dbt-metabase `semantic_type=None`). New rule: quoted code-like fragments found only in
+  the grading tests' added lines -> test_leak. Revalidate: 62 ok / 76 (82%; 5 newly rejected). Staged
+  ozdogant/b-hints-p3x (62 hints).
