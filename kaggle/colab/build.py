@@ -139,7 +139,8 @@ for c in nb["cells"]:
         if pinned in src:
             shown = ("_r = " + pinned.replace(", check=True)", ", capture_output=True, text=True)")
                      + "\nassert _r.returncode == 0, 'pinned wheel install failed:\\n' + (_r.stdout + _r.stderr)[-3000:]")
-            src = src.replace(pinned, "subprocess.run([sys.executable, '-m', 'pip', 'install', '-q', *wheels], check=False)  # Colab: missing deps from PyPI\n" + shown)
+            deps = (Path(__file__).parent / "deps.py").read_text()  # the Kaggle image's requirements, at its versions
+            src = src.replace(pinned, "subprocess.run([sys.executable, '-m', 'pip', 'install', '-q', *wheels], check=False)  # Colab: missing deps from PyPI\n" + shown + "\n" + deps)
     cells.append({"cell_type": c["cell_type"], "metadata": {}, "source": src,
                   **({"outputs": [], "execution_count": None} if c["cell_type"] == "code" else {})})
 intro = (f"# {A.src.name} (Colab)\nBuilt by `kaggle/colab/build.py` from `{A.src}`. Training-pool data generation only.\n\n"
