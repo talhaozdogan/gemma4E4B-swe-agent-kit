@@ -949,3 +949,9 @@ scorer-like env differs). Decision: no change to the screening plan; keep public
   sqlglot CREATE TABLE ..., dbt-metabase `semantic_type=None`). New rule: quoted code-like fragments found only in
   the grading tests' added lines -> test_leak. Revalidate: 62 ok / 76 (82%; 5 newly rejected). Staged
   ozdogant/b-hints-p3x (62 hints).
+- Manual check of 6 accepted x hints with issue, fix and grading tests (pool tasks): 5 useful (right place and cause;
+  Check from the issue's own example: scrapy-6863, pyserde-618, fitbenchmarking-1336, kubernetes_asyncio-254); several
+  state the fix's idea in words but give no code (as specific as HHD's published hints). 1 damaged: nox-809's repair
+  removed the leaking "Verify ..." sentence (it was the grading test step by step) and the sentence naming the
+  methods, leaving "Both methods ... that snippet". Repairs that leave dangling references are now rejected (2 of 10
+  repaired). b-hints-p3x restaged: 60 hints (dataset v2).
