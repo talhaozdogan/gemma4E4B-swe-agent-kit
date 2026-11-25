@@ -153,6 +153,8 @@ def validate_hint(hint, task: dict, seen: str, require_check: bool = True) -> st
 
 
 SENT = re.compile(r"(?<=[.!?])\s+(?=[A-Z`(])")
+DANGLING = re.compile(r"^(Both|That|This|These|Those|It|They|There|Here|Such)\b|\b(that|the|this|your) (snippet|script|"
+                      r"example above|call above)\b|\bboth (methods|functions|places|paths)\b", re.I)
 
 
 def repair_hint(hint: str, task: dict, seen: str):
@@ -162,6 +164,8 @@ def repair_hint(hint: str, task: dict, seen: str):
     keep = [x for x in sents if validate_hint(x if len(x) >= 40 else x + " " * (40 - len(x)), task, seen,
                                               require_check=False) in ("ok", "bad_length")]
     out = " ".join(keep)
+    if DANGLING.search(out):  # the dropped sentence named what the rest points at ("Both methods", "that snippet")
+        return None
     if len(keep) >= 2 and len(keep) < len(sents) and len(out) >= 150 and validate_hint(out, task, seen) == "ok":
         return out
     return None
