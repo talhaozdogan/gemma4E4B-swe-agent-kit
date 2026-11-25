@@ -887,3 +887,18 @@ scorer-like env differs). Decision: no change to the screening plan; keep public
   running at 07:47; the Kaggle MCP is unauthenticated and the CLI has no cancel, so the user cancels it in the UI; a
   background job then pushes px v2 (E019) and py (E019). If v1 completes instead, its E017 runs are kept (no double
   spend) and only py uses E019.
+
+## 2026-11-25 Hint generator v3: behaviour check + audit; teacher switch (user: Flash)
+
+- Why (pool hinted runs, inspection allowed): of 48 failed pilot-hinted runs, the hint named a reference-fix file in
+  41, E4B opened the hinted file in 40/45, and its final patch touched a fix file in 44 (92%); 47 ended by submitting;
+  58% ended right after a passing test (round 2 failures 39%). The hints solve "where"; the failures are wrong or
+  incomplete fixes that existing tests do not catch (they pass before the fix too).
+- training/b/hints.py: (1) every hint ends with "Check:", a command or snippet from the issue's own example and the
+  result the issue says it must give (not from the fix or the grading tests); validate_hint -> "no_check" without it.
+  (2) Audit pass (Opera's admission audit): a second teacher call accepts or rejects (correct, actionable,
+  behaviour_check, no_leak), never rewrites; on a rejection or a failed automatic check, one regeneration with the
+  reason, then validate + audit again. Records keep every attempt; revalidate keeps audit verdicts.
+- --teacher flash|pro (bcore.TEACHERS: model + peak prices) in hints.py and judge.py. User: DeepSeek Flash. Dry runs
+  (82 / 97 runs): hints + audit $1.42 peak / $0.71 off-peak with Flash ($4.97 / $2.48 Pro); judge v2 $1.77 / $0.88
+  with Flash ($6.62 / $3.31 Pro). Mock run: the regeneration path (no_check -> ok) and the audit path work.

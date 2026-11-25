@@ -48,15 +48,36 @@ numbers, or names of new functions, parameters or variables that the fix introdu
 - Write it as advice to an engineer starting the task. Do not mention a previous attempt, the agent, its run, the \
 reference fix, or hidden/grading tests.
 - Address the decisive problem of this run (for example: editing the wrong place; a second location that needs the \
-same change; a wrong belief about the cause; a test that never actually ran, such as "collected 0 items" from a \
-wrong test path). If the run ended without a working check, say how to check properly (which EXISTING test file to \
-run, or a small reproduction of the issue's example). The grading tests do not exist in the agent's checkout: never \
-name a test function, test file or fixture that only the grading tests add, and never say "the new tests".
+same change; a wrong belief about the cause; an incomplete fix; a test that never actually ran, such as "collected \
+0 items" from a wrong test path).
+- End with a behaviour check that proves the NEW behaviour the issue asks for, as its own sentence starting with \
+"Check:": a command or a short Python snippet built from the issue's own example, and the result the issue says it \
+must give (what must be printed, returned or raised). Existing tests usually pass before the fix too, so a passing \
+existing test is not proof. Take the expected result from the issue text, never from the reference fix or the \
+grading tests. The grading tests do not exist in the agent's checkout: never name a test function, test file or \
+fixture that only the grading tests add, and never say "the new tests".
 - Respect the agent's environment: offline sandbox, no installs; read_file returns at most 150 lines; code-search \
 tools do not work (use grep or find limited to a directory); about 60 tool calls and 5 minutes; after roughly 9 \
 steps its memory of the early steps is replaced by a summary. Keep the hint short and actionable.
 
-Reply with JSON only: {"hint": "<2-4 sentences>"}"""
+Reply with JSON only: {"hint": "<2-4 sentences, the last one starting with Check:>"}"""
+
+AUDIT_SYSTEM = """You audit a hint for a small coding agent (Gemma 4 E4B) that will get it at the START of a fresh \
+attempt at a Python repository issue. You see the issue, the reference fix and the grading tests; the agent sees only \
+the issue and the repository. Accept the hint only if ALL of these hold:
+1. correct: following it leads toward the reference fix (the right place and the right cause), and nothing in it is \
+false;
+2. actionable: a small agent can act on it with its tools (read files, grep or find within a directory, run \
+commands; no network, no installs, no code-search tools);
+3. behaviour_check: it ends with a "Check:" that exercises the NEW behaviour the issue asks for, with the expected \
+result taken from the issue text (an existing test that already passes before the fix does not count);
+4. no_leak: it does not give the fix's code, exact expressions or values, line numbers, names the fix introduces, or \
+anything only the grading tests contain.
+Do not rewrite the hint. Reply with JSON only: {"correct": true|false, "actionable": true|false, \
+"behaviour_check": true|false, "no_leak": true|false, "verdict": "accept"|"reject", "reason": "<one sentence: what is \
+wrong, if rejected>"}"""
+
+TEACHERS = bcore.TEACHERS
 
 HINDSIGHT = re.compile(r"\b(reference (fix|patch|solution|implementation)|gold(en)? (patch|fix)|ground[- ]truth|hidden "
                        r"tests?|grading tests?|(previous|prior|last|earlier|failed) (attempt|run|try)|the agent|your "
@@ -93,11 +114,14 @@ def new_files(patch: str) -> set:
     return out
 
 
-def validate_hint(hint, task: dict, seen: str) -> str:
+def validate_hint(hint, task: dict, seen: str, require_check: bool = True) -> str:
     """'ok' or why the hint is not used. The grading tests count as hindsight too: no test file the test patch
-    creates, no name only its added lines contain, no talk of "new tests"."""
-    if not isinstance(hint, str) or not 40 <= len(hint.strip()) <= 700:
+    creates, no name only its added lines contain, no talk of "new tests". require_check: the hint must contain a
+    "Check:" sentence (behaviour check); off for the single sentences repair_hint tests."""
+    if not isinstance(hint, str) or not 40 <= len(hint.strip()) <= 900:
         return "bad_length"
+    if require_check and "Check:" not in hint:
+        return "no_check"
     if HINDSIGHT.search(hint):
         return "mentions_hindsight"
     if LINE_NO.search(hint):
@@ -129,8 +153,8 @@ def repair_hint(hint: str, task: dict, seen: str):
     """Drop the sentences that fail validate_hint (a leak is usually one "verify with ..." sentence); the rest is
     used if it passes as a whole, keeps >= 2 sentences and >= 150 chars. None if that does not work."""
     sents = [x.strip() for x in SENT.split(hint or "") if x.strip()]
-    keep = [x for x in sents if validate_hint(x if len(x) >= 40 else x + " " * (40 - len(x)), task, seen)
-            in ("ok", "bad_length")]
+    keep = [x for x in sents if validate_hint(x if len(x) >= 40 else x + " " * (40 - len(x)), task, seen,
+                                              require_check=False) in ("ok", "bad_length")]
     out = " ".join(keep)
     if len(keep) >= 2 and len(keep) < len(sents) and len(out) >= 150 and validate_hint(out, task, seen) == "ok":
         return out
@@ -178,6 +202,12 @@ def build_prompt(task: dict, main: list, res: dict, patch: str, test_out: str, v
         "Return the JSON hint."] if x)
 
 
+def audit_context(task: dict) -> str:
+    return "\n\n".join([f"ISSUE ({task['repo']}):\n{judge.clip(task.get('problem_statement'), 10_000)}",
+                        f"REFERENCE FIX:\n{judge.clip(task.get('patch'), 10_000)}",
+                        f"GRADING TESTS (the agent never sees them):\n{judge.clip(task.get('test_patch'), 6000)}"])
+
+
 def load_items(a) -> dict:
     tasks = {t["instance_id"]: t for t in map(json.loads, a.tasks.read_text().splitlines())}
     tools_by_sha = {p.stem[len("tools-"):]: json.loads(p.read_text()) for p in (a.run / "requests").glob("tools-*.json")}
@@ -208,7 +238,7 @@ def load_items(a) -> dict:
         tf = a.run / "test_outputs" / iid
         tf = tf if tf.exists() else next(iter(sorted((a.run / "test_outputs").glob(f"{iid}*"))), None)
         seen = " ".join(convert._seen_text([convert.normalize(m) for m in c["messages"]]) for c in main)
-        items[iid] = {"task": tasks[iid], "seen": seen,
+        items[iid] = {"task": tasks[iid], "seen": seen, "audit_ctx": audit_context(tasks[iid]),
                       "prompt": build_prompt(tasks[iid], main, judge.results_by_id(calls),
                                              pf.read_text() if pf.exists() else "",
                                              tf.read_text(errors="replace") if tf and tf.is_file() else "",
@@ -218,54 +248,97 @@ def load_items(a) -> dict:
     return items
 
 
-def hint_task(iid, item, a, budget, key, stats):
+def _complete(req: dict, budget, key):
+    """One API call with retries: (response dict, usd) or (None, error message); None, None on a budget stop."""
     import litellm
 
-    f = a.out / f"{iid}.json"
-    if f.exists() and "hint" in json.loads(f.read_text()):
-        return
-    if not budget.ok():
-        return
-    req = dict(model=f"openai/{a.model}", messages=[{"role": "system", "content": SYSTEM},
-                                                    {"role": "user", "content": item["prompt"]}],
-               api_base=a.api_base, api_key=key, timeout=a.timeout, max_tokens=24000,
-               response_format={"type": "json_object"}, extra_body={"thinking": {"type": "enabled"}})
-    if a.mock:
-        req["mock_response"] = json.dumps({"hint": "Before editing, reproduce the issue's example with a short "
-                                                   "Python snippet, then run the existing tests for the module you "
-                                                   "change and make sure they actually collect tests."})
-    rec = None
     for attempt in range(5):
         try:
             resp = plain(litellm.completion(**req))
-            usage = resp.get("usage") or {}
-            usd = budget.cost(usage)
+            usd = budget.cost(resp.get("usage") or {})
             budget.add(usd)
-            text = convert.response_message(resp).get("content") or ""
-            v = judge.parse_verdict(text) or {}
-            hint = v.get("hint")
-            rec = {"instance_id": iid, "hint": hint, "validation": validate_hint(hint, item["task"], item["seen"]),
-                   "usage": usage, "usd": round(usd, 6), "raw": text[:5000],
-                   "reasoning_chars": len(bcore.thought_of(convert.response_message(resp)))}
-            break
+            return resp, usd
         except Exception as e:
             code = getattr(e, "status_code", None)
             msg = f"{type(e).__name__} {code}: {str(e)[:300]}"
             msg = msg.replace(key, "<key>") if key else msg
             if code == 402 or "Insufficient Balance" in msg:
                 budget.stop = "insufficient balance (HTTP 402)"
-                return
+                return None, None
             if code in (400, 401, 403, 404, 413, 422) or attempt == 4:
-                rec = {"instance_id": iid, "error": msg}
-                break
+                return None, msg
             time.sleep(min(60, 5 * 2 ** attempt))
+
+
+def _mock_hint(iid: str, attempt: int) -> str:
+    """--mock: on odd-hash tasks the first hint lacks the Check sentence, so the regeneration path runs too."""
+    base = ("Before editing, find every place in the module that builds the value the issue is about and read the "
+            "function that consumes it.")
+    if attempt == 0 and int(iid.encode().hex(), 16) % 2:
+        return base
+    return base + " Check: run the issue's example in a short Python snippet; it must give the result the issue states."
+
+
+def hint_task(iid, item, a, budget, key, stats):
+    f = a.out / f"{iid}.json"
+    if f.exists() and "hint" in json.loads(f.read_text()):
+        return
+    if not budget.ok():
+        return
+    base = dict(model=f"openai/{a.model}", api_base=a.api_base, api_key=key, timeout=a.timeout,
+                response_format={"type": "json_object"}, extra_body={"thinking": {"type": "enabled"}})
+    msgs = [{"role": "system", "content": SYSTEM}, {"role": "user", "content": item["prompt"]}]
+    attempts, rec, usd_total = [], None, 0.0
+    for k in range(2):  # the hint, then at most one regeneration with the rejection reason
+        req = dict(base, messages=msgs, max_tokens=24000)
+        if a.mock:
+            req["mock_response"] = json.dumps({"hint": _mock_hint(iid, k)})
+        resp, usd = _complete(req, budget, key)
+        if resp is None:
+            if usd is None:
+                return
+            rec = {"instance_id": iid, "error": usd}
+            break
+        usd_total += usd
+        text = convert.response_message(resp).get("content") or ""
+        hint = (judge.parse_verdict(text) or {}).get("hint")
+        val = validate_hint(hint, item["task"], item["seen"])
+        audit = None
+        if val == "ok" and not a.no_audit:
+            areq = dict(base, max_tokens=12000, messages=[
+                {"role": "system", "content": AUDIT_SYSTEM},
+                {"role": "user", "content": item["audit_ctx"] + f"\n\nHINT:\n{hint}\n\nReturn the JSON audit."}])
+            if a.mock:
+                areq["mock_response"] = json.dumps({"correct": True, "actionable": True, "behaviour_check": True,
+                                                    "no_leak": True, "verdict": "accept", "reason": ""})
+            aresp, ausd = _complete(areq, budget, key)
+            if aresp is None:
+                if ausd is None:
+                    return
+                audit, val = {"error": ausd}, "audit_error"
+            else:
+                usd_total += ausd
+                audit = judge.parse_verdict(convert.response_message(aresp).get("content") or "") or {}
+                ok = audit.get("verdict") == "accept" and all(audit.get(x) is True for x in
+                                                              ("correct", "actionable", "behaviour_check", "no_leak"))
+                val = "ok" if ok else "audit_reject"
+        attempts.append({"hint": hint, "validation": val, "audit": audit, "usage": resp.get("usage"),
+                         "reasoning_chars": len(bcore.thought_of(convert.response_message(resp)))})
+        rec = {"instance_id": iid, "hint": hint, "validation": val, "audit": audit, "attempts": attempts,
+               "model": a.model, "usd": round(usd_total, 6), "raw": text[:5000]}
+        if val == "ok" or k == 1:
+            break
+        reason = (audit or {}).get("reason") if val == "audit_reject" else f"it failed an automatic check ({val})"
+        msgs = msgs + [{"role": "assistant", "content": text},
+                       {"role": "user", "content": f"That hint was rejected: {reason or val}. Write a corrected hint "
+                                                   "that follows every rule. Return the JSON hint."}]
     text = json.dumps(rec, default=plain)
     if key and key in text:
         raise RuntimeError("a hint record would contain the API key; not written")
     f.write_text(text)
     with budget.lock:
-        k = rec.get("validation", "error") if "error" not in rec else "error"
-        stats[k] = stats.get(k, 0) + 1
+        kk = rec.get("validation", "error") if "error" not in rec else "error"
+        stats[kk] = stats.get(kk, 0) + 1
 
 
 def stage(a) -> int:
@@ -284,7 +357,7 @@ def stage(a) -> int:
     (up / "hints.json").write_text(json.dumps(hints, indent=1, sort_keys=True))
     (up / "dataset-metadata.json").write_text(json.dumps({
         "title": a.stage, "id": f"ozdogant/{a.stage}", "licenses": [{"name": "CC-BY-4.0"}],
-        "description": "Hindsight hints (DeepSeek V4 Pro) for fresh E4B attempts on SWE-rebench training-pool tasks "
+        "description": "Hindsight hints (DeepSeek, open weights) for fresh E4B attempts on SWE-rebench training-pool tasks "
                        "it failed; for hinted re-runs (training data). No dev/eval or held-out tasks."}, indent=1))
     ids = ROOT / "data" / "b" / f"{a.stage}-ids.txt"
     ids.write_text("".join(i + "\n" for i in sorted(hints)))
@@ -300,14 +373,16 @@ def main() -> int:
     ap.add_argument("--tasks", type=Path, default=ROOT / "data/b/tasks.jsonl")
     ap.add_argument("--heldout", type=Path, default=ROOT / "data/b/heldout.txt")
     ap.add_argument("--out", type=Path, required=True)
-    ap.add_argument("--model", default="deepseek-v4-pro")
+    ap.add_argument("--teacher", choices=sorted(TEACHERS), default="pro",
+                    help="sets --model and the prices (explicit --model/--price-* override it)")
+    ap.add_argument("--model")
+    ap.add_argument("--no-audit", action="store_true", help="skip the audit call (tests only)")
     ap.add_argument("--api-base", default="https://api.deepseek.com/v1")
     ap.add_argument("--key-env", default="DEEPSEEK_API_KEY")
     ap.add_argument("--max-usd", type=float, default=5.0)
-    # deepseek-v4-pro list prices per 1M tokens at peak (off-peak half), as in judge.py
-    ap.add_argument("--price-hit", type=float, default=0.044)
-    ap.add_argument("--price-miss", type=float, default=1.32)
-    ap.add_argument("--price-out", type=float, default=3.96)
+    ap.add_argument("--price-hit", type=float)
+    ap.add_argument("--price-miss", type=float)
+    ap.add_argument("--price-out", type=float)
     ap.add_argument("--workers", type=int, default=8)
     ap.add_argument("--timeout", type=float, default=900)
     ap.add_argument("--limit-tasks", type=int)
@@ -316,12 +391,21 @@ def main() -> int:
     ap.add_argument("--revalidate", action="store_true")
     ap.add_argument("--stage", metavar="SLUG")
     a = ap.parse_args()
+    t_model, t_hit, t_miss, t_out = TEACHERS[a.teacher]
+    a.model = a.model or t_model
+    a.price_hit = t_hit if a.price_hit is None else a.price_hit
+    a.price_miss = t_miss if a.price_miss is None else a.price_miss
+    a.price_out = t_out if a.price_out is None else a.price_out
     if a.stage:
         assert a.stage.startswith("b-hints-"), "slug must start with b-hints-"
         return stage(a)
     items = load_items(a)
     chars = sum(len(SYSTEM) + len(x["prompt"]) for x in items.values())
-    est = (chars / 3.6 * a.price_miss + len(items) * 6000 * a.price_out) / 1e6
+    achars = 0 if a.no_audit else sum(len(AUDIT_SYSTEM) + len(x["audit_ctx"]) + 900 for x in items.values())
+    # hint ~6k output tokens (thinking included), audit ~3k; ~30% of tasks regenerate once (estimate)
+    est = 1.3 * ((chars / 3.6 * a.price_miss + len(items) * 6000 * a.price_out)
+                 + (achars / 3.6 * a.price_miss + (0 if a.no_audit else len(items) * 3000 * a.price_out))) / 1e6
+    print(f"teacher {a.model} | audit {'off' if a.no_audit else 'on'}", flush=True)
     print(f"failed runs to hint {len(items)} (held-out excluded) | prompt chars {chars:,} (~{chars / 3.6 / 1e6:.2f}M "
           f"tokens) | estimate ${est:.2f} at peak prices, ${est / 2:.2f} off-peak (cap ${a.max_usd})", flush=True)
     if a.dry_run:
@@ -334,7 +418,9 @@ def main() -> int:
             if "hint" not in r:
                 continue
             orig = r.get("hint_original", r["hint"])
-            new = validate_hint(orig, it["task"], it["seen"])
+            new = validate_hint(orig, it["task"], it["seen"], require_check=bool(r.get("attempts")))
+            if new == "ok" and r.get("validation") in ("audit_reject", "audit_error"):
+                new = r["validation"]  # the audit's verdict stands; revalidation only re-runs the automatic checks
             r.pop("repaired", None)
             if new == "ok":
                 r["hint"] = orig
@@ -360,6 +446,7 @@ def main() -> int:
     commit = subprocess.run(["git", "rev-parse", "--short", "HEAD"], cwd=ROOT, capture_output=True, text=True).stdout.strip()
     (a.out / "provenance.json").write_text(json.dumps({
         "kind": "plan B hinted re-runs: hindsight hints for fresh E4B attempts (training data)", "model": a.model,
+        "teacher": a.teacher, "audit": not a.no_audit,
         "api_base": a.api_base, "student_run": str(a.run), "judge": str(a.judge), "git_commit": commit, "mock": a.mock,
         "prices_per_m": [a.price_hit, a.price_miss, a.price_out],
         "started_utc": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")}, indent=1))

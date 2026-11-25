@@ -12,6 +12,9 @@ import re
 import shlex
 
 PATH_KEYS = ("filepath", "file_path", "path")
+# DeepSeek teachers (open weights, MIT): model name, $/1M tokens at peak for cache hit, cache miss, output; off-peak
+# (weekends, weekdays outside 01-04 and 06-10 UTC) is half. api-docs.deepseek.com/quick_start/pricing, 2026-11-25.
+TEACHERS = {"pro": ("deepseek-v4-pro", 0.044, 1.32, 3.96), "flash": ("deepseek-flash", 0.006, 0.30, 1.20)}
 CMD_FAMILIES = {
     "test": ("pytest", "py.test", "unittest", "tox", "nox"),
     "search": ("grep", "rg", "ag", "ack", "find", "fd", "git grep"),

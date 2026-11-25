@@ -471,7 +471,9 @@ def main() -> int:
     ap.add_argument("--run", type=Path, required=True, help="S1 student run dir (agent_eval --split pool)")
     ap.add_argument("--tasks", type=Path, default=ROOT / "data/b/tasks.jsonl")
     ap.add_argument("--out", type=Path, required=True)
-    ap.add_argument("--model", default="deepseek-v4-pro")
+    ap.add_argument("--teacher", choices=sorted(bcore.TEACHERS), default="pro",
+                    help="sets --model and the prices (explicit --model/--price-* override it)")
+    ap.add_argument("--model")
     ap.add_argument("--api-base", default="https://api.deepseek.com/v1")
     ap.add_argument("--key-env", default="DEEPSEEK_API_KEY")
     ap.add_argument("--max-usd", type=float, default=10.0)
@@ -480,9 +482,9 @@ def main() -> int:
                          "facts, decisive (not first) error")
     # deepseek-v4-pro list prices per 1M tokens at peak (api-docs.deepseek.com/quick_start/pricing, read 2026-11-21);
     # off-peak (weekends, and outside 01-04 and 06-10 UTC on weekdays) is half
-    ap.add_argument("--price-hit", type=float, default=0.044)
-    ap.add_argument("--price-miss", type=float, default=1.32)
-    ap.add_argument("--price-out", type=float, default=3.96)
+    ap.add_argument("--price-hit", type=float)
+    ap.add_argument("--price-miss", type=float)
+    ap.add_argument("--price-out", type=float)
     ap.add_argument("--workers", type=int, default=8)
     ap.add_argument("--timeout", type=float, default=900)
     ap.add_argument("--ids", type=Path)
@@ -492,6 +494,12 @@ def main() -> int:
     ap.add_argument("--revalidate", action="store_true", help="re-check saved verdicts in --out; no API call")
     ap.add_argument("--allow-any-task", action="store_true", help="plumbing tests on non-pool runs only")
     a = ap.parse_args()
+    t_model, t_hit, t_miss, t_out = bcore.TEACHERS[a.teacher]
+    a.model = a.model or t_model
+    a.price_hit = t_hit if a.price_hit is None else a.price_hit
+    a.price_miss = t_miss if a.price_miss is None else a.price_miss
+    a.price_out = t_out if a.price_out is None else a.price_out
+    print(f"teacher {a.model}", flush=True)
     items = load_items(a)
     chars = sum(len(SYSTEM_V2 if a.prompt == "v2" else SYSTEM) + len(x["prompt"]) for x in items.values())
     out_tok = 9000 if a.prompt == "v2" else 5500  # v1 measured 5.5k completion tokens per run (thinking included)
@@ -533,6 +541,7 @@ def main() -> int:
     (a.out / "provenance.json").write_text(json.dumps({
         "kind": "plan B hindsight verdicts on failed E4B pool runs (training data)", "model": a.model,
         "api_base": a.api_base, "student_run": str(a.run), "git_commit": commit, "mock": a.mock, "prompt": a.prompt,
+        "teacher": a.teacher,
         "prices_per_m": [a.price_hit, a.price_miss, a.price_out],
         "started_utc": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")}, indent=1))
     budget = Budget(a.max_usd, (a.price_hit, a.price_miss, a.price_out))
