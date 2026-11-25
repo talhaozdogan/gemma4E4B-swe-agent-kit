@@ -1,0 +1,15 @@
+{
+  "id": "ozdogant/b-colab-smoke-colab",
+  "title": "b-colab-smoke-colab",
+  "code_file": "notebook.ipynb",
+  "language": "python",
+  "kernel_type": "notebook",
+  "is_private": true,
+  "enable_gpu": false,
+  "enable_tpu": false,
+  "enable_internet": false,
+  "dataset_sources": [],
+  "competition_sources": [],
+  "kernel_sources": [],
+  "model_sources": []
+}

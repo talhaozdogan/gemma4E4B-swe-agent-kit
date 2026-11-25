@@ -10,7 +10,9 @@ and, for competition_sources, ozdogant/comp-subset (tasks.jsonl + sandbox wheels
 pass with dependencies (Colab has internet and a different base image) before the pinned --no-deps install. After
 the cells, the --outputs files go to a private Kaggle dataset OWNER/<slug> (created, or a new version), which
 training/b/fetch_run.py --dataset downloads. Rollouts and training data generation only; evals stay on Kaggle 4x L4.
-Writes kaggle/colab/<name>.ipynb."""
+Writes kaggle/colab/<name>/notebook.ipynb + kernel-metadata.json (kernel ozdogant/<name>-colab, private, CPU, no
+inputs): pushed to Kaggle so it can be opened in Colab from there. A Kaggle push also runs it, so the first code cell
+stops at once outside Colab (no GPU quota is used)."""
 import argparse
 import json
 from pathlib import Path
@@ -26,6 +28,11 @@ meta = json.loads((A.src / "kernel-metadata.json").read_text())
 SOURCES = {"datasets": meta.get("dataset_sources") or [], "kernels": meta.get("kernel_sources") or [],
            "models": meta.get("model_sources") or [], "competition": bool(meta.get("competition_sources"))}
 OUTPUTS = [x for x in A.outputs.split(",") if x]
+
+guard = r'''try:
+    import google.colab  # noqa: F401
+except ImportError:
+    raise SystemExit('This notebook is for Google Colab (A100). On Kaggle it stops here on purpose: open it in Colab.')'''
 
 prelude = "SOURCES = " + json.dumps(SOURCES) + "\nDATASET = " + repr(A.dataset) + "\nOUTPUTS = " + repr(OUTPUTS) + r'''
 import os, subprocess, sys, shutil, tarfile, time
@@ -91,9 +98,17 @@ out_nb = {"nbformat": 4, "nbformat_minor": 5,
           "metadata": {"kernelspec": {"name": "python3", "display_name": "Python 3"}, "language_info": {"name": "python"},
                        "accelerator": "GPU", "colab": {"gpuType": "A100", "provenance": []}},
           "cells": [{"cell_type": "markdown", "metadata": {}, "source": intro},
+                    {"cell_type": "code", "metadata": {}, "source": guard, "outputs": [], "execution_count": None},
                     {"cell_type": "code", "metadata": {}, "source": prelude, "outputs": [], "execution_count": None},
                     *cells[1:],
                     {"cell_type": "code", "metadata": {}, "source": upload, "outputs": [], "execution_count": None}]}
-dest = ROOT / "kaggle" / "colab" / f"{A.src.name}.ipynb"
+here = ROOT / "kaggle" / "colab" / A.src.name
+here.mkdir(parents=True, exist_ok=True)
+dest = here / "notebook.ipynb"
 dest.write_text(json.dumps(out_nb, indent=1))
+(here / "kernel-metadata.json").write_text(json.dumps({
+    "id": f"ozdogant/{A.src.name}-colab", "title": f"{A.src.name}-colab", "code_file": "notebook.ipynb",
+    "language": "python", "kernel_type": "notebook", "is_private": True, "enable_gpu": False, "enable_tpu": False,
+    "enable_internet": False, "dataset_sources": [], "competition_sources": [], "kernel_sources": [],
+    "model_sources": []}, indent=2))
 print("wrote", dest, "| sources", {k: (len(v) if isinstance(v, list) else v) for k, v in SOURCES.items()}, "| dataset", A.dataset)
