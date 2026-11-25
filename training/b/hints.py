@@ -298,7 +298,11 @@ def hint_task(iid, item, a, budget, key, stats):
         return
     base = dict(model=f"openai/{a.model}", api_base=a.api_base, api_key=key, timeout=a.timeout,
                 response_format={"type": "json_object"}, extra_body={"thinking": {"type": "enabled"}})
-    msgs = [{"role": "system", "content": SYSTEM}, {"role": "user", "content": item["prompt"]}]
+    note = ""
+    if prev_rec.get("manual_reason"):  # a human reviewer rejected the saved hint: say why, so the new one avoids it
+        note = (f"\n\nA reviewer rejected an earlier hint for this task:\n{prev_rec.get('hint')}\nReason: "
+                f"{prev_rec['manual_reason']}\nWrite a new hint that avoids that problem and follows every rule.")
+    msgs = [{"role": "system", "content": SYSTEM}, {"role": "user", "content": item["prompt"] + note}]
     attempts, rec, usd_total = [], None, 0.0
     for k in range(a.attempts):  # the hint, then regenerations with the rejection reason
         req = dict(base, messages=msgs, max_tokens=24000)
@@ -337,7 +341,7 @@ def hint_task(iid, item, a, budget, key, stats):
                          "reasoning_chars": len(bcore.thought_of(convert.response_message(resp)))})
         rec = {"instance_id": iid, "hint": hint, "validation": val, "audit": audit, "attempts": attempts,
                "model": a.model, "usd": round(usd_total, 6), "raw": text[:5000],
-               **({"previous": {k2: prev_rec.get(k2) for k2 in ("hint", "validation", "attempts", "usd")}}
+               **({"previous": {k2: prev_rec.get(k2) for k2 in ("hint", "validation", "attempts", "usd", "manual_reason")}}
                   if prev_rec.get("hint") else {})}
         if val == "ok" or k == a.attempts - 1:
             break
@@ -406,6 +410,8 @@ def main() -> int:
     ap.add_argument("--mock", action="store_true")
     ap.add_argument("--revalidate", action="store_true")
     ap.add_argument("--stage", metavar="SLUG")
+    ap.add_argument("--manual", type=Path, help="json {instance_id: reason}: mark those saved hints manual_reject "
+                                                "(no API call); a later --retry-rejected shows the reason to the model")
     a = ap.parse_args()
     t_model, t_hit, t_miss, t_out = TEACHERS[a.teacher]
     a.model = a.model or t_model
@@ -415,6 +421,16 @@ def main() -> int:
     if a.stage:
         assert a.stage.startswith("b-hints-"), "slug must start with b-hints-"
         return stage(a)
+    if a.manual:
+        marks = json.loads(a.manual.read_text())
+        for iid, reason in marks.items():
+            f = a.out / f"{iid}.json"
+            r = json.loads(f.read_text())
+            r.setdefault("validation_history", []).append({"was": r.get("validation"), "now": "manual_reject"})
+            r.update(validation="manual_reject", manual_reason=reason)
+            f.write_text(json.dumps(r))
+        print(f"marked {len(marks)} hints manual_reject in {a.out}")
+        return 0
     items = load_items(a)
     chars = sum(len(SYSTEM) + len(x["prompt"]) for x in items.values())
     achars = 0 if a.no_audit else sum(len(AUDIT_SYSTEM) + len(x["audit_ctx"]) + 900 for x in items.values())
@@ -435,8 +451,8 @@ def main() -> int:
                 continue
             orig = r.get("hint_original", r["hint"])
             new = validate_hint(orig, it["task"], it["seen"], require_check=bool(r.get("attempts")))
-            if new == "ok" and r.get("validation") in ("audit_reject", "audit_error"):
-                new = r["validation"]  # the audit's verdict stands; revalidation only re-runs the automatic checks
+            if new == "ok" and r.get("validation") in ("audit_reject", "audit_error", "manual_reject"):
+                new = r["validation"]  # audit and reviewer verdicts stand; revalidation re-runs the automatic checks
             r.pop("repaired", None)
             if new == "ok":
                 r["hint"] = orig
