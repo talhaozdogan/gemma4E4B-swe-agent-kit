@@ -124,6 +124,16 @@ def new_files(patch: str) -> set:
 
 
 RUN = 28  # characters (whitespace removed) of test-only code that make a hint a test leak
+VALUEISH = re.compile(r"[A-Za-z0-9][\w.:\-]*\w")
+
+
+def valueish(tok: str) -> bool:
+    """A literal data value rather than a word: 172.30.11.1, 2010-06-01, cp310-win32, IPv4-UNDERLAY-PEERS."""
+    if len(tok) < 6:
+        return False
+    if re.search(r"\d", tok) and re.search(r"[.:\-]", tok):
+        return True
+    return "-" in tok and sum(c.isupper() for c in tok) >= 4
 
 
 def validate_hint(hint, task: dict, seen: str, require_check: bool = True) -> str:
@@ -160,6 +170,9 @@ def validate_hint(hint, task: dict, seen: str, require_check: bool = True) -> st
     for i in range(max(0, len(h_sq) - RUN + 1)):
         w = h_sq[i:i + RUN]
         if re.search(r"[^\w./-]", w) and w in t_sq and w not in k_sq and words(w) not in k_w:
+            return "test_leak"
+    for tok in set(VALUEISH.findall(hint)):  # literal test data: addresses, dates, versions, CONSTANT-NAMES
+        if valueish(tok) and tok in t_added and tok not in known and tok not in added:
             return "test_leak"
     for tok in set(IDENT.findall(hint)):
         if codeish(tok) and tok in added and tok not in known:
