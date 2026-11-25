@@ -873,3 +873,12 @@ scorer-like env differs). Decision: no change to the screening plan; keep public
 - E014 itself: 16/87 on Nov 15 (screen-skills), 11/87 here, same settings: session-to-session spread ~5 tasks (E004
   10-16 across four sessions). One seed cannot resolve +-2-task effects; neither can one public sample (~60 tasks).
 - Decisions: E021 dropped (stop rule). E022 not proven (+1). E014 stays finalist 1.
+
+## 2026-11-25 Data round (the agreed plan): first runs on the 136 new pool tasks
+
+- User: keep the plan (hinted re-runs on the bigger pool, then LoRA; DPO parked). Student for data: E017 (all
+  existing training rows came from it; prompt identical to E014's, longer caps give more solves).
+- The 5 new packs unpack to ~38 GB of deps envs (x-s1 9.9, x-s2 15.9, y-s1 9.1 GB; S1 had ~25 GB), so two sessions:
+  ozdogant/b-rollout-px (91 tasks, x packs, --hours 2.0) pushed 07:44 UTC, then b-rollout-py (45, y packs, --hours
+  1.5) automatically; ~5 quota h of the user's ~7. Outputs via training/b/fetch_run.py to data/b/p3x, data/b/p3y.
+- Next: judge v2 + hints on their failures (user `!`), hinted round 1, round 2, rows, retrain, eval vs E014.
