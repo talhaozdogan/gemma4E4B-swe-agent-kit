@@ -1,0 +1,99 @@
+"""Turn a built Kaggle notebook (kaggle/<name>/notebook.ipynb + kernel-metadata.json, e.g. from kaggle/dagger-rollout)
+into a Colab notebook: `python kaggle/colab/build.py kaggle/<name> --dataset <slug> [--outputs student.tgz]`.
+
+The Colab notebook runs the same cells. Before them, a prelude reads KAGGLE_USERNAME / KAGGLE_KEY from Colab Secrets
+(never printed), installs the Kaggle CLI and downloads everything the Kaggle notebook would have attached, into the
+same /kaggle/input layout so the cells find it unchanged: dataset_sources (kaggle datasets download), kernel_sources
+(their output files; env packs only pool-env.tar.gz, pool-data.tar, pack.json), the E4B model (kaggle models ... download)
+and, for competition_sources, ozdogant/comp-subset (tasks.jsonl + sandbox wheels/ only). Patched in the cells: the
+4x L4 check becomes "a GPU" (agent_eval picks tensor parallel 1 on one GPU), and the wheelhouse install gets a first
+pass with dependencies (Colab has internet and a different base image) before the pinned --no-deps install. After
+the cells, the --outputs files go to a private Kaggle dataset OWNER/<slug> (created, or a new version), which
+training/b/fetch_run.py --dataset downloads. Rollouts and training data generation only; evals stay on Kaggle 4x L4.
+Writes kaggle/colab/<name>.ipynb."""
+import argparse
+import json
+from pathlib import Path
+
+ap = argparse.ArgumentParser()
+ap.add_argument("src", type=Path, help="kaggle/<name> with notebook.ipynb and kernel-metadata.json")
+ap.add_argument("--dataset", required=True, help="private dataset slug for the outputs")
+ap.add_argument("--outputs", default="student.tgz", help="comma-separated files in /kaggle/working to upload")
+A = ap.parse_args()
+ROOT = Path(__file__).resolve().parent.parent.parent
+nb = json.loads((A.src / "notebook.ipynb").read_text())
+meta = json.loads((A.src / "kernel-metadata.json").read_text())
+SOURCES = {"datasets": meta.get("dataset_sources") or [], "kernels": meta.get("kernel_sources") or [],
+           "models": meta.get("model_sources") or [], "competition": bool(meta.get("competition_sources"))}
+OUTPUTS = [x for x in A.outputs.split(",") if x]
+
+prelude = "SOURCES = " + json.dumps(SOURCES) + "\nDATASET = " + repr(A.dataset) + "\nOUTPUTS = " + repr(OUTPUTS) + r'''
+import os, subprocess, sys, shutil, tarfile, time
+from pathlib import Path
+from google.colab import userdata
+os.environ['KAGGLE_USERNAME'] = userdata.get('KAGGLE_USERNAME')  # Colab Secrets; never printed
+os.environ['KAGGLE_KEY'] = userdata.get('KAGGLE_KEY')
+subprocess.run([sys.executable, '-m', 'pip', 'install', '-q', 'kaggle==2.2.5'], check=True)
+KG = shutil.which('kaggle') or str(Path(sys.executable).parent / 'kaggle')
+IN, WORK = Path('/kaggle/input'), Path('/kaggle/working')
+IN.mkdir(parents=True, exist_ok=True); WORK.mkdir(parents=True, exist_ok=True)
+t0 = time.time()
+def kaggle(*args):
+    print('$ kaggle', ' '.join(a for a in args if not a.startswith('/')), flush=True)
+    subprocess.run([KG, *args], check=True)
+for d in SOURCES['datasets']:
+    kaggle('datasets', 'download', d, '-p', str(IN / d.split('/')[-1]), '--unzip')
+for k in SOURCES['kernels']:
+    pat = r'(pool-env\.tar\.gz|pool-data\.tar|pack\.json)$' if 'pool-env-pack' in k else r'.*(adapter_model\.safetensors|adapter_config\.json|training_meta\.json|\.json|\.tgz)$'
+    kaggle('kernels', 'output', k, '-p', str(IN / k.split('/')[-1]), '--page-size', '200', '--file-pattern', pat)
+for m in SOURCES['models']:
+    owner, model, fw, inst, ver = m.split('/')
+    dst = IN / 'models' / owner / model / fw.lower() / inst / ver
+    kaggle('models', 'instances', 'versions', 'download', f'{owner}/{model}/{fw.lower()}/{inst}/{ver}', '-p', str(dst), '--untar')
+if SOURCES['competition']:  # only tasks.jsonl + sandbox wheels/, archived by the ozdogant/comp-subset CPU kernel
+    kaggle('kernels', 'output', 'ozdogant/comp-subset', '-p', str(IN / '_comp'), '--page-size', '200', '--file-pattern', r'^comp-subset\.tgz$')
+    with tarfile.open(IN / '_comp' / 'comp-subset.tgz') as tf:
+        tf.extractall(IN, filter='data')
+print(subprocess.run(['nvidia-smi', '-L'], capture_output=True, text=True).stdout)
+print('inputs ready in', round(time.time() - t0), 's |', sorted(p.name for p in IN.iterdir()), flush=True)'''
+
+upload = r'''import json, subprocess, shutil
+from pathlib import Path
+up = Path('/kaggle/working/_upload'); shutil.rmtree(up, ignore_errors=True); up.mkdir()
+for n in OUTPUTS:
+    shutil.copy(Path('/kaggle/working') / n, up / n)
+user = os.environ['KAGGLE_USERNAME']
+(up / 'dataset-metadata.json').write_text(json.dumps({'title': DATASET, 'id': f'{user}/{DATASET}',
+                                                      'licenses': [{'name': 'CC-BY-4.0'}]}))
+exists = subprocess.run([KG, 'datasets', 'status', f'{user}/{DATASET}'], capture_output=True, text=True).returncode == 0
+cmd = [KG, 'datasets', 'version', '-p', str(up), '-m', 'colab run'] if exists else [KG, 'datasets', 'create', '-p', str(up)]
+r = subprocess.run(cmd, capture_output=True, text=True)
+print(r.stdout[-800:], r.stderr[-800:])
+assert r.returncode == 0, 'upload failed; download the files from /kaggle/working instead'
+print('uploaded', OUTPUTS, 'to private dataset', f'{user}/{DATASET}')'''
+
+cells = []
+for c in nb["cells"]:
+    src = c["source"] if isinstance(c["source"], str) else "".join(c["source"])
+    if c["cell_type"] == "code":
+        old = "assert gpus.count('L4') == 4, 'need 4x L4 (the scorer machine); wrong accelerator, stopping before any work'"
+        if old in src:
+            src = src.replace(old, "assert gpus.strip(), 'no GPU: Runtime > Change runtime type'  # Colab: one GPU, tensor parallel 1")
+        pinned = "subprocess.run([sys.executable, '-m', 'pip', 'install', '-q', '--no-deps', '--force-reinstall', *wheels], check=True)"
+        if pinned in src:
+            src = src.replace(pinned, "subprocess.run([sys.executable, '-m', 'pip', 'install', '-q', *wheels], check=False)  # Colab: missing deps from PyPI\n" + pinned)
+    cells.append({"cell_type": c["cell_type"], "metadata": {}, "source": src,
+                  **({"outputs": [], "execution_count": None} if c["cell_type"] == "code" else {})})
+intro = (f"# {A.src.name} (Colab)\nBuilt by `kaggle/colab/build.py` from `{A.src}`. Training-pool data generation only.\n\n"
+         "1. Runtime > Change runtime type > **A100 GPU**.\n2. Secrets (key icon): `KAGGLE_USERNAME`, `KAGGLE_KEY`, "
+         "notebook access on.\n3. Runtime > **Run all**; keep this tab open until the last cell prints `uploaded`.")
+out_nb = {"nbformat": 4, "nbformat_minor": 5,
+          "metadata": {"kernelspec": {"name": "python3", "display_name": "Python 3"}, "language_info": {"name": "python"},
+                       "accelerator": "GPU", "colab": {"gpuType": "A100", "provenance": []}},
+          "cells": [{"cell_type": "markdown", "metadata": {}, "source": intro},
+                    {"cell_type": "code", "metadata": {}, "source": prelude, "outputs": [], "execution_count": None},
+                    *cells[1:],
+                    {"cell_type": "code", "metadata": {}, "source": upload, "outputs": [], "execution_count": None}]}
+dest = ROOT / "kaggle" / "colab" / f"{A.src.name}.ipynb"
+dest.write_text(json.dumps(out_nb, indent=1))
+print("wrote", dest, "| sources", {k: (len(v) if isinstance(v, list) else v) for k, v in SOURCES.items()}, "| dataset", A.dataset)
