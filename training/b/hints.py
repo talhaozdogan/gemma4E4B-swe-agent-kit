@@ -146,7 +146,7 @@ def validate_hint(hint, task: dict, seen: str, require_check: bool = True) -> st
         return "no_check"
     if HINDSIGHT.search(hint):
         return "mentions_hindsight"
-    if LINE_NO.search(hint):
+    if any(m.group(0) not in (task.get("problem_statement") or "") for m in LINE_NO.finditer(hint)):  # L027 in the issue is a rule code
         return "line_number"
     if NEW_TESTS.search(hint):
         return "mentions_hindsight"
@@ -372,30 +372,36 @@ def hint_task(iid, item, a, budget, key, stats):
         val = validate_hint(hint, item["task"], item["seen"])
         audit = None
         if val == "ok" and not a.no_audit:
-            areq = dict(base, max_tokens=12000, messages=[
+            areq = dict(base, max_tokens=24000, messages=[
                 {"role": "system", "content": AUDIT_SYSTEM},
                 {"role": "user", "content": item["audit_ctx"] + f"\n\nHINT:\n{hint}\n\nReturn the JSON audit."}])
             if a.mock:
                 areq["mock_response"] = json.dumps({"correct": True, "actionable": True, "behaviour_check": True,
                                                     "no_leak": True, "verdict": "accept", "reason": ""})
-            aresp, ausd = _complete(areq, budget, key)
-            if aresp is None:
-                if ausd is None:
-                    return
-                audit, val = {"error": ausd}, "audit_error"
-            else:
+            for _try in range(2):  # an audit whose JSON does not come back (thinking ran out) is asked again
+                aresp, ausd = _complete(areq, budget, key)
+                if aresp is None:
+                    if ausd is None:
+                        return
+                    audit, val = {"error": ausd}, "audit_error"
+                    break
                 usd_total += ausd
-                audit = judge.parse_verdict(convert.response_message(aresp).get("content") or "") or {}
-                ok = audit.get("verdict") == "accept" and all(audit.get(x) is True for x in
-                                                              ("correct", "actionable", "behaviour_check", "no_leak"))
-                val = "ok" if ok else "audit_reject"
+                atext = convert.response_message(aresp).get("content") or ""
+                audit = judge.parse_verdict(atext) or {}
+                if audit.get("verdict") in ("accept", "reject"):
+                    ok = audit.get("verdict") == "accept" and all(audit.get(x) is True for x in
+                                                                  ("correct", "actionable", "behaviour_check", "no_leak"))
+                    val = "ok" if ok else "audit_reject"
+                    break
+                fin = ((aresp.get("choices") or [{}])[0] or {}).get("finish_reason")
+                audit, val = {"error": "unparsed", "finish_reason": fin, "raw": atext[:1500]}, "audit_error"
         attempts.append({"hint": hint, "validation": val, "audit": audit, "usage": resp.get("usage"),
                          "reasoning_chars": len(bcore.thought_of(convert.response_message(resp)))})
         rec = {"instance_id": iid, "hint": hint, "validation": val, "audit": audit, "attempts": attempts,
                "model": a.model, "usd": round(usd_total, 6), "raw": text[:5000],
                **({"previous": {k2: prev_rec.get(k2) for k2 in ("hint", "validation", "attempts", "usd", "manual_reason")}}
                   if prev_rec.get("hint") else {})}
-        if val == "ok" or k == a.attempts - 1:
+        if val in ("ok", "audit_error") or k == a.attempts - 1:  # audit_error: no verdict on the hint, keep it
             break
         reason = (audit or {}).get("reason") if val == "audit_reject" else WHY.get(val, f"it failed a check ({val})")
         msgs = msgs + [{"role": "assistant", "content": text},
@@ -478,13 +484,25 @@ def main() -> int:
         return stage(a)
     if a.manual:
         marks = json.loads(a.manual.read_text())
-        for iid, reason in marks.items():
+        for iid, verdict in marks.items():
             f = a.out / f"{iid}.json"
             r = json.loads(f.read_text())
-            r.setdefault("validation_history", []).append({"was": r.get("validation"), "now": "manual_reject"})
-            r.update(validation="excluded" if reason.startswith("EXCLUDE") else "manual_reject", manual_reason=reason)
+            if isinstance(verdict, dict):  # {"accept": why, "hint_prefix": ...}: a reviewer accepts one teacher attempt
+                cands = {x["hint"] for rec in (r, r.get("previous") or {}) for x in rec.get("attempts") or []
+                         if isinstance(x.get("hint"), str) and x["hint"].startswith(verdict["hint_prefix"])}
+                assert len(cands) == 1, f"{iid}: {len(cands)} attempts start with that prefix"
+                hint = cands.pop()
+                r.setdefault("validation_history", []).append({"was": r.get("validation"), "now": "ok", "by": "reviewer"})
+                r.update(hint=hint, validation="ok", manual_accept=verdict["accept"])
+                r.pop("hint_original", None)
+                r.pop("manual_reason", None)
+            else:
+                now = "excluded" if verdict.startswith("EXCLUDE") else "manual_reject"
+                r.setdefault("validation_history", []).append({"was": r.get("validation"), "now": now})
+                r.update(validation=now, manual_reason=verdict)
+                r.pop("manual_accept", None)
             f.write_text(json.dumps(r))
-        print(f"marked {len(marks)} hints manual_reject in {a.out}")
+        print(f"applied {len(marks)} reviewer verdicts in {a.out}")
         return 0
     items = load_items(a)
     chars = sum(len(SYSTEM) + len(x["prompt"]) for x in items.values())
@@ -504,7 +522,7 @@ def main() -> int:
             r = json.loads(f.read_text()) if f.exists() else {}
             if "hint" not in r:
                 continue
-            if r.get("validation") in ("manual_reject", "excluded"):  # a reviewer's verdict always stands
+            if r.get("validation") in ("manual_reject", "excluded") or r.get("manual_accept"):  # reviewer verdicts stand
                 stats[r["validation"]] = stats.get(r["validation"], 0) + 1
                 continue
             orig = r.get("hint_original", r["hint"])
