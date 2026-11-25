@@ -42,6 +42,7 @@ forum post: re-verify against the official pages or the wheelhouse source before
 | LoRA serving | --max-loras 8 --max-lora-rank 128; rank-16 adapter serves on wheelhouse v28 (vLLM 0.19.1) | https://www.kaggle.com/competitions/gemma-4-developer-agent/discussion/744331 | 2026-10-26 |
 | Submissions | 1 per day; 2 finals | Peoplerepabulic (unofficial) | 2026-10-26 |
 | Open-source models for distillation | Allowed: user read rules section 2.6 on the official rules page | user report | 2026-10-27 |
+| DeepSeek V4 Pro licence | Open weights, MIT (repository and weights): deepseek-ai/DeepSeek-V4-Pro (preview, HF release 2026-04-23) and DeepSeek-V4-Pro-0813 (the release; the API's pricing page names DeepSeek-V4-Pro-0813 as the served version). Training data not published, so open-weight rather than fully open-source | https://huggingface.co/deepseek-ai/DeepSeek-V4-Pro-0813 · https://dell.huggingface.co/models/deepseek-ai/DeepSeek-V4-Pro · https://api-docs.deepseek.com/quick_start/pricing | 2026-11-25 |
 | External data/tools | "publicly available to all participants at no/minimal cost"; winners deliver training + inference code and environment description; OSI licence | https://github.com/sweeden-ttu/developer-agent (summary of rules 2.5, 2.6, 2.8) | 2026-10-27 |
 
 ## Harness (official: HARNESS_README.md and wheel source, swegemma 0.2.11 / adk-submission 0.2.13)
