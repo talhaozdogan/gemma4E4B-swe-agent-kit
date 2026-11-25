@@ -130,10 +130,15 @@ out_nb = {"nbformat": 4, "nbformat_minor": 5,
                     {"cell_type": "code", "metadata": {}, "source": prelude, "outputs": [], "execution_count": None},
                     *cells[1:],
                     {"cell_type": "code", "metadata": {}, "source": upload, "outputs": [], "execution_count": None}]}
+# Colab mounts /kaggle/input read-only (its own Kaggle integration): the same layout lives under /content/kaggle
+for c in out_nb["cells"]:
+    if c["cell_type"] == "code":
+        c["source"] = c["source"].replace("/kaggle/input", "/content/kaggle/input").replace("/kaggle/working", "/content/kaggle/working")
 here = ROOT / "kaggle" / "colab" / A.src.name
 here.mkdir(parents=True, exist_ok=True)
 dest = here / "notebook.ipynb"
 dest.write_text(json.dumps(out_nb, indent=1))
+(here / "cells.json").write_text(json.dumps([c["source"] for c in out_nb["cells"] if c["cell_type"] == "code"]))
 (here / "kernel-metadata.json").write_text(json.dumps({
     "id": f"ozdogant/{A.src.name}-colab", "title": f"{A.src.name}-colab", "code_file": "notebook.ipynb",
     "language": "python", "kernel_type": "notebook", "is_private": True, "enable_gpu": False, "enable_tpu": False,
