@@ -97,6 +97,21 @@ h5 = ("Grep for \"Generating comment for PR\" to find process_pr; `grep -n 'def 
       "'src/a/b.py' and `pytest tests/test_x.py`; grep 'if not field_meta.children'; the 'Type[' guard; 'BlobWriter'.")
 check("hint literals", sorted(C.hint_literals(h5, exclude="the error says Cannot parse")),
       ["Generating comment for PR", "if not field_meta.children"])
+check("apostrophes are not quotes", sorted(C.hint_literals("re-read that module's import lines; the repository's "
+                                                            "provider tests and the issue's snippet")), [])
+check("span between two different quotes", sorted(C.hint_literals("use `os.fspath(p)`, whose signature is `x`; a "
+                                                                  "``` fence ` that creates a result in `y`")), ["os.fspath(p)"])
+check("a method fragment is a literal; '. Check:' is not", sorted(C.hint_literals(
+      "remove the extra `.take(indices_native)` there`. Check: invoking the CLI with`")), [".take(indices_native)"])
+check("two plain words are not a literal", sorted(C.hint_literals("grep 'in translation' and 'test fragility'")), [])
+check("a dotted name no name rule covers", sorted(C.hint_literals("grep `Json.__args__` under the package")),
+      ["Json.__args__"])
+g6 = C.HintGuard("the error is raised in `Splitter.split`; assign `self.expand_all` there", issue="add expand_all")
+check("dotted name not composable yet", g6.unseen_literals({"content": "it is in Splitter.split"}, "SYS"),
+      ["Splitter.split"])
+check("dotted name from seen parts", g6.unseen_literals({"content": "Splitter.split"}, "class Splitter: def split"), [])
+check("self.<a name from the issue>", g6.unseen_literals({"content": "self.expand_all = expand_all"}, "add expand_all"),
+      [])
 g5 = C.HintGuard(h5, issue="push on a tag crashes")
 grep_call = {"role": "assistant", "content": "", "tool_calls": [{"function": {"name": "run_command", "arguments":
              '{"command": "grep -rn \\"Generating comment for PR\\" coverage_comment/"}'}}]}

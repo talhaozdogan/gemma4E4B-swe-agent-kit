@@ -181,7 +181,8 @@ def has_name(name: str, text: str) -> bool:
 # an error or comment text, a code fragment ('if not field_meta.children'). Each quote kind on its own, so a string
 # nested in a backticked command counts too. Commands, paths, bare names and short or one-word strings are left to
 # the other rules (E4B composes "pytest <a path it has seen>" or "def <a name from the issue>" itself).
-_QUOTED = (re.compile(r"`([^`\n]{4,})`"), re.compile(r"'([^'\n]{4,})'"), re.compile(r"\"([^\"\n]{4,})\""))
+_QUOTED = (re.compile(r"`([^`\n]{4,})`"), re.compile(r"(?<!\w)'([^'\n]{4,})'(?!\w)"),  # an apostrophe (module's) is
+           re.compile(r"(?<!\w)\"([^\"\n]{4,})\"(?!\w)"))                                # not a quote
 _COMMAND = re.compile(r"^(?:pytest|python3?|find|grep|git|ls|cat|sed|head|tail|cd|echo|printf|pip|def|class|import|"
                       r"from|return)\b")
 
@@ -191,12 +192,18 @@ def _norm(s: str) -> str:
 
 
 def hint_literals(hint: str, exclude: str = "") -> set[str]:
-    """Quoted strings of the hint (2+ words, 10+ characters) that are not commands, paths or bare names and that
-    `exclude` (the issue, the system prompt) does not contain."""
+    """Quoted strings of the hint (10+ characters; 2+ words, or 3+ for plain prose such as an error message) that
+    are not commands, paths or bare names and that `exclude` (the issue, the system prompt) does not contain."""
     ex = _norm(exclude).lower()
     out = set()
-    for v in (_norm(m) for rx in _QUOTED for m in rx.findall(hint or "")):
-        if (len(v) < 10 or _COMMAND.match(v) or re.fullmatch(r"[\w./*-]+", v)
+    # a span that starts or ends with a space or with punctuation lies between two different quotes ("`a` and `b`"
+    # read as " and "): prose, not a quoted string
+    raw = [m for rx in _QUOTED for m in rx.findall(hint or "")]
+    for v in (_norm(m) for m in raw if not (m[0].isspace() or m[-1].isspace() or m[0] in ",;:)]}—–"
+                                            or (m[0] == "." and not m[1:2].isalpha()))):  # ".take(x)" is code
+        bare = re.fullmatch(r"[\w./*-]+", v) and ("/" in v or hint_names(v))  # a path or a name: the name rule's job
+        prose = re.fullmatch(r"[A-Za-z' -]+", v)  # two plain words ("in translation") also occur in E4B's own text
+        if (len(v) < 10 or _COMMAND.match(v) or bare or (prose and len(v.split()) < 3)
                 or len(re.findall(r"[A-Za-z]{2,}", v)) < 2 or v.lower() in ex):
             continue
         out.add(v)
@@ -247,7 +254,12 @@ class HintGuard:
             except ValueError:
                 parts.append(args)
         text, low = _norm(" ".join(parts)), _norm(seen).lower()
-        return sorted(v for v in self.literals if v in text and v.lower() not in low)
+
+        def shown(v: str) -> bool:
+            if re.fullmatch(r"[\w.*-]+", v):  # a dotted name (Splitter.split): E4B composes it from parts it has seen
+                return all(p in ("self", "cls") or has_name(p, seen) for p in v.split(".") if p.strip("_*-"))
+            return v.lower() in low
+        return sorted(v for v in self.literals if v in text and not shown(v))
 
     def copies(self, text: str) -> set[str]:
         return self.grams & ngrams(text) if self.grams else set()
