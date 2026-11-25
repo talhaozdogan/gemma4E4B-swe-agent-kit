@@ -882,3 +882,8 @@ scorer-like env differs). Decision: no change to the screening plan; keep public
   ozdogant/b-rollout-px (91 tasks, x packs, --hours 2.0) pushed 07:44 UTC, then b-rollout-py (45, y packs, --hours
   1.5) automatically; ~5 quota h of the user's ~7. Outputs via training/b/fetch_run.py to data/b/p3x, data/b/p3y.
 - Next: judge v2 + hints on their failures (user `!`), hinted round 1, round 2, rows, retrain, eval vs E014.
+- User: use the test-verification version. Data student switched to E019-verify-tests (prompt byte-identical to E022's,
+  E017's caps as all earlier data); final agent = E022 + the new LoRA vs E014. b-rollout-px v1 (E017) was already
+  running at 07:47; the Kaggle MCP is unauthenticated and the CLI has no cancel, so the user cancels it in the UI; a
+  background job then pushes px v2 (E019) and py (E019). If v1 completes instead, its E017 runs are kept (no double
+  spend) and only py uses E019.
