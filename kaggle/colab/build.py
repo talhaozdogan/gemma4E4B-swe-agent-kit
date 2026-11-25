@@ -59,8 +59,9 @@ else:
 if _user:
     os.environ['KAGGLE_USERNAME'] = _user
 print('kaggle credentials:', 'API token' if _tok else 'username + key', flush=True)
-_r = subprocess.run([sys.executable, '-m', 'pip', 'install', '-q', 'kaggle==2.2.5'], capture_output=True, text=True)
-assert _r.returncode == 0, (_r.stdout + _r.stderr)[-2000:]
+for _args in (['kaggle==2.2.5', 'kagglesdk==0.1.38'], ['--force-reinstall', '--no-deps', 'kagglesdk==0.1.38']):
+    _r = subprocess.run([sys.executable, '-m', 'pip', 'install', '-q', *_args], capture_output=True, text=True)
+    assert _r.returncode == 0, (_r.stdout + _r.stderr)[-2000:]  # an older Colab image ships an old kagglesdk
 KG = shutil.which('kaggle') or str(Path(sys.executable).parent / 'kaggle')
 IN, WORK = Path('/kaggle/input'), Path('/kaggle/working')
 IN.mkdir(parents=True, exist_ok=True); WORK.mkdir(parents=True, exist_ok=True)
