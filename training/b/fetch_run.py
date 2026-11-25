@@ -38,17 +38,19 @@ def main() -> int:
             assert not bad, f"unexpected members: {bad[:5]}"
             dest.mkdir(parents=True, exist_ok=True)
             tf.extractall(dest, filter="data")
-    run = dest / "student"
-    rows = [json.loads(l) for l in (run / "results.jsonl").read_text().splitlines() if l.strip()]
-    ran = [r for r in rows if not r.get("skipped")]
-    res = sum(bool(r.get("resolved")) for r in ran)
-    logs = {p.stem for p in (run / "requests").glob("*.jsonl")}
-    prov = json.loads((run / "provenance.json").read_text()) if (run / "provenance.json").exists() else {}
-    print(f"{a.tag}: resolved {res}/{len(ran)} ran ({res / max(1, len(ran)):.0%}) | skipped {len(rows) - len(ran)} "
-          f"(hang {sum(bool(r.get('hang')) for r in rows)}) | ended_by {dict(Counter(r.get('ended_by') for r in ran))}")
-    print(f"request logs {len(logs)}; ran without a log {sum(r['instance_id'] not in logs for r in ran)}; "
-          f"llm_calls==0 {sum(1 for r in ran if not r.get('llm_calls'))} | session {prov.get('session_h')} h | "
-          f"server restarts {len(prov.get('server_restarts', []))}")
+    top = dest / "student"  # one run, or one dir per arm (hinted re-runs: student/hinted, student/plain)
+    prov = json.loads((top / "provenance.json").read_text()) if (top / "provenance.json").exists() else {}
+    arms = [top] if (top / "results.jsonl").exists() else sorted(d for d in top.iterdir() if (d / "results.jsonl").exists())
+    for run in arms:
+        rows = [json.loads(l) for l in (run / "results.jsonl").read_text().splitlines() if l.strip()]
+        ran = [r for r in rows if not r.get("skipped")]
+        res = sum(bool(r.get("resolved")) for r in ran)
+        logs = {p.stem for p in (run / "requests").glob("*.jsonl")}
+        print(f"{a.tag}/{run.name}: resolved {res}/{len(ran)} ran ({res / max(1, len(ran)):.0%}) | skipped {len(rows) - len(ran)} "
+              f"(hang {sum(bool(r.get('hang')) for r in rows)}) | ended_by {dict(Counter(r.get('ended_by') for r in ran))}")
+        print(f"request logs {len(logs)}; ran without a log {sum(r['instance_id'] not in logs for r in ran)}; "
+              f"llm_calls==0 {sum(1 for r in ran if not r.get('llm_calls'))} | session {prov.get('session_h')} h | "
+              f"server restarts {len(prov.get('server_restarts', []))}")
     return 0
 
 

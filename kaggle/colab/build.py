@@ -154,6 +154,12 @@ out_nb = {"nbformat": 4, "nbformat_minor": 5,
                     {"cell_type": "code", "metadata": {}, "source": prelude, "outputs": [], "execution_count": None},
                     *cells[1:],
                     {"cell_type": "code", "metadata": {}, "source": upload, "outputs": [], "execution_count": None}]}
+# One session can run several notebooks: unpack only this run's packs, not every pack already downloaded
+for c in out_nb["cells"]:
+    if c["cell_type"] == "code" and "glob.glob('/kaggle/input/**/pool-env.tar.gz', recursive=True)" in c["source"]:
+        c["source"] = c["source"].replace("sorted(glob.glob('/kaggle/input/**/pool-env.tar.gz', recursive=True))",
+                                          "sorted(p for p in glob.glob('/kaggle/input/**/pool-env.tar.gz', recursive=True) "
+                                          "if Path(p).parent.name in {k.split('/')[-1] for k in SOURCES['kernels']})")
 # Colab mounts /kaggle/input read-only (its own Kaggle integration): the same layout lives under /content/kaggle
 for c in out_nb["cells"]:
     if c["cell_type"] == "code":
