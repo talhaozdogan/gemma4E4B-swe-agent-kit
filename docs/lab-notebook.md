@@ -920,3 +920,14 @@ scorer-like env differs). Decision: no change to the screening plan; keep public
 - Batch 4 done: pool-env-pack-z-s1 16/62, -s2 22/60, -s3 18/61 valid = 56/183 (31%; one candidate dropped at
   selection), data/pool/select4-y22/valid-ids.txt. Pool for the data round: 154 + 91 + 45 + 56 = 346 tasks (23 held
   out). b-rollout-px still running at 09:47 UTC; E021 public still pending; Colab smoke not uploaded yet.
+
+## 2026-11-25 x first runs done; all pool tasks merged; yz first runs pushed
+
+- ozdogant/b-rollout-px v3 (E019, 91 x tasks, DeepSeek-failed): 5/91 resolved (5%), 10 sandbox_error, 1 time_cap;
+  every ran task logged; 1.34 h session (~2.7 quota h). 76 failed runs for judge + hints.
+- data/b/tasks.jsonl now holds all 346 pool tasks (the 154 + pool/tasks.jsonl from each new pack's pool-data.tar,
+  member-checked; data/pool/packdata/merge_tasks.py; original kept as data/b/tasks-154.jsonl), so judge, hints and
+  convert see the new tasks' gold and test patches.
+- Judge v2 + hints v3 dry runs on p3x with --teacher flash: 76 runs, judge ~$0.69, hints + audit ~$0.66 off-peak.
+- User: 8 Kaggle h left this week, Colab not connecting for now. ozdogant/b-rollout-pyz v1 (E019, the 45 batch-3 +
+  56 batch-4 tasks, six y/z packs, ~25 GB unpacked) pushed 10:44 UTC (~3 quota h).
