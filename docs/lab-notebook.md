@@ -917,3 +917,6 @@ scorer-like env differs). Decision: no change to the screening plan; keep public
   dependencies before the pinned --no-deps install. Output: a private dataset (fetch_run.py --dataset).
   GPU: A100 expected most credit-efficient for decoding (bandwidth ~5x an L4 at ~2.5x the credits; T4 likely cannot
   run the w4a16 Marlin kernels). Smoke test: kaggle/colab/b-colab-smoke.ipynb (10 y tasks, E019, small packs).
+- Batch 4 done: pool-env-pack-z-s1 16/62, -s2 22/60, -s3 18/61 valid = 56/183 (31%; one candidate dropped at
+  selection), data/pool/select4-y22/valid-ids.txt. Pool for the data round: 154 + 91 + 45 + 56 = 346 tasks (23 held
+  out). b-rollout-px still running at 09:47 UTC; E021 public still pending; Colab smoke not uploaded yet.
