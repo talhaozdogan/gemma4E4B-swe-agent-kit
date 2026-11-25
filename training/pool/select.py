@@ -90,6 +90,8 @@ def main() -> int:
     ap.add_argument("--out", type=Path, default=ROOT / "data" / "pool" / "select")
     ap.add_argument("--exclude", type=Path, action="append", default=[], help="ids.txt of earlier batches")
     ap.add_argument("--per-repo", type=int, default=1, help="cap per repo, earlier batches included")
+    ap.add_argument("--min-year", type=int, default=2023, help="drop tasks created before this year (2023: fewer "
+                    "PRs a teacher may have memorised; batch 4 relaxes it to 2022 for volume)")
     a = ap.parse_args()
     cand = {c["instance_id"]: c for c in map(json.loads, open(ROOT / "data" / "pool" / "candidates.jsonl"))}
     v1 = pd.read_parquet(a.v1)
@@ -118,7 +120,7 @@ def main() -> int:
         reason = None
         if not PERMISSIVE.search(lic) or COPYLEFT.search(lic):
             reason = "licence"
-        elif int(c["created_at"][:4]) < 2023:
+        elif int(c["created_at"][:4]) < a.min_year:
             reason = "year"
         elif any(not f.endswith(".py") for f in gold_files(s["patch"])):
             reason = "gold_nonpy"
