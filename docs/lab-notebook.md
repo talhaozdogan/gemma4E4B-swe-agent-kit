@@ -1133,3 +1133,10 @@ scorer-like env differs). Decision: no change to the screening plan; keep public
   yes; symbol@5 >= 50%: yes. FAIL. The line waits for the user's decision. Results in eval/results/E023-alternative/step2/.
 - Step 1 mechanics probe built (kaggle/colab/alt_step1_build.py, runner ozdogant/alt-step1-colab; 6 main + 3
   no-submit pool tasks, one L4, gates scaled 2.5); independent of the ranker, not run yet.
+- 2026-11-26 Step 2 v2 (user decision: code-nav search = the localize ranker; kernel v2, 16.5 min, 0 errors, 377
+  tasks): fidelity vs the localize skill's own output: functions identical 100% in every split, files identical 100%
+  (tuning, dev) and 99.4% (held-out: 1 task, kedro-4570). Held-out 168: file@1/@3/@5 0.64/0.82/0.88, symbol@1/@3/@5
+  0.39/0.57/0.64 (full reports 104: file@5 0.96, symbol@5 0.72; thin PR descriptions 64: 0.75, 0.50). Dev 31: file@5
+  0.65, symbol@5 0.55 (code-nav v1 tuned had 0.74 / 0.48 on dev; 31 tasks from 4 repos). Grep held-out file@5 0.66.
+  Stop rule as amended by the user: beats grep yes, symbol@5 >= 50% yes; "beats localize" is moot (same ranker).
+  Results eval/results/E023-alternative/step2-v2/. Next: Step 1 (alt-step1 cells carry this code-nav).
