@@ -73,9 +73,9 @@ body = body.replace(old_ids, (
     "(W / 'ids-main.txt').write_text(''.join(i + '\\n' for i in IDS_MAIN))\n"
     "(W / 'ids-nosubmit.txt').write_text(''.join(i + '\\n' for i in IDS_NS))\n"
     "print('main tasks', IDS_MAIN, '| nosubmit tasks', IDS_NS, flush=True)"))
+body = body[:body.index("if HINTS:")].rstrip()  # the template's hinted-rerun block: E023 has no hints, so it is cut
 cell3 = "\n".join([h[0], "FILES = " + repr(FILES), "FILES_NS = " + repr(FILES_NS), "ADAPTER = None",
                    "FALLBACK_FILES = None", "PROBE_DATA = ''", "IDS = None", "ARMS = ['main', 'nosubmit']",
-                   "HINTS = None",
                    "PROVENANCE = {'kind': 'E023 alternative Step 1 mechanics probe', 'student_arm': 'E023-alternative', "
                    f"'time_scale': {a.scale}, 'arms': ['main', 'nosubmit']}}", body,
                    "B2 = W / 'bundle-nosubmit'",
