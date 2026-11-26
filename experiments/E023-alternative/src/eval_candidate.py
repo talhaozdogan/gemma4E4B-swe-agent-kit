@@ -102,20 +102,11 @@ def syntax_errors(repo, hunks):
     return errs[:6]
 
 
-def run_tests(repo, tests, budget):
-    files, k = [], None
-    for t in tests:
-        parts = t.split()
-        if parts:
-            files.append(parts[0])
-        if "-k" in parts and parts.index("-k") + 1 < len(parts):
-            k = parts[parts.index("-k") + 1]
-    if not files:
-        return {"passed": 0, "total": 0, "timed_out": False, "seconds": 0.0, "tail": "(no tests listed in the packet)"}
+def _pytest(repo, files, k, budget):
     cmd = [sys.executable, "-m", "pytest", "-q", "--maxfail=3", "-p", "no:cacheprovider", *files] + (["-k", k] if k else [])
     t0, timed_out = time.time(), False
     try:
-        r = subprocess.run(cmd, cwd=repo, capture_output=True, text=True, timeout=budget)
+        r = subprocess.run(cmd, cwd=repo, capture_output=True, text=True, timeout=max(1.0, budget))
         out = (r.stdout or "") + (r.stderr or "")
     except subprocess.TimeoutExpired as e:
         timed_out = True
@@ -127,8 +118,38 @@ def run_tests(repo, tests, budget):
     if timed_out or not counts:  # progress characters of -q output
         prog = "".join(l.split(" [")[0] for l in out.splitlines() if re.fullmatch(r"[.FEsxX]+(\s+\[\s*\d+%\])?", l.strip()))
         passed, total = prog.count("."), prog.count(".") + prog.count("F") + prog.count("E")
+    return {"passed": passed, "total": total, "timed_out": timed_out, "tail": out[-1500:], "cmd": " ".join(cmd[3:])}
+
+
+def run_tests(repo, tests, budget):
+    """The packet test entries ('file' or 'file -k name'), within one shared budget. Files without a filter run in one
+    batch; a file with -k runs on its own, because pytest applies -k to every file on the command line (Step 1 run 2:
+    'test_application.py -k get_default_logging_config' plus test_configurable.py selected nothing: 0/0). A -k that
+    selects nothing falls back to the whole file."""
+    entries = []
+    for t in tests:
+        parts = t.split()
+        if parts:
+            k = parts[parts.index("-k") + 1] if "-k" in parts and parts.index("-k") + 1 < len(parts) else None
+            entries.append((parts[0], k))
+    if not entries:
+        return {"passed": 0, "total": 0, "timed_out": False, "seconds": 0.0, "tail": "(no tests listed in the packets)"}
+    plain = [f for f, k in entries if not k]
+    runs = ([(plain, None)] if plain else []) + [([f], k) for f, k in entries if k]
+    t0, passed, total, timed_out, tails, cmds = time.time(), 0, 0, False, [], []
+    for files, k in runs:
+        left = budget - (time.time() - t0)
+        if left < 1:
+            timed_out = True
+            break
+        r = _pytest(repo, files, k, left)
+        if k and r["total"] == 0 and not r["timed_out"] and budget - (time.time() - t0) >= 1:
+            r = _pytest(repo, files, None, budget - (time.time() - t0))
+        passed, total, timed_out = passed + r["passed"], total + r["total"], timed_out or r["timed_out"]
+        tails.append(r["tail"])
+        cmds.append(r["cmd"])
     return {"passed": passed, "total": total, "timed_out": timed_out, "seconds": round(time.time() - t0, 1),
-            "tail": out[-1500:], "cmd": " ".join(cmd[3:])}
+            "tail": "\n".join(tails)[-1500:], "cmd": " ; ".join(cmds)}
 
 
 def degenerate(hunks, spans):
@@ -181,11 +202,11 @@ def main() -> int:
         return 0
     repo, stage = S.repo(), st.get("active_stage") or ""
     if not stage.startswith("patcher") or st.get("armed_stage") != stage:
-        S.safe_reset()
+        S.apply_best()  # the unarmed edits go; the best recorded candidate (or the original code) stays
         S.event(st, "unarmed_eval", stage=stage, armed=st.get("armed_stage"))
         S.save(st)
         name = stage if stage.startswith("patcher") else "patcher_<k>"
-        print(f"ERROR: Call enter_{name}.py first — your edits were discarded and the workspace reset.")
+        print(f"ERROR: Call enter_{name}.py first — your edits were discarded.")
         return 0
     k = int(stage.split("_")[1])
     _, used = S.target_packet(S.TARGET[stage])
@@ -215,14 +236,19 @@ def main() -> int:
         hunks = parse_diff(diff)
     syntax_ok = not errs
     budget = min(S.TEST_BUDGET[stage], max(5, S.TAIL * S.TIME_SCALE - S.elapsed()))
-    tests = tgt.get("tests") or []
-    tr = run_tests(repo, tests, budget) if syntax_ok else {"passed": 0, "total": 0, "timed_out": False, "seconds": 0,
-                                                          "tail": "(tests not run: syntax errors)"}
+    tests = S.test_set(st)  # the same tests for every candidate: Target A's and Target B's
+    late = S.past_deadline()  # recorded untested: it can still win when nothing else was recorded
+    if not syntax_ok:
+        tr = {"passed": 0, "total": 0, "timed_out": False, "seconds": 0, "tail": "(tests not run: syntax errors)"}
+    elif late:
+        tr = {"passed": 0, "total": 0, "timed_out": False, "seconds": 0, "tail": "(tests not run: past the patching deadline)"}
+    else:
+        tr = run_tests(repo, tests, budget)
     pen, why = degenerate(hunks, tgt.get("spans") or {})
     cand = {"k": k, "stage": stage, "target": used, "syntax_ok": syntax_ok, "clean_files_ok": not prot,
             "existing_pytest_passed": tr["passed"], "existing_pytest_total": tr["total"],
             "tests_timed_out": tr["timed_out"], "test_seconds": tr["seconds"], "test_budget": round(budget, 1),
-            "test_cmd": tr.get("cmd"), "guard_tests_ok": True, "bug_tests_passed": 0, "degenerate_penalty": pen,
+            "test_cmd": tr.get("cmd"), "test_set": tests, "tests_skipped_late": late, "guard_tests_ok": True, "bug_tests_passed": 0, "degenerate_penalty": pen,
             "degenerate_why": why, "diff_lines": sum(len(h["added"]) + len(h["removed"]) for h in hunks),
             "ast_fingerprint": fingerprint(repo, hunks), "files": [f for f in files if f not in prot],
             "errors": errs, "elapsed": round(S.elapsed(), 1)}
@@ -236,10 +262,10 @@ def main() -> int:
     (S.sdir() / f"cand_{k}_feedback.txt").write_text(fb)
     st["armed_stage"] = None
     st["stage_done"] = True
-    S.safe_reset()
-    S.event(st, "recorded", stage=stage, k=k, tests=f"{tr['passed']}/{tr['total']}", penalty=pen, syntax_ok=syntax_ok)
+    best = S.apply_best()  # the workspace holds the best candidate so far (Step 1 run 2: a cap graded a reset tree)
+    S.event(st, "recorded", best=best, stage=stage, k=k, tests=f"{tr['passed']}/{tr['total']}", penalty=pen, syntax_ok=syntax_ok)
     S.save(st)
-    print(f"RECORDED cand_{k} — output DONE | syntax {'ok' if syntax_ok else 'BROKEN'} | tests {tr['passed']}/"
+    print(f"RECORDED cand_{k} — output DONE{' (untested: past the deadline)' if late else ''} | syntax {'ok' if syntax_ok else 'BROKEN'} | tests {tr['passed']}/"
           f"{tr['total']}{' (timed out)' if tr['timed_out'] else ''} | penalty {pen}")
     return 0
 

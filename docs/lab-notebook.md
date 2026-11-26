@@ -1171,3 +1171,15 @@ scorer-like env differs). Decision: no change to the screening plan; keep public
   B 20/20 beat Target A 0/0, no tests found for A). Report fix: state dirs matched to tasks by repo name and start time
   (HEAD is a fresh sandbox commit). Time on 1×L4 at scale 2.5: main tasks 3.8-12.5 min, about 1.5-5 min at scorer
   speed (estimate). Per the manifest the line stops until the user decides. Outputs eval/results/E023-alternative/step1-run2/.
+- 2026-11-26 E023 fixes after Step 1 run 2 (user: "fix both problems"), alt-step1 v3: (1) empty patch at the time
+  cap: patching ends at the test tail (TAIL x scale); any later patcher skill call returns TIME_UP and applies the best
+  recorded candidate; an armed patcher reaching eval_candidate after the tail is recorded untested; after every
+  RECORDED, time-gate or reserve skip, unarmed eval and finalizer entry the workspace holds the best candidate
+  (select_best's own ranking, shared as alt_state.rank_key/ranked_clusters), so a cap after the first candidate grades
+  it instead of a reset tree. (2) selection over different test sets: every candidate runs Target A's then Target B's
+  tests (deduplicated, at most 4 entries), recorded as test_set. (3) found while fixing: pytest applied a packet's
+  "-k name" to every file on the command line (traitlets-724: 0/0 for all candidates); a filtered file now runs on its
+  own and falls back to the whole file when the filter selects nothing. Patcher prompt: TIME_UP means reply DONE.
+  Report: info fields empty_patch_with_candidates (run 2: 1), deadline_stops, stages_over_15_calls (run 2: 0); the
+  pre-registered PASS formula is unchanged (runaway = >15 calls or the same call 3 times). Skill test 53/53 (new
+  checks fail on the old scripts), official compile OK for both bundles, GO. Next: Step 1 run 3 on the same 9 tasks.

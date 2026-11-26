@@ -17,9 +17,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import alt_state as S  # noqa: E402
 
 
-def key(c):
-    return (c["existing_pytest_passed"], 1 if c.get("guard_tests_ok", True) else 0, c.get("bug_tests_passed") or 0,
-            -c["degenerate_penalty"])
+key = S.rank_key  # one ranking for select_best and the apply_best safety net
 
 
 def main() -> int:
@@ -38,12 +36,7 @@ def main() -> int:
         S.save(st)
         print(f"NO_VALID_CANDIDATE ({len(allc)} recorded, none valid) — nothing applied; call submit_patch.")
         return 0
-    best = max(key(c) for c in cands)
-    top = [c for c in cands if key(c) == best]
-    groups = {}
-    for c in top:
-        groups.setdefault((c["existing_pytest_passed"], c["existing_pytest_total"], c["ast_fingerprint"]), []).append(c)
-    clusters = sorted(groups.values(), key=lambda g: (-len(g), min(c["diff_lines"] for c in g)))
+    clusters = S.ranked_clusters(cands)
     ranking = "Ranking (tests passed/total, penalty, cluster size): " + "; ".join(
         f"cand_{c['k']} {c['existing_pytest_passed']}/{c['existing_pytest_total']} p{c['degenerate_penalty']}"
         for c in sorted(cands, key=key, reverse=True))

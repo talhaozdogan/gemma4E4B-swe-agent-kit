@@ -105,8 +105,8 @@ def main():
     edit(repo, "calc/ops.py", "    return a / b\n", "    if b == 0:\n        return None\n    return a / b\n")
     out = run(repo, "patch-harness", "eval_candidate.py")
     check("eval_candidate records cand_1 with tests run", out.startswith("RECORDED cand_1") and "tests 2/2" in out, out)
-    check("workspace reset after recording", subprocess.run(["git", "diff"], cwd=repo, capture_output=True,
-                                                            text=True).stdout == "", "dirty")
+    check("workspace holds the best candidate after recording", "if b == 0:" in subprocess.run(
+        ["git", "diff"], cwd=repo, capture_output=True, text=True).stdout, "not applied")
 
     out = run(repo, "patch-harness", "enter_patcher_2.py")
     check("patcher_2 gets Target B", "Target B" in out and "ratio_text" in out, out)
@@ -131,8 +131,9 @@ def main():
     (d / "stage_state.json").write_text(json.dumps(st))
     edit(repo, "calc/ops.py", "LIMIT = 10", "LIMIT = 11")
     out = run(repo, "patch-harness", "eval_candidate.py")
-    check("unarmed edit -> ERROR and reset", out.startswith("ERROR: Call enter_patcher_4.py first") and
-          subprocess.run(["git", "diff"], cwd=repo, capture_output=True, text=True).stdout == "", out)
+    dd = subprocess.run(["git", "diff"], cwd=repo, capture_output=True, text=True).stdout
+    check("unarmed edit -> ERROR, edit dropped, best candidate kept", out.startswith("ERROR: Call enter_patcher_4.py first")
+          and "LIMIT = 11" not in dd and "if b == 0:" in dd, out + dd)
 
     b = json.loads((d / "baseline_state.json").read_text())  # time gates: pretend 216 s have passed
     b["task_start_ts"] = time.time() - 216
@@ -207,7 +208,73 @@ def main():
     out = run(repo3, "code-nav", "nav.py", sites="calc/fmt.py::ratio_text")
     check("sites outside a locator -> read, no packet", "def ratio_text" in out and "PACKET" not in out, out)
     d3, _ = state(repo3)
-    for p in (repo.parent, repo2.parent, repo3.parent, d, d2, d3):
+
+    # Step 1 run 2 fixes (2026-11-26)
+    repo4 = make_repo()
+    (repo4 / "tests" / "test_fmt.py").write_text("from calc.fmt import ratio_text\n\n\ndef test_ratio():\n"
+                                                 "    assert ratio_text(4, 2) == '2.00'\n")
+    subprocess.run(["git", "add", "-A"], cwd=repo4)
+    subprocess.run(["git", "-c", "user.email=t@t", "-c", "user.name=t", "commit", "-qm", "fmt test"], cwd=repo4)
+    run(repo4, "patch-harness", "enter_locator_a.py")
+    run(repo4, "code-nav", "nav.py", mode="search", query=issue)
+    run(repo4, "code-nav", "nav.py", mode="write_packet", sites="calc/ops.py::safe_div")
+    run(repo4, "patch-harness", "enter_locator_b.py")
+    run(repo4, "code-nav", "nav.py", mode="write_packet", sites="calc/fmt.py::ratio_text")
+    d4, st4 = state(repo4)
+    ta, tb = st4["targets"]["a"]["tests"], st4["targets"]["b"]["tests"]
+    out = run(repo4, "patch-harness", "enter_patcher_1.py")
+    check("patcher sees the shared test list", "Tests run for every candidate" in out and "tests/test_fmt.py" in out, out)
+    edit(repo4, "calc/ops.py", "    return a / b\n", "    if b == 0:\n        return None\n    return a / b\n")
+    run(repo4, "patch-harness", "eval_candidate.py")
+    c1 = json.loads((d4 / "pool" / "cand_1.json").read_text())
+    check("Target A candidate runs Target B's tests too", "tests/test_fmt.py" in (c1["test_cmd"] or "") and
+          "tests/test_ops.py" in (c1["test_cmd"] or "") and c1["existing_pytest_total"] == 3, json.dumps(c1)[:300] +
+          f" A={ta} B={tb}")
+    run(repo4, "patch-harness", "enter_patcher_2.py")
+    edit(repo4, "calc/fmt.py", "    r = safe_div(a, b)\n", "    r = safe_div(a, b) if b else None\n")
+    run(repo4, "patch-harness", "eval_candidate.py")
+    c2 = json.loads((d4 / "pool" / "cand_2.json").read_text())
+    check("both candidates ran the same tests", c1["test_set"] == c2["test_set"] and c1["test_cmd"] == c2["test_cmd"],
+          f"{c1['test_cmd']} | {c2['test_cmd']}")
+    sys.dont_write_bytecode = True  # no __pycache__/*.pyc in the bundle (the scorer rejects .pyc)
+    sys.path.insert(0, str(BUNDLE / "skills" / "patch-harness" / "scripts"))
+    import eval_candidate as EC
+    r = EC.run_tests(str(repo4), ["tests/test_ops.py -k nomatch_xyz", "tests/test_fmt.py"], 20)
+    check("-k applies to its own file only; no match -> whole file", r["passed"] == 3 and r["total"] == 3, json.dumps(r)[:300])
+    r = EC.run_tests(str(repo4), ["tests/test_ops.py -k test_div", "tests/test_fmt.py"], 20)
+    check("-k keeps its filter on its own file", r["total"] == 2, json.dumps(r)[:300])
+
+    # the dspy-8053 case: a patcher runs past the tail and the finalizer never runs
+    run(repo4, "patch-harness", "enter_patcher_3.py")
+    edit(repo4, "calc/ops.py", "LIMIT = 10", "LIMIT = 12")  # a half-done edit
+    b4 = json.loads((d4 / "baseline_state.json").read_text())
+    b4["task_start_ts"] = time.time() - 256  # past TAIL (255 s at scale 1)
+    (d4 / "baseline_state.json").write_text(json.dumps(b4))
+    out = run(repo4, "code-nav", "nav.py", mode="read_symbol", symbol="calc/ops.py::safe_div")
+    dd = subprocess.run(["git", "diff"], cwd=repo4, capture_output=True, text=True).stdout
+    best = S_best = json.loads((d4 / "pool" / "cand_1.json").read_text())
+    check("past the tail: TIME_UP and the best candidate is in the workspace", out.startswith("TIME_UP") and
+          "LIMIT = 12" not in dd and ("if b == 0:" in dd or "if b else None" in dd), out + dd)
+    out = run(repo4, "patch-harness", "eval_candidate.py")
+    check("eval after TIME_UP -> STAGE_COMPLETE, nothing recorded", out.startswith("STAGE_COMPLETE") and
+          not (d4 / "pool" / "cand_3.json").exists(), out)
+    out = run(repo4, "patch-harness", "enter_patcher_4.py")
+    check("next patcher is gated and the best stays applied", out.startswith("TIME_GATE_SKIP") and ("if b == 0:" in
+          subprocess.run(["git", "diff"], cwd=repo4, capture_output=True, text=True).stdout or "if b else None" in
+          subprocess.run(["git", "diff"], cwd=repo4, capture_output=True, text=True).stdout), out)
+    # an armed patcher that reaches eval_candidate only after the tail: recorded untested
+    d4st = json.loads((d4 / "stage_state.json").read_text())
+    d4st.update(active_stage="patcher_5", armed_stage="patcher_5", stage_done=False)
+    (d4 / "stage_state.json").write_text(json.dumps(d4st))
+    subprocess.run(["git", "checkout", "--", "."], cwd=repo4)
+    edit(repo4, "calc/ops.py", "    return a / b\n", "    return a / b if b else None\n")
+    out = run(repo4, "patch-harness", "eval_candidate.py")
+    c5 = json.loads((d4 / "pool" / "cand_5.json").read_text()) if (d4 / "pool" / "cand_5.json").exists() else {}
+    check("late eval records the candidate untested", out.startswith("RECORDED cand_5") and c5.get("tests_skipped_late")
+          and c5.get("existing_pytest_total") == 0, out)
+    dd = subprocess.run(["git", "diff"], cwd=repo4, capture_output=True, text=True).stdout
+    check("a tested candidate still outranks the untested one", "a / b if b else None" not in dd, dd)
+    for p in (repo.parent, repo2.parent, repo3.parent, repo4.parent, d, d2, d3, d4):
         shutil.rmtree(p, ignore_errors=True)
     print("ALL OK" if not FAILED else f"{len(FAILED)} FAILED: {FAILED}")
     return 1 if FAILED else 0

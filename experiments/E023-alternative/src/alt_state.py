@@ -141,10 +141,69 @@ def guard(st: dict, script: str):
     """For every non-enter skill call: the FINAL lock, then the stage_done short-circuit. Returns a message or None."""
     if final() is not None and script not in ("select_best", "choose"):
         return locked_msg(st)
+    stage = st.get("active_stage") or ""
+    if stage.startswith("patcher") and script != "eval_candidate" and past_deadline():
+        if not st.get("stage_done"):  # Step 1 run 2 (dspy-8053): a patcher ran past the tail and the cap hit
+            st.update(stage_done=True, armed_stage=None)  # before the finalizer, grading a reset (empty) workspace
+            event(st, "deadline", stage=stage, applied=apply_best())
+        return deadline_msg(stage)
     if st.get("stage_done"):
         return (f'STAGE_COMPLETE ({st.get("active_stage")}) — DO NOT CALL TOOLS, REPLY WITH TEXT "DONE" NOW. '
                 "(A new stage must call its own enter script first.)")
     return None
+
+
+def past_deadline() -> bool:
+    """Patching ends at the test tail (TAIL, scaled): the rest of the 5 minutes is the finalizer's."""
+    return elapsed() >= TAIL * TIME_SCALE
+
+
+def deadline_msg(stage: str) -> str:
+    return (f"TIME_UP ({stage}: patching ends at {TAIL * TIME_SCALE:.0f} s; the finalizer needs the rest) — the best "
+            "candidate so far is applied. Output DONE")
+
+
+def rank_key(c: dict) -> tuple:
+    """select_best's ranking (one definition for select_best and apply_best)."""
+    return (c["existing_pytest_passed"], 1 if c.get("guard_tests_ok", True) else 0, c.get("bug_tests_passed") or 0,
+            -c["degenerate_penalty"])
+
+
+def ranked_clusters(cands: list) -> list:
+    """The top-ranked candidates grouped by (tests passed, total, AST fingerprint), largest group first, then the
+    smallest diff: select_best applies min(diff_lines) of the first cluster (a clear win, or the tie default)."""
+    best = max(rank_key(c) for c in cands)
+    groups = {}
+    for c in cands:
+        if rank_key(c) == best:
+            groups.setdefault((c["existing_pytest_passed"], c["existing_pytest_total"], c["ast_fingerprint"]), []).append(c)
+    return sorted(groups.values(), key=lambda g: (-len(g), min(c["diff_lines"] for c in g)))
+
+
+def best_candidate():
+    cands = [c for c in pool() if c["syntax_ok"] and c["clean_files_ok"]]
+    return min(ranked_clusters(cands)[0], key=lambda c: c["diff_lines"]) if cands else None
+
+
+def apply_best():
+    """Keep the best recorded candidate in the workspace (what select_best would apply), so a time cap at any point
+    after the first candidate grades it instead of a reset tree. Returns its k, or None (workspace reset)."""
+    c = best_candidate()
+    if c is None:
+        safe_reset()
+        return None
+    return c["k"] if apply_candidate(c["k"]) else None
+
+
+def test_set(st: dict) -> list:
+    """The tests every candidate runs: Target A's then Target B's, deduplicated (Step 1 run 2: each candidate ran
+    only its own target's tests, so select_best compared passed counts over different test sets)."""
+    out = []
+    for which in ("a", "b"):
+        for t in ((st.get("targets") or {}).get(which) or {}).get("tests") or []:
+            if t not in out:
+                out.append(t)
+    return out[:4]
 
 
 def clip(text: str, n: int = OUT_CAP) -> str:
@@ -219,12 +278,17 @@ def enter(stage: str) -> None:
     el, gate = elapsed(), (GATES[stage] * TIME_SCALE if GATES[stage] is not None else None)
     if gate is not None and el >= gate:
         st["stage_done"] = True
+        if stage.startswith("patcher"):
+            st["armed_stage"] = None
+            apply_best()  # drops edits a previous stage left unrecorded
         event(st, "time_gate_skip", stage=stage, elapsed=round(el, 1), gate=gate)
         save(st)
         print(f"TIME_GATE_SKIP ({stage} at {el:.0f} s, gate {gate:.0f} s) — output DONE")
         return
     if stage.startswith("patcher") and st["skill_calls"] >= RESERVE_CALLS:
         st["stage_done"] = True
+        st["armed_stage"] = None
+        apply_best()
         event(st, "reserve_skip", stage=stage, calls=st["skill_calls"])
         save(st)
         print(f"RESERVE_BUDGET ({st['skill_calls']} skill calls) — output DONE")
@@ -256,8 +320,12 @@ def enter(stage: str) -> None:
                        f"(no candidate {k} was recorded: make a fresh attempt)")
         out.append("--- Packet ---")
         out.append(packet or "(no packet was written: use code-nav search and read_symbol to find the code)")
+        ts = test_set(st)
+        out.append("Tests run for every candidate (Target A and Target B): " + (", ".join(ts) if ts else "none found"))
         out.append("Make all edits with edit_file (strip the L123: prefixes), then call eval_candidate.py once.")
     elif stage == "finalizer":
+        st["armed_stage"] = None
+        apply_best()  # even if select_best is never called, the workspace holds the best candidate
         cands = pool()
         out.append(f"You are the finalizer. Candidates recorded: {len(cands)}. Next: call select_best.py.")
         for c in cands:
