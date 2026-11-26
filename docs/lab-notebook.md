@@ -1183,3 +1183,21 @@ scorer-like env differs). Decision: no change to the screening plan; keep public
   Report: info fields empty_patch_with_candidates (run 2: 1), deadline_stops, stages_over_15_calls (run 2: 0); the
   pre-registered PASS formula is unchanged (runaway = >15 calls or the same call 3 times). Skill test 53/53 (new
   checks fail on the old scripts), official compile OK for both bundles, GO. Next: Step 1 run 3 on the same 9 tasks.
+- 2026-11-27 E023 Step 1 run 3 (same 9 tasks, alt-step1 v3, Colab 1xL4, scale 2.5): STOP RULE FAIL as pre-registered
+  (report: 13 runaway stages, 4 unclean ends), every mechanic passes and both run-2 problems are gone. Empty patch
+  with candidates 0 (run 2: 1; dspy-8053 now submits cand_1, its late cand_6 recorded untested); every task's
+  candidates share one test set (9/9; traitlets-724 117 tests per candidate, run 2: 0/0; mpmath-785 A and B
+  candidates on the same 2 files). Restart and FINAL lock 3/3; graded patch == winner 9/9; 0 corruption; isolation
+  and memory 126/126; 48 candidates; all 6 main tasks submitted (run 2: 5); 2/6 main resolved (einsumt-2,
+  sqlglot-4563; not a score). Tool calls after a stop signal 79 -> 47 (main arm 35 -> 5; 42 are FINAL_LOCKED
+  restarts in the probe build); bad tool names 5 -> 0. Measurement bug found: the report's call signature used the
+  run_skill_script 'args' key, which edit_file lacks, so any 3 different edits in a stage counted as a loop. With the
+  whole arguments object (runaway-recount.txt, same stage split as the report): run 3 has 8 runaway stages, run 2
+  had 10 (not 16 as reported above). The 8: an identical edit_file resent after ok or error (4), an identical failing
+  code-nav call (2: file_path set to the repo file einsumt.py; write_packet sites as a bare file path, sqlglot-4563
+  locator_b), eval_candidate 3 times with different edits between (1, the designed FIX loop), nav calls after
+  FINAL_LOCKED in a probe restart (1). Max 13 model calls in a stage; no stage reached a cap. Unclean ends: 3 are the
+  stage running when the cap stopped a no-submit probe task (that build cannot submit, so a cap always ends it), 1 is
+  real (einsumt-2 patcher_3 ended with "I am unable to locate..." text). Report builder fixed (whole-arguments
+  signature, cell 5 only), not yet published. Main tasks 5.0-12.2 min at scale 2.5. Per the manifest the line stops
+  until the user decides. Outputs eval/results/E023-alternative/step1-run3/.

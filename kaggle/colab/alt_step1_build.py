@@ -156,7 +156,7 @@ def calls_of(resp):
         except ValueError:
             args = {'raw': str(args)[:200]}
         out.append({'name': fn.get('name'), 'file_path': args.get('file_path'), 'skill': args.get('skill_name'),
-                    'args': args.get('args'), 'id': tc.get('id')})
+                    'args': args.get('args'), 'full': args, 'id': tc.get('id')})
     return out, (msg.get('content') or '')
 pool_tasks = {json.loads(l)['instance_id']: json.loads(l) for l in open(POOL / 'tasks.jsonl')}
 REPORT = {'arms': {}, 'time_scale': TIME_SCALE}
@@ -209,7 +209,8 @@ for ARM in ARMS:
             iv['outputs'] = [text_of(m.get('content'))[:600] for m in tools_in_ctx]
             cs, txt = calls_of(cl['response'])
             iv['calls'] += [f"{x['name']}:{x['file_path'] or ''}" for x in cs]
-            iv.setdefault('sigs', []).extend(f"{x['name']}:{x['file_path'] or ''}:{x.get('skill') or ''}:{json.dumps(x['args'], sort_keys=True)}" for x in cs)
+            # the whole arguments object: run 3 keyed edit_file on its absent 'args', so 3 different edits counted as a loop
+            iv.setdefault('sigs', []).extend(f"{x['name']}:{json.dumps(x['full'], sort_keys=True)}" for x in cs)
             iv.setdefault('raw_calls', []).extend(cs)
             iv['n'] += 1
             iv['end'] = 'tool' if cs else ('DONE' if 'DONE' in txt.upper() else 'text:' + txt.strip()[:60])
