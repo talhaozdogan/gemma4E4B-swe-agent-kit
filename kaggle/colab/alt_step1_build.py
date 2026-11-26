@@ -47,7 +47,10 @@ E = ROOT / "experiments/E023-alternative"
 FILES = bundle_files(E / "bundle")
 FILES_NS = bundle_files(E / "bundle-nosubmit")
 
-lines = c[1].split("\n")
+_pat_old = "    pat = r'(pool-env\\.tar\\.gz|pool-data\\.tar|pack\\.json)$' if 'pool-env-pack' in k else r'.*(adapter_model\\.safetensors|adapter_config\\.json|training_meta\\.json|\\.json|\\.tgz)$'"
+assert _pat_old in c[1], "download pattern line changed"
+c1 = c[1].replace(_pat_old, "    pat = r'(pool-env\\.tar\\.gz|pool-data\\.tar|pack\\.json)$'  # pool packs only")
+lines = c1.split("\n")
 cell1 = "\n".join([f"SOURCES = {{'datasets': ['metric/gemma-4-developer-agent-wheelhouse'], 'kernels': {PACKS!r}, "
                    "'models': ['google/gemma-4/Other/gemma-4-e4b-it-qat-w4a16-ct/2'], 'competition': True}",
                    "DATASET = 'alt-step1-out'", "OUTPUTS = ['step1.tgz', 'step1-report.json']"] + lines[3:])
@@ -76,7 +79,9 @@ body = body.replace(old_ids, (
     "(W / 'ids-main.txt').write_text(''.join(i + '\\n' for i in IDS_MAIN))\n"
     "(W / 'ids-nosubmit.txt').write_text(''.join(i + '\\n' for i in IDS_NS))\n"
     "print('main tasks', IDS_MAIN, '| nosubmit tasks', IDS_NS, flush=True)"))
-body = body[:body.index("if HINTS:")].rstrip()  # the template's hinted-rerun block: E023 has no hints, so it is cut
+body = body[:body.index("if HINTS:")].rstrip()
+_a, _b = body.index("if ADAPTER:"), body.index("sys.path.insert(0, str(W))")
+body = body[:_a] + body[_b:]  # the template's adapter copy: E023 Steps 1-4 have no adapter  # the template's hinted-rerun block: E023 has no hints, so it is cut
 cell3 = "\n".join([h[0], "FILES = " + repr(FILES), "FILES_NS = " + repr(FILES_NS), "ADAPTER = None",
                    "FALLBACK_FILES = None", "PROBE_DATA = ''", "IDS = None", "ARMS = ['main', 'nosubmit']",
                    "PROVENANCE = {'kind': 'E023 alternative Step 1 mechanics probe', 'student_arm': 'E023-alternative', "
