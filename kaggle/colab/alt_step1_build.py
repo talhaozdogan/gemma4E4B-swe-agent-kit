@@ -63,6 +63,9 @@ for i, p in enumerate(heads):
 body = "\n".join(h[len(heads):])
 old_ids = "RUN_IDS = [i for i in IDS if i in valid and i in tasks]"
 assert old_ids in body
+_lnk = "os.symlink(DATA / 'wheels', POOL / 'wheels')"
+assert _lnk in body
+body = body.replace(_lnk, "if not (POOL / 'wheels').is_symlink():  # a re-run of this cell keeps the first link\n    " + _lnk)
 body = body.replace(old_ids, (
     "import random\n"
     "_pick = sorted(i for i in valid if i in tasks)\n"
