@@ -599,6 +599,12 @@ def convert_task(render, tok, calls, tools_by_sha, thinking_budget, card, loss_o
             stripped = not replaced and (guard.strip(raw_thought) != raw_thought or
                                          guard.strip(raw_content) != raw_content)
             leak = guard.leak_pairs((resp.get("reasoning") or "") + "\n" + text_of(resp.get("content")))
+            if replaced:  # E4B wrote it without the hint: it can carry the hint only through its sampling context.
+                # A pair counts when that context had it (an earlier leaky thought) and this row's context does not
+                # (that thought was replaced since); pairs the final context shows, or E4B's own words, are fine.
+                was = {tuple(p.split()) for p in rethink[k].get("ctx_pairs", [])}
+                now = word_pairs(ctx)
+                leak = [p for p in leak if p in was and p not in now]
             if unseen:
                 hint_why.append("hint_only_name")
             if literals:

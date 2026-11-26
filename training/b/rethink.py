@@ -181,8 +181,15 @@ def sample(requests: Path, url: str, out: Path, stop_ids: list, n: int = 8, temp
 
 
 def pick(requests: Path, samples: Path, out: Path, report: Path | None = None) -> dict:
-    """{key: {reasoning, content}}: the first sample per request that makes the same move (a text answer: the first
-    sample that answers in text, without a tool call). Stats by the hinted turn's tool."""
+    """{key: {reasoning, content, ctx_pairs}}: the first sample per request that makes the same move (a text answer:
+    the first sample that answers in text, without a tool call). ctx_pairs: the sample's word pairs (convert.py
+    word_pairs) that its sampling prompt contained; convert.py flags only those the final context no longer has (a
+    sample drawn while an earlier leaky thought was still in context, which the final row replaced). Local only:
+    needs the tokenizer and convert.py. Stats by the hinted turn's tool."""
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "sft"))
+    import convert
+    from tokenizers import Tokenizer
+    tok = Tokenizer.from_file(str(convert.MODEL_DIR / "tokenizer.json"))
     reqs = {r["key"]: r for r in map(json.loads, open(requests)) if r}
     smp = {s["key"]: s for s in map(json.loads, open(samples))}
     picked, stats, rows = {}, {}, []
@@ -207,7 +214,10 @@ def pick(requests: Path, samples: Path, out: Path, report: Path | None = None) -
         st["parsed"] += parsed
         if choice:
             st["picked"] += 1
-            picked[key] = {"reasoning": choice["thought"], "content": "" if r["calls"] else choice["content"]}
+            text = choice["thought"] + "\n" + ("" if r["calls"] else choice["content"])
+            prompt_pairs = convert.word_pairs(tok.decode(r["prompt_ids"], skip_special_tokens=False))
+            picked[key] = {"reasoning": choice["thought"], "content": "" if r["calls"] else choice["content"],
+                           "ctx_pairs": sorted(" ".join(p) for p in convert.word_pairs(text) & prompt_pairs)}
         rows.append({"key": key, "tool": tool, "picked": bool(choice), "parsed": parsed,
                      "error": (s or {}).get("error")})
     out.write_text(json.dumps(picked, indent=0))
