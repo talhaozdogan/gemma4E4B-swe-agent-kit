@@ -1158,3 +1158,16 @@ scorer-like env differs). Decision: no change to the screening plan; keep public
   skills are not tools; probe state under /content/kaggle/working/alt_live; report compares call args and adds tool-use
   counts. Skill test 43/43 (the 12 new checks fail on the old nav.py), compile OK, GO. Outputs
   eval/results/E023-alternative/step1-run1/. Next: Step 1 run 2.
+- 2026-11-26 E023 Step 1 run 2 (same 9 tasks, alt-step1 v2 fixes): STOP RULE FAIL as pre-registered (16 stages
+  flagged as runaway, 3 unclean stage ends), but every mechanic passes. Target A written in 9/9 tasks (run 1: 0),
+  16 packets, 42 candidates (run 1: 10), 1/6 main resolved (sqlglot-4563; not a score). Restart and FINAL lock: 3/3
+  no-submit tasks restarted (up to 2 times) and were graded with exactly the chosen candidate; main: graded patch ==
+  winner 5/5 with a FINAL; 0 corruption; isolation and in-stage memory 122/122. Runaways: no stage above 14 calls; all
+  16 are 3-5 identical repeats (mostly a failing edit_file or the same nav.py read). Unclean ends: 1 text ending, 2 cut
+  by the time cap. 79 tool calls after a stop signal (44 after FINAL_LOCKED during restarts, 22 after TIME_GATE_SKIP).
+  Found: (1) dspy-8053 graded an EMPTY patch with two 6/6 candidates recorded: patcher_6 entered at 454 s (gate 575),
+  kept working past the 637 s test tail, the finalizer never ran before the 750 s cap, and the workspace was in its
+  reset state; (2) select_best compares raw passed counts across targets with different test sets (mpmath-785: Target
+  B 20/20 beat Target A 0/0, no tests found for A). Report fix: state dirs matched to tasks by repo name and start time
+  (HEAD is a fresh sandbox commit). Time on 1×L4 at scale 2.5: main tasks 3.8-12.5 min, about 1.5-5 min at scorer
+  speed (estimate). Per the manifest the line stops until the user decides. Outputs eval/results/E023-alternative/step1-run2/.

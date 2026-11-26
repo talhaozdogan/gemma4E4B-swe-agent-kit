@@ -164,12 +164,27 @@ for ARM in ARMS:
     OUT = W / 'student' / ARM
     res = {json.loads(l)['instance_id']: json.loads(l) for l in open(OUT / 'results.jsonl')} if (OUT / 'results.jsonl').exists() else {}
     tres = {json.loads(l)['instance_id']: json.loads(l) for l in open(OUT / 'task_results.jsonl')} if (OUT / 'task_results.jsonl').exists() else {}
-    states = {}
+    # state dir -> task: the sandbox makes a fresh git commit, so HEAD never equals base_commit (run 2). Match by the repo
+    # name in the recorded target paths, then by start time (baseline vs the task's first request; 2 tasks run at once)
+    arm_ids = [l.strip() for l in open(W / f'ids-{ARM}.txt') if l.strip()]
+    first_t = {}
+    for i in arm_ids:
+        lg = OUT / 'requests' / f'{i}.jsonl'
+        ts = [json.loads(l)['t'] for l in open(lg) if l.strip()] if lg.exists() else []
+        first_t[i] = min(ts) if ts else None
+    states, left = {}, set(arm_ids)
     for d in sorted((W / 'alt_state' / ARM).glob('alt_*')):
         try:
             b = json.loads((d / 'baseline_state.json').read_text())
-            iid = next((i for i, t in pool_tasks.items() if t.get('base_commit') and b['head'].startswith(t['base_commit'][:12])), d.name)
+            stj = json.loads((d / 'stage_state.json').read_text()) if (d / 'stage_state.json').exists() else {}
+            paths = ' '.join(x for t in (stj.get('targets') or {}).values() for x in (t.get('sites') or []))
+            tok = lambda i: i.split('__')[1].rsplit('-', 1)[0].replace('-', '_').lower()
+            cands = [i for i in left if tok(i) in paths.lower()] or [i for i in left if first_t.get(i)]
+            if not cands:
+                continue
+            iid = min(cands, key=lambda i: abs((first_t.get(i) or 0) - b['task_start_ts']))
             states[iid] = d
+            left.discard(iid)
         except Exception:
             pass
     tasks_out = {}

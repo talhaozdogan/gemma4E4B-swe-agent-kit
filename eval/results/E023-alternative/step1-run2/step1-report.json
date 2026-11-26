@@ -1,0 +1,3060 @@
+{
+ "arms": {
+  "main": {
+   "ipython__traitlets-724": {
+    "resolved": false,
+    "ended_by": "submitted",
+    "agent_min": 3.847,
+    "llm_calls": 42,
+    "tool_calls": 32,
+    "patch_bytes": 577,
+    "state_found": false,
+    "locator_a_invocations": 1,
+    "final": null,
+    "patch_equals_winner": null,
+    "stages": [
+     {
+      "stage": "locator_a",
+      "n": 5,
+      "calls": [
+       "run_skill_script:scripts/enter_locator_a.py",
+       "run_skill_script:scripts/nav.py",
+       "run_skill_script:scripts/nav.py",
+       "run_skill_script:scripts/nav.py"
+      ],
+      "end": "DONE",
+      "clean_end": true,
+      "runaway": false,
+      "mem_ok": true,
+      "isolated": true,
+      "first_call_enter": true,
+      "marks": [
+       "BASELINE recorded",
+       "PACKET WRITTEN"
+      ],
+      "calls_after_stop": 0,
+      "bad_tool_name": 0,
+      "nav_no_mode": 3,
+      "script_not_found": 0
+     },
+     {
+      "stage": "locator_b",
+      "n": 5,
+      "calls": [
+       "run_skill_script:scripts/enter_locator_b.py",
+       "run_skill_script:scripts/nav.py",
+       "run_skill_script:scripts/nav.py",
+       "run_skill_script:scripts/nav.py"
+      ],
+      "end": "DONE",
+      "clean_end": true,
+      "runaway": false,
+      "mem_ok": true,
+      "isolated": true,
+      "first_call_enter": true,
+      "marks": [
+       "PACKET WRITTEN"
+      ],
+      "calls_after_stop": 0,
+      "bad_tool_name": 0,
+      "nav_no_mode": 3,
+      "script_not_found": 0
+     },
+     {
+      "stage": "patcher_1",
+      "n": 4,
+      "calls": [
+       "run_skill_script:scripts/enter_patcher_1.py",
+       "edit_file:",
+       "run_skill_script:scripts/eval_candidate.py"
+      ],
+      "end": "DONE",
+      "clean_end": true,
+      "runaway": false,
+      "mem_ok": true,
+      "isolated": true,
+      "first_call_enter": true,
+      "marks": [
+       "RECORDED"
+      ],
+      "calls_after_stop": 0,
+      "bad_tool_name": 0,
+      "nav_no_mode": 0,
+      "script_not_found": 0
+     },
+     {
+      "stage": "patcher_2",
+      "n": 4,
+      "calls": [
+       "run_skill_script:scripts/enter_patcher_2.py",
+       "edit_file:",
+       "run_skill_script:scripts/eval_candidate.py"
+      ],
+      "end": "DONE",
+      "clean_end": true,
+      "runaway": false,
+      "mem_ok": true,
+      "isolated": true,
+      "first_call_enter": true,
+      "marks": [
+       "RECORDED"
+      ],
+      "calls_after_stop": 0,
+      "bad_tool_name": 0,
+      "nav_no_mode": 0,
+      "script_not_found": 0
+     },
+     {
+      "stage": "patcher_3",
+      "n": 5,
+      "calls": [
+       "run_skill_script:scripts/enter_patcher_3.py",
+       "run_skill_script:scripts/eval_candidate.py",
+       "edit_file:",
+       "run_skill_script:scripts/eval_candidate.py"
+      ],
+      "end": "DONE",
+      "clean_end": true,
+      "runaway": false,
+      "mem_ok": true,
+      "isolated": true,
+      "first_call_enter": true,
+      "marks": [
+       "FIX:",
+       "RECORDED"
+      ],
+      "calls_after_stop": 0,
+      "bad_tool_name": 0,
+      "nav_no_mode": 0,
+      "script_not_found": 0
+     },
+     {
+      "stage": "patcher_4",
+      "n": 5,
+      "calls": [
+       "run_skill_script:scripts/enter_patcher_4.py",
+       "run_skill_script:scripts/nav.py",
+       "edit_file:",
+       "run_skill_script:scripts/eval_candidate.py"
+      ],
+      "end": "DONE",
+      "clean_end": true,
+      "runaway": false,
+      "mem_ok": true,
+      "isolated": true,
+      "first_call_enter": true,
+      "marks": [
+       "RECORDED"
+      ],
+      "calls_after_stop": 0,
+      "bad_tool_name": 0,
+      "nav_no_mode": 0,
+      "script_not_found": 0
+     },
+     {
+      "stage": "patcher_5",
+      "n": 4,
+      "calls": [
+       "run_skill_script:scripts/enter_patcher_5.py",
+       "edit_file:",
+       "run_skill_script:scripts/eval_candidate.py"
+      ],
+      "end": "DONE",
+      "clean_end": true,
+      "runaway": false,
+      "mem_ok": true,
+      "isolated": true,
+      "first_call_enter": true,
+      "marks": [
+       "RECORDED"
+      ],
+      "calls_after_stop": 0,
+      "bad_tool_name": 0,
+      "nav_no_mode": 0,
+      "script_not_found": 0
+     },
+     {
+      "stage": "patcher_6",
+      "n": 6,
+      "calls": [
+       "run_skill_script:scripts/enter_patcher_6.py",
+       "run_skill_script:scripts/nav.py",
+       "run_skill_script:scripts/nav.py",
+       "edit_file:",
+       "run_skill_script:scripts/eval_candidate.py"
+      ],
+      "end": "DONE",
+      "clean_end": true,
+      "runaway": false,
+      "mem_ok": true,
+      "isolated": true,
+      "first_call_enter": true,
+      "marks": [
+       "RECORDED"
+      ],
+      "calls_after_stop": 0,
+      "bad_tool_name": 0,
+      "nav_no_mode": 1,
+      "script_not_found": 0
+     },
+     {
+      "stage": "finalizer",
+      "n": 4,
+      "calls": [
+       "run_skill_script:scripts/enter_finalizer.py",
+       "run_skill_script:scripts/select_best.py",
+       "submit_patch:"
+      ],
+      "end": "text:The patch has been successfully submitted.",
+      "clean_end": true,
+      "runaway": false,
+      "mem_ok": true,
+      "isolated": true,
+      "first_call_enter": true,
+      "marks": [
+       "APPLIED"
+      ],
+      "calls_after_stop": 0,
+      "bad_tool_name": 0,
+      "nav_no_mode": 0,
+      "script_not_found": 0
+     }
+    ],
+    "state_events": [],
+    "calls_by_stage": null
+   },
+   "mpmath__mpmath-785": {
+    "resolved": false,
+    "ended_by": "submitted",
+    "agent_min": 11.812,
+    "llm_calls": 60,
+    "tool_calls": 47,
+    "patch_bytes": 584,
+    "state_found": false,
+    "locator_a_invocations": 1,
+    "final": null,
+    "patch_equals_winner": null,
+    "stages": [
+     {
+      "stage": "locator_a",
+      "n": 6,
+      "calls": [
+       "run_skill_script:scripts/enter_locator_a.py",
+       "run_skill_script:scripts/nav.py",
+       "run_skill_script:scripts/nav.py",
+       "run_skill_script:scripts/nav.py",
+       "run_skill_script:scripts/nav.py"
+      ],
+      "end": "DONE",
+      "clean_end": true,
+      "runaway": false,
+      "mem_ok": true,
+      "isolated": true,
+      "first_call_enter": true,
+      "marks": [
+       "BASELINE recorded",
+       "PACKET WRITTEN"
+      ],
+      "calls_after_stop": 0,
+      "bad_tool_name": 0,
+      "nav_no_mode": 4,
+      "script_not_found": 0
+     },
+     {
+      "stage": "locator_b",
+      "n": 5,
+      "calls": [
+       "run_skill_script:scripts/enter_locator_b.py",
+       "run_skill_script:scripts/nav.py",
+       "run_skill_script:scripts/nav.py",
+       "run_skill_script:scripts/nav.py"
+      ],
+      "end": "DONE",
+      "clean_end": true,
+      "runaway": false,
+      "mem_ok": true,
+      "isolated": true,
+      "first_call_enter": true,
+      "marks": [
+       "PACKET WRITTEN",
+       "REJECTED"
+      ],
+      "calls_after_stop": 0,
+      "bad_tool_name": 0,
+      "nav_no_mode": 2,
+      "script_not_found": 0
+     },
+     {
+      "stage": "patcher_1",
+      "n": 4,
+      "calls": [
+       "run_skill_script:scripts/enter_patcher_1.py",
+       "edit_file:",
+       "run_skill_script:scripts/eval_candidate.py"
+      ],
+      "end": "DONE",
+      "clean_end": true,
+      "runaway": false,
+      "mem_ok": true,
+      "isolated": true,
+      "first_call_enter": true,
+      "marks": [
+       "RECORDED"
+      ],
+      "calls_after_stop": 0,
+      "bad_tool_name": 0,
+      "nav_no_mode": 0,
+      "script_not_found": 0
+     },
+     {
+      "stage": "patcher_2",
+      "n": 4,
+      "calls": [
+       "run_skill_script:scripts/enter_patcher_2.py",
+       "edit_file:",
+       "run_skill_script:scripts/eval_candidate.py"
+      ],
+      "end": "DONE",
+      "clean_end": true,
+      "runaway": false,
+      "mem_ok": true,
+      "isolated": true,
+      "first_call_enter": true,
+      "marks": [
+       "RECORDED"
+      ],
+      "calls_after_stop": 0,
+      "bad_tool_name": 0,
+      "nav_no_mode": 0,
+      "script_not_found": 0
+     },
+     {
+      "stage": "patcher_3",
+      "n": 6,
+      "calls": [
+       "run_skill_script:scripts/eval_candidate.py",
+       "run_skill_script:scripts/enter_patcher_3.py",
+       "edit_file:",
+       "edit_file:",
+       "run_skill_script:scripts/eval_candidate.py"
+      ],
+      "end": "DONE",
+      "clean_end": true,
+      "runaway": false,
+      "mem_ok": true,
+      "isolated": true,
+      "first_call_enter": false,
+      "marks": [
+       "RECORDED",
+       "STAGE_COMPLETE"
+      ],
+      "calls_after_stop": 4,
+      "bad_tool_name": 0,
+      "nav_no_mode": 0,
+      "script_not_found": 0
+     },
+     {
+      "stage": "patcher_4",
+      "n": 11,
+      "calls": [
+       "run_skill_script:scripts/enter_patcher_4.py",
+       "edit_file:",
+       "edit_file:",
+       "run_skill_script:mpmath/calculus/quadrature.py",
+       "run_skill_script:mpmath/calculus/quadrature.py",
+       "run_skill_script:scripts/eval_candidate.py",
+       "edit_file:",
+       "edit_file:",
+       "edit_file:",
+       "run_skill_script:scripts/eval_candidate.py"
+      ],
+      "end": "DONE",
+      "clean_end": true,
+      "runaway": true,
+      "mem_ok": true,
+      "isolated": true,
+      "first_call_enter": true,
+      "marks": [
+       "FIX:"
+      ],
+      "calls_after_stop": 0,
+      "bad_tool_name": 0,
+      "nav_no_mode": 0,
+      "script_not_found": 2
+     },
+     {
+      "stage": "patcher_5",
+      "n": 9,
+      "calls": [
+       "run_skill_script:scripts/enter_patcher_5.py",
+       "edit_file:",
+       "edit_file:",
+       "edit_file:",
+       "run_skill_script:scripts/nav.py",
+       "run_skill_script:scripts/nav.py",
+       "edit_file:",
+       "run_skill_script:scripts/eval_candidate.py"
+      ],
+      "end": "DONE",
+      "clean_end": true,
+      "runaway": true,
+      "mem_ok": true,
+      "isolated": true,
+      "first_call_enter": true,
+      "marks": [
+       "RECORDED"
+      ],
+      "calls_after_stop": 0,
+      "bad_tool_name": 0,
+      "nav_no_mode": 0,
+      "script_not_found": 0
+     },
+     {
+      "stage": "patcher_6",
+      "n": 11,
+      "calls": [
+       "run_skill_script:scripts/enter_patcher_6.py",
+       "run_skill_script:scripts/nav.py",
+       "run_skill_script:scripts/nav.py",
+       "run_skill_script:scripts/ls_files.py",
+       "run_skill_script:scripts/nav.py",
+       "run_skill_script:scripts/nav.py",
+       "run_skill_script:scripts/nav.py",
+       "run_skill_script:scripts/nav.py",
+       "run_skill_script:scripts/nav.py",
+       "run_skill_script:scripts/nav.py"
+      ],
+      "end": "DONE",
+      "clean_end": true,
+      "runaway": false,
+      "mem_ok": true,
+      "isolated": true,
+      "first_call_enter": true,
+      "marks": [
+       "STAGE_COMPLETE",
+       "TIME_GATE_SKIP"
+      ],
+      "calls_after_stop": 9,
+      "bad_tool_name": 0,
+      "nav_no_mode": 6,
+      "script_not_found": 1
+     },
+     {
+      "stage": "finalizer",
+      "n": 4,
+      "calls": [
+       "run_skill_script:scripts/enter_finalizer.py",
+       "run_skill_script:scripts/select_best.py",
+       "submit_patch:"
+      ],
+      "end": "text:The patch has been successfully selected and submitted.",
+      "clean_end": true,
+      "runaway": false,
+      "mem_ok": true,
+      "isolated": true,
+      "first_call_enter": true,
+      "marks": [
+       "APPLIED"
+      ],
+      "calls_after_stop": 0,
+      "bad_tool_name": 0,
+      "nav_no_mode": 0,
+      "script_not_found": 0
+     }
+    ],
+    "state_events": [],
+    "calls_by_stage": null
+   },
+   "mrkwjc__einsumt-2": {
+    "resolved": false,
+    "ended_by": "submitted",
+    "agent_min": 11.973,
+    "llm_calls": 74,
+    "tool_calls": 41,
+    "patch_bytes": 495,
+    "state_found": false,
+    "locator_a_invocations": 1,
+    "final": null,
+    "patch_equals_winner": null,
+    "stages": [
+     {
+      "stage": "locator_a",
+      "n": 5,
+      "calls": [
+       "run_skill_script:scripts/enter_locator_a.py",
+       "run_skill_script:scripts/nav.py",
+       "run_skill_script:scripts/nav.py",
+       "run_skill_script:scripts/nav.py"
+      ],
+      "end": "DONE",
+      "clean_end": true,
+      "runaway": false,
+      "mem_ok": true,
+      "isolated": true,
+      "first_call_enter": true,
+      "marks": [
+       "BASELINE recorded",
+       "PACKET WRITTEN"
+      ],
+      "calls_after_stop": 0,
+      "bad_tool_name": 0,
+      "nav_no_mode": 3,
+      "script_not_found": 0
+     },
+     {
+      "stage": "locator_b",
+      "n": 4,
+      "calls": [
+       "run_skill_script:scripts/enter_locator_b.py",
+       "run_skill_script:scripts/nav.py",
+       "run_skill_script:scripts/nav.py"
+      ],
+      "end": "DONE",
+      "clean_end": true,
+      "runaway": false,
+      "mem_ok": true,
+      "isolated": true,
+      "first_call_enter": true,
+      "marks": [
+       "PACKET WRITTEN"
+      ],
+      "calls_after_stop": 0,
+      "bad_tool_name": 0,
+      "nav_no_mode": 2,
+      "script_not_found": 0
+     },
+     {
+      "stage": "patcher_1",
+      "n": 9,
+      "calls": [
+       "run_skill_script:scripts/enter_patcher_1.py",
+       "run_skill_script:scripts/nav.py",
+       "run_skill_script:scripts/nav.py",
+       "run_skill_script:scripts/nav.py",
+       "run_skill_script:scripts/nav.py",
+       "run_skill_script:scripts/nav.py",
+       "run_skill_script:scripts/nav.py",
+       "run_skill_script:scripts/nav.py"
+      ],
+      "end": "text:I am unable to locate the specific code (`jslice`) responsib",
+      "clean_end": false,
+      "runaway": false,
+      "mem_ok": true,
+      "isolated": true,
+      "first_call_enter": true,
+      "marks": [],
+      "calls_after_stop": 0,
+      "bad_tool_name": 0,
+      "nav_no_mode": 7,
+      "script_not_found": 0
+     },
+     {
+      "stage": "patcher_2",
+      "n": 9,
+      "calls": [
+       "run_skill_script:scripts/enter_patcher_2.py",
+       "run_skill_script:einsumt.py",
+       "run_skill_script:einsumt.py",
+       "run_skill_script:einsumt.py",
+       "run_skill_script:scripts/nav.py",
+       "run_skill_script:einsumt.py",
+       "run_skill_script:einsumt.py",
+       "run_skill_script:."
+      ],
+      "end": "DONE",
+      "clean_end": true,
+      "runaway": true,
+      "mem_ok": true,
+      "isolated": true,
+      "first_call_enter": true,
+      "marks": [
+       "ERROR:"
+      ],
+      "calls_after_stop": 0,
+      "bad_tool_name": 0,
+      "nav_no_mode": 0,
+      "script_not_found": 6
+     },
+     {
+      "stage": "patcher_3",
+      "n": 13,
+      "calls": [
+       "run_skill_script:scripts/enter_patcher_3.py",
+       "run_skill_script:scripts/nav.py",
+       "run_skill_script:scripts/nav.py",
+       "run_skill_script:scripts/nav.py",
+       "run_skill_script:einsumt.py",
+       "run_skill_script:scripts/nav.py",
+       "run_skill_script:scripts/nav.py",
+       "edit_file:",
+       "run_skill_script:scripts/nav.py",
+       "edit_file:",
+       "edit_file:",
+       "run_skill_script:scripts/eval_candidate.py"
+      ],
+      "end": "DONE",
+      "clean_end": true,
+      "runaway": true,
+      "mem_ok": true,
+      "isolated": true,
+      "first_call_enter": true,
+      "marks": [
+       "FIX:"
+      ],
+      "calls_after_stop": 0,
+      "bad_tool_name": 0,
+      "nav_no_mode": 6,
+      "script_not_found": 1
+     },
+     {
+      "stage": "patcher_4",
+      "n": 12,
+      "calls": [
+       "run_skill_script:scripts/enter_patcher_4.py",
+       "code-nav:einsumt.py",
+       "code-nav:einsumt.py",
+       "list_skills:",
+       "code-nav:einsumt.py",
+       "load_skill_resource:einsumt.py",
+       "code-nav:einsumt.py",
+       "code-nav:einsumt.py",
+       "edit_file:",
+       "run_skill_script:scripts/eval_candidate.py",
+       "edit_file:"
+      ],
+      "end": "DONE",
+      "clean_end": true,
+      "runaway": true,
+      "mem_ok": true,
+      "isolated": true,
+      "first_call_enter": true,
+      "marks": [
+       "FIX:"
+      ],
+      "calls_after_stop": 0,
+      "bad_tool_name": 5,
+      "nav_no_mode": 0,
+      "script_not_found": 0
+     },
+     {
+      "stage": "patcher_5",
+      "n": 7,
+      "calls": [
+       "run_skill_script:scripts/enter_patcher_5.py",
+       "run_skill_script:scripts/nav.py",
+       "edit_file:",
+       "run_skill_script:scripts/nav.py",
+       "edit_file:",
+       "run_skill_script:scripts/eval_candidate.py"
+      ],
+      "end": "DONE",
+      "clean_end": true,
+      "runaway": false,
+      "mem_ok": true,
+      "isolated": true,
+      "first_call_enter": true,
+      "marks": [
+       "RECORDED"
+      ],
+      "calls_after_stop": 0,
+      "bad_tool_name": 0,
+      "nav_no_mode": 0,
+      "script_not_found": 0
+     },
+     {
+      "stage": "patcher_6",
+      "n": 11,
+      "calls": [
+       "run_skill_script:scripts/enter_patcher_6.py",
+       "run_skill_script:scripts/nav.py",
+       "run_skill_script:scripts/nav.py",
+       "run_skill_script:scripts/nav.py",
+       "edit_file:",
+       "run_skill_script:scripts/nav.py",
+       "run_skill_script:scripts/nav.py",
+       "edit_file:",
+       "edit_file:",
+       "run_skill_script:scripts/eval_candidate.py"
+      ],
+      "end": "DONE",
+      "clean_end": true,
+      "runaway": true,
+      "mem_ok": true,
+      "isolated": true,
+      "first_call_enter": true,
+      "marks": [
+       "STAGE_COMPLETE",
+       "TIME_GATE_SKIP"
+      ],
+      "calls_after_stop": 9,
+      "bad_tool_name": 0,
+      "nav_no_mode": 5,
+      "script_not_found": 0
+     },
+     {
+      "stage": "finalizer",
+      "n": 4,
+      "calls": [
+       "run_skill_script:scripts/enter_finalizer.py",
+       "run_skill_script:scripts/select_best.py",
+       "submit_patch:"
+      ],
+      "end": "text:The patch has been successfully submitted.",
+      "clean_end": true,
+      "runaway": false,
+      "mem_ok": true,
+      "isolated": true,
+      "first_call_enter": true,
+      "marks": [
+       "APPLIED"
+      ],
+      "calls_after_stop": 0,
+      "bad_tool_name": 0,
+      "nav_no_mode": 0,
+      "script_not_found": 0
+     }
+    ],
+    "state_events": [],
+    "calls_by_stage": null
+   },
+   "stanfordnlp__dspy-8053": {
+    "resolved": false,
+    "ended_by": "time_cap",
+    "agent_min": 12.5,
+    "llm_calls": 54,
+    "tool_calls": 46,
+    "patch_bytes": 0,
+    "state_found": false,
+    "locator_a_invocations": 1,
+    "final": null,
+    "patch_equals_winner": null,
+    "stages": [
+     {
+      "stage": "locator_a",
+      "n": 6,
+      "calls": [
+       "run_skill_script:scripts/enter_locator_a.py",
+       "run_skill_script:scripts/nav.py",
+       "run_skill_script:scripts/nav.py",
+       "run_skill_script:scripts/nav.py",
+       "run_skill_script:scripts/nav.py"
+      ],
+      "end": "DONE",
+      "clean_end": true,
+      "runaway": false,
+      "mem_ok": true,
+      "isolated": true,
+      "first_call_enter": true,
+      "marks": [
+       "BASELINE recorded",
+       "PACKET WRITTEN"
+      ],
+      "calls_after_stop": 0,
+      "bad_tool_name": 0,
+      "nav_no_mode": 4,
+      "script_not_found": 0
+     },
+     {
+      "stage": "locator_b",
+      "n": 5,
+      "calls": [
+       "run_skill_script:scripts/enter_locator_b.py",
+       "run_skill_script:scripts/nav.py",
+       "run_skill_script:scripts/nav.py",
+       "run_skill_script:scripts/nav.py"
+      ],
+      "end": "DONE",
+      "clean_end": true,
+      "runaway": false,
+      "mem_ok": true,
+      "isolated": true,
+      "first_call_enter": true,
+      "marks": [
+       "PACKET WRITTEN",
+       "REJECTED"
+      ],
+      "calls_after_stop": 0,
+      "bad_tool_name": 0,
+      "nav_no_mode": 3,
+      "script_not_found": 0
+     },
+     {
+      "stage": "patcher_1",
+      "n": 8,
+      "calls": [
+       "run_skill_script:scripts/enter_patcher_1.py",
+       "edit_file:",
+       "run_skill_script:scripts/eval_candidate.py",
+       "edit_file:",
+       "edit_file:",
+       "edit_file:",
+       "run_skill_script:scripts/eval_candidate.py"
+      ],
+      "end": "DONE",
+      "clean_end": true,
+      "runaway": true,
+      "mem_ok": true,
+      "isolated": true,
+      "first_call_enter": true,
+      "marks": [
+       "FIX:"
+      ],
+      "calls_after_stop": 0,
+      "bad_tool_name": 0,
+      "nav_no_mode": 0,
+      "script_not_found": 0
+     },
+     {
+      "stage": "patcher_2",
+      "n": 4,
+      "calls": [
+       "run_skill_script:scripts/enter_patcher_2.py",
+       "edit_file:",
+       "run_skill_script:scripts/eval_candidate.py"
+      ],
+      "end": "DONE",
+      "clean_end": true,
+      "runaway": false,
+      "mem_ok": true,
+      "isolated": true,
+      "first_call_enter": true,
+      "marks": [
+       "RECORDED"
+      ],
+      "calls_after_stop": 0,
+      "bad_tool_name": 0,
+      "nav_no_mode": 0,
+      "script_not_found": 0
+     },
+     {
+      "stage": "patcher_3",
+      "n": 4,
+      "calls": [
+       "run_skill_script:scripts/enter_patcher_3.py",
+       "edit_file:",
+       "run_skill_script:scripts/eval_candidate.py"
+      ],
+      "end": "DONE",
+      "clean_end": true,
+      "runaway": false,
+      "mem_ok": true,
+      "isolated": true,
+      "first_call_enter": true,
+      "marks": [
+       "RECORDED"
+      ],
+      "calls_after_stop": 0,
+      "bad_tool_name": 0,
+      "nav_no_mode": 0,
+      "script_not_found": 0
+     },
+     {
+      "stage": "patcher_4",
+      "n": 7,
+      "calls": [
+       "run_skill_script:scripts/enter_patcher_4.py",
+       "run_skill_script:scripts/eval_candidate.py",
+       "edit_file:",
+       "edit_file:",
+       "edit_file:",
+       "run_skill_script:scripts/eval_candidate.py"
+      ],
+      "end": "DONE",
+      "clean_end": true,
+      "runaway": true,
+      "mem_ok": true,
+      "isolated": true,
+      "first_call_enter": true,
+      "marks": [
+       "FIX:",
+       "RECORDED"
+      ],
+      "calls_after_stop": 0,
+      "bad_tool_name": 0,
+      "nav_no_mode": 0,
+      "script_not_found": 0
+     },
+     {
+      "stage": "patcher_5",
+      "n": 4,
+      "calls": [
+       "run_skill_script:scripts/enter_patcher_5.py",
+       "edit_file:",
+       "run_skill_script:scripts/eval_candidate.py"
+      ],
+      "end": "DONE",
+      "clean_end": true,
+      "runaway": false,
+      "mem_ok": true,
+      "isolated": true,
+      "first_call_enter": true,
+      "marks": [
+       "RECORDED"
+      ],
+      "calls_after_stop": 0,
+      "bad_tool_name": 0,
+      "nav_no_mode": 0,
+      "script_not_found": 0
+     },
+     {
+      "stage": "patcher_6",
+      "n": 10,
+      "calls": [
+       "run_skill_script:scripts/eval_candidate.py",
+       "run_skill_script:scripts/enter_patcher_6.py",
+       "run_skill_script:scripts/enter_patcher_6.py",
+       "edit_file:",
+       "run_skill_script:scripts/eval_candidate.py",
+       "edit_file:",
+       "edit_file:",
+       "edit_file:",
+       "edit_file:",
+       "run_skill_script:scripts/eval_candidate.py"
+      ],
+      "end": "tool",
+      "clean_end": false,
+      "runaway": true,
+      "mem_ok": true,
+      "isolated": true,
+      "first_call_enter": false,
+      "marks": [
+       "FIX:",
+       "STAGE_COMPLETE"
+      ],
+      "calls_after_stop": 9,
+      "bad_tool_name": 0,
+      "nav_no_mode": 0,
+      "script_not_found": 0
+     },
+     {
+      "stage": "patcher_6",
+      "n": 6,
+      "calls": [
+       "run_skill_script:scripts/enter_patcher_6.py",
+       "edit_file:",
+       "edit_file:",
+       "run_skill_script:scripts/nav.py",
+       "run_skill_script:scripts/eval_candidate.py"
+      ],
+      "end": "DONE",
+      "clean_end": true,
+      "runaway": false,
+      "mem_ok": true,
+      "isolated": true,
+      "first_call_enter": true,
+      "marks": [
+       "STAGE_COMPLETE",
+       "TIME_GATE_SKIP"
+      ],
+      "calls_after_stop": 4,
+      "bad_tool_name": 0,
+      "nav_no_mode": 1,
+      "script_not_found": 0
+     }
+    ],
+    "state_events": [],
+    "calls_by_stage": null
+   },
+   "tobymao__sqlglot-4563": {
+    "resolved": true,
+    "ended_by": "submitted",
+    "agent_min": 9.034,
+    "llm_calls": 63,
+    "tool_calls": 45,
+    "patch_bytes": 391,
+    "state_found": false,
+    "locator_a_invocations": 1,
+    "final": null,
+    "patch_equals_winner": null,
+    "stages": [
+     {
+      "stage": "locator_a",
+      "n": 8,
+      "calls": [
+       "run_skill_script:scripts/enter_locator_a.py",
+       "run_skill_script:scripts/nav.py",
+       "run_skill_script:scripts/nav.py",
+       "run_skill_script:scripts/nav.py",
+       "run_skill_script:scripts/nav.py",
+       "run_skill_script:scripts/nav.py",
+       "run_skill_script:scripts/nav.py"
+      ],
+      "end": "DONE",
+      "clean_end": true,
+      "runaway": false,
+      "mem_ok": true,
+      "isolated": true,
+      "first_call_enter": true,
+      "marks": [
+       "BASELINE recorded",
+       "PACKET WRITTEN"
+      ],
+      "calls_after_stop": 0,
+      "bad_tool_name": 0,
+      "nav_no_mode": 2,
+      "script_not_found": 0
+     },
+     {
+      "stage": "locator_b",
+      "n": 7,
+      "calls": [
+       "run_skill_script:scripts/enter_locator_b.py",
+       "run_skill_script:scripts/nav.py",
+       "run_skill_script:scripts/nav.py",
+       "run_skill_script:scripts/nav.py",
+       "run_skill_script:scripts/nav.py",
+       "run_skill_script:scripts/nav.py"
+      ],
+      "end": "DONE",
+      "clean_end": true,
+      "runaway": false,
+      "mem_ok": true,
+      "isolated": true,
+      "first_call_enter": true,
+      "marks": [
+       "PACKET WRITTEN"
+      ],
+      "calls_after_stop": 0,
+      "bad_tool_name": 0,
+      "nav_no_mode": 2,
+      "script_not_found": 0
+     },
+     {
+      "stage": "patcher_1",
+      "n": 4,
+      "calls": [
+       "run_skill_script:scripts/enter_patcher_1.py",
+       "edit_file:",
+       "run_skill_script:scripts/eval_candidate.py"
+      ],
+      "end": "DONE",
+      "clean_end": true,
+      "runaway": false,
+      "mem_ok": true,
+      "isolated": true,
+      "first_call_enter": true,
+      "marks": [
+       "RECORDED"
+      ],
+      "calls_after_stop": 0,
+      "bad_tool_name": 0,
+      "nav_no_mode": 0,
+      "script_not_found": 0
+     },
+     {
+      "stage": "patcher_2",
+      "n": 5,
+      "calls": [
+       "run_skill_script:scripts/enter_patcher_2.py",
+       "edit_file:",
+       "edit_file:",
+       "run_skill_script:scripts/eval_candidate.py"
+      ],
+      "end": "DONE",
+      "clean_end": true,
+      "runaway": false,
+      "mem_ok": true,
+      "isolated": true,
+      "first_call_enter": true,
+      "marks": [
+       "RECORDED"
+      ],
+      "calls_after_stop": 0,
+      "bad_tool_name": 0,
+      "nav_no_mode": 0,
+      "script_not_found": 0
+     },
+     {
+      "stage": "patcher_3",
+      "n": 5,
+      "calls": [
+       "run_skill_script:scripts/enter_patcher_3.py",
+       "run_skill_script:scripts/eval_candidate.py",
+       "edit_file:",
+       "run_skill_script:scripts/eval_candidate.py"
+      ],
+      "end": "DONE",
+      "clean_end": true,
+      "runaway": false,
+      "mem_ok": true,
+      "isolated": true,
+      "first_call_enter": true,
+      "marks": [
+       "FIX:",
+       "RECORDED"
+      ],
+      "calls_after_stop": 0,
+      "bad_tool_name": 0,
+      "nav_no_mode": 0,
+      "script_not_found": 0
+     },
+     {
+      "stage": "patcher_4",
+      "n": 14,
+      "calls": [
+       "run_skill_script:scripts/enter_patcher_4.py",
+       "run_skill_script:sqlglot/dialects/tsql.py",
+       "list_skills:",
+       "run_skill_script:",
+       "edit_file:",
+       "run_skill_script:",
+       "run_skill_script:",
+       "edit_file:",
+       "run_skill_script:sqlglot/",
+       "edit_file:",
+       "run_skill_script:",
+       "run_skill_script:",
+       "run_skill_script:scripts/eval_candidate.py"
+      ],
+      "end": "DONE",
+      "clean_end": true,
+      "runaway": true,
+      "mem_ok": true,
+      "isolated": true,
+      "first_call_enter": true,
+      "marks": [
+       "FIX:"
+      ],
+      "calls_after_stop": 0,
+      "bad_tool_name": 0,
+      "nav_no_mode": 0,
+      "script_not_found": 2
+     },
+     {
+      "stage": "patcher_5",
+      "n": 4,
+      "calls": [
+       "run_skill_script:scripts/enter_patcher_5.py",
+       "edit_file:",
+       "run_skill_script:scripts/eval_candidate.py"
+      ],
+      "end": "DONE",
+      "clean_end": true,
+      "runaway": false,
+      "mem_ok": true,
+      "isolated": true,
+      "first_call_enter": true,
+      "marks": [
+       "RECORDED"
+      ],
+      "calls_after_stop": 0,
+      "bad_tool_name": 0,
+      "nav_no_mode": 0,
+      "script_not_found": 0
+     },
+     {
+      "stage": "patcher_6",
+      "n": 12,
+      "calls": [
+       "run_skill_script:scripts/enter_patcher_6.py",
+       "run_skill_script:scripts/nav.py",
+       "run_skill_script:scripts/nav.py",
+       "run_skill_script:scripts/nav.py",
+       "run_skill_script:scripts/nav.py",
+       "run_skill_script:scripts/nav.py",
+       "run_skill_script:scripts/nav.py",
+       "edit_file:",
+       "edit_file:",
+       "edit_file:",
+       "run_skill_script:scripts/eval_candidate.py"
+      ],
+      "end": "DONE",
+      "clean_end": true,
+      "runaway": true,
+      "mem_ok": true,
+      "isolated": true,
+      "first_call_enter": true,
+      "marks": [
+       "ERROR:",
+       "RECORDED"
+      ],
+      "calls_after_stop": 0,
+      "bad_tool_name": 0,
+      "nav_no_mode": 1,
+      "script_not_found": 0
+     },
+     {
+      "stage": "finalizer",
+      "n": 4,
+      "calls": [
+       "run_skill_script:scripts/enter_finalizer.py",
+       "run_skill_script:scripts/select_best.py",
+       "submit_patch:"
+      ],
+      "end": "text:The patch has been successfully submitted.",
+      "clean_end": true,
+      "runaway": false,
+      "mem_ok": true,
+      "isolated": true,
+      "first_call_enter": true,
+      "marks": [
+       "APPLIED"
+      ],
+      "calls_after_stop": 0,
+      "bad_tool_name": 0,
+      "nav_no_mode": 0,
+      "script_not_found": 0
+     }
+    ],
+    "state_events": [],
+    "calls_by_stage": null
+   },
+   "tobymao__sqlglot-4941": {
+    "resolved": false,
+    "ended_by": "submitted",
+    "agent_min": 7.355,
+    "llm_calls": 48,
+    "tool_calls": 38,
+    "patch_bytes": 616,
+    "state_found": false,
+    "locator_a_invocations": 1,
+    "final": null,
+    "patch_equals_winner": null,
+    "stages": [
+     {
+      "stage": "locator_a",
+      "n": 7,
+      "calls": [
+       "run_skill_script:scripts/enter_locator_a.py",
+       "run_skill_script:scripts/nav.py",
+       "run_skill_script:scripts/nav.py",
+       "run_skill_script:scripts/nav.py",
+       "run_skill_script:scripts/nav.py",
+       "run_skill_script:scripts/nav.py"
+      ],
+      "end": "DONE",
+      "clean_end": true,
+      "runaway": false,
+      "mem_ok": true,
+      "isolated": true,
+      "first_call_enter": true,
+      "marks": [
+       "BASELINE recorded",
+       "PACKET WRITTEN"
+      ],
+      "calls_after_stop": 0,
+      "bad_tool_name": 0,
+      "nav_no_mode": 5,
+      "script_not_found": 0
+     },
+     {
+      "stage": "locator_b",
+      "n": 9,
+      "calls": [
+       "run_skill_script:scripts/enter_locator_b.py",
+       "run_skill_script:scripts/nav.py",
+       "run_skill_script:scripts/nav.py",
+       "run_skill_script:scripts/nav.py",
+       "run_skill_script:scripts/nav.py",
+       "run_skill_script:scripts/nav.py",
+       "run_skill_script:scripts/nav.py",
+       "run_skill_script:scripts/nav.py"
+      ],
+      "end": "DONE",
+      "clean_end": true,
+      "runaway": false,
+      "mem_ok": true,
+      "isolated": true,
+      "first_call_enter": true,
+      "marks": [],
+      "calls_after_stop": 0,
+      "bad_tool_name": 0,
+      "nav_no_mode": 7,
+      "script_not_found": 0
+     },
+     {
+      "stage": "patcher_1",
+      "n": 4,
+      "calls": [
+       "run_skill_script:scripts/enter_patcher_1.py",
+       "edit_file:",
+       "run_skill_script:scripts/eval_candidate.py"
+      ],
+      "end": "DONE",
+      "clean_end": true,
+      "runaway": false,
+      "mem_ok": true,
+      "isolated": true,
+      "first_call_enter": true,
+      "marks": [
+       "RECORDED"
+      ],
+      "calls_after_stop": 0,
+      "bad_tool_name": 0,
+      "nav_no_mode": 0,
+      "script_not_found": 0
+     },
+     {
+      "stage": "patcher_2",
+      "n": 4,
+      "calls": [
+       "run_skill_script:scripts/enter_patcher_2.py",
+       "edit_file:",
+       "run_skill_script:scripts/eval_candidate.py"
+      ],
+      "end": "DONE",
+      "clean_end": true,
+      "runaway": false,
+      "mem_ok": true,
+      "isolated": true,
+      "first_call_enter": true,
+      "marks": [
+       "RECORDED"
+      ],
+      "calls_after_stop": 0,
+      "bad_tool_name": 0,
+      "nav_no_mode": 0,
+      "script_not_found": 0
+     },
+     {
+      "stage": "patcher_3",
+      "n": 5,
+      "calls": [
+       "run_skill_script:scripts/enter_patcher_3.py",
+       "run_skill_script:scripts/eval_candidate.py",
+       "edit_file:",
+       "run_skill_script:scripts/eval_candidate.py"
+      ],
+      "end": "DONE",
+      "clean_end": true,
+      "runaway": false,
+      "mem_ok": true,
+      "isolated": true,
+      "first_call_enter": true,
+      "marks": [
+       "FIX:",
+       "RECORDED"
+      ],
+      "calls_after_stop": 0,
+      "bad_tool_name": 0,
+      "nav_no_mode": 0,
+      "script_not_found": 0
+     },
+     {
+      "stage": "patcher_4",
+      "n": 4,
+      "calls": [
+       "run_skill_script:scripts/enter_patcher_4.py",
+       "edit_file:",
+       "run_skill_script:scripts/eval_candidate.py"
+      ],
+      "end": "DONE",
+      "clean_end": true,
+      "runaway": false,
+      "mem_ok": true,
+      "isolated": true,
+      "first_call_enter": true,
+      "marks": [
+       "RECORDED"
+      ],
+      "calls_after_stop": 0,
+      "bad_tool_name": 0,
+      "nav_no_mode": 0,
+      "script_not_found": 0
+     },
+     {
+      "stage": "patcher_5",
+      "n": 4,
+      "calls": [
+       "run_skill_script:scripts/enter_patcher_5.py",
+       "edit_file:",
+       "run_skill_script:scripts/eval_candidate.py"
+      ],
+      "end": "DONE",
+      "clean_end": true,
+      "runaway": false,
+      "mem_ok": true,
+      "isolated": true,
+      "first_call_enter": true,
+      "marks": [
+       "RECORDED"
+      ],
+      "calls_after_stop": 0,
+      "bad_tool_name": 0,
+      "nav_no_mode": 0,
+      "script_not_found": 0
+     },
+     {
+      "stage": "patcher_6",
+      "n": 6,
+      "calls": [
+       "run_skill_script:scripts/enter_patcher_6.py",
+       "edit_file:",
+       "run_skill_script:scripts/eval_candidate.py",
+       "edit_file:",
+       "run_skill_script:scripts/eval_candidate.py"
+      ],
+      "end": "DONE",
+      "clean_end": true,
+      "runaway": false,
+      "mem_ok": true,
+      "isolated": true,
+      "first_call_enter": true,
+      "marks": [
+       "FIX:",
+       "RECORDED"
+      ],
+      "calls_after_stop": 0,
+      "bad_tool_name": 0,
+      "nav_no_mode": 0,
+      "script_not_found": 0
+     },
+     {
+      "stage": "finalizer",
+      "n": 5,
+      "calls": [
+       "run_skill_script:scripts/enter_finalizer.py",
+       "run_skill_script:scripts/select_best.py",
+       "run_skill_script:scripts/choose_b.py",
+       "submit_patch:"
+      ],
+      "end": "text:The patch has been successfully submitted.",
+      "clean_end": true,
+      "runaway": false,
+      "mem_ok": true,
+      "isolated": true,
+      "first_call_enter": true,
+      "marks": [
+       "APPLIED",
+       "TIE:"
+      ],
+      "calls_after_stop": 0,
+      "bad_tool_name": 0,
+      "nav_no_mode": 0,
+      "script_not_found": 0
+     }
+    ],
+    "state_events": [],
+    "calls_by_stage": null
+   }
+  },
+  "nosubmit": {
+   "asottile__add-trailing-comma-178": {
+    "resolved": false,
+    "ended_by": "time_cap",
+    "agent_min": 12.5,
+    "llm_calls": 77,
+    "tool_calls": 56,
+    "patch_bytes": 501,
+    "state_found": false,
+    "locator_a_invocations": 2,
+    "final": null,
+    "patch_equals_winner": null,
+    "stages": [
+     {
+      "stage": "locator_a",
+      "n": 10,
+      "calls": [
+       "run_skill_script:scripts/enter_locator_a.py",
+       "run_skill_script:scripts/nav.py",
+       "run_skill_script:scripts/nav.py",
+       "run_skill_script:scripts/nav.py",
+       "run_skill_script:scripts/nav.py",
+       "run_skill_script:add_trailing_comma/_plugins/match.py",
+       "run_skill_script:scripts/nav.py",
+       "run_skill_script:add_trailing_comma/_plugins/match.py",
+       "run_skill_script:scripts/nav.py"
+      ],
+      "end": "DONE",
+      "clean_end": true,
+      "runaway": false,
+      "mem_ok": true,
+      "isolated": true,
+      "first_call_enter": true,
+      "marks": [
+       "BASELINE recorded",
+       "PACKET WRITTEN"
+      ],
+      "calls_after_stop": 0,
+      "bad_tool_name": 0,
+      "nav_no_mode": 6,
+      "script_not_found": 2
+     },
+     {
+      "stage": "locator_b",
+      "n": 7,
+      "calls": [
+       "run_skill_script:scripts/enter_locator_b.py",
+       "run_skill_script:scripts/nav.py",
+       "run_skill_script:scripts/nav.py",
+       "run_skill_script:scripts/nav.py",
+       "run_skill_script:scripts/nav.py",
+       "run_skill_script:scripts/nav.py"
+      ],
+      "end": "DONE",
+      "clean_end": true,
+      "runaway": true,
+      "mem_ok": true,
+      "isolated": true,
+      "first_call_enter": true,
+      "marks": [],
+      "calls_after_stop": 0,
+      "bad_tool_name": 0,
+      "nav_no_mode": 4,
+      "script_not_found": 0
+     },
+     {
+      "stage": "patcher_1",
+      "n": 8,
+      "calls": [
+       "run_skill_script:scripts/enter_patcher_1.py",
+       "edit_file:",
+       "edit_file:",
+       "edit_file:",
+       "edit_file:",
+       "edit_file:",
+       "run_skill_script:scripts/eval_candidate.py"
+      ],
+      "end": "DONE",
+      "clean_end": true,
+      "runaway": true,
+      "mem_ok": true,
+      "isolated": true,
+      "first_call_enter": true,
+      "marks": [
+       "FIX:"
+      ],
+      "calls_after_stop": 0,
+      "bad_tool_name": 0,
+      "nav_no_mode": 0,
+      "script_not_found": 0
+     },
+     {
+      "stage": "patcher_2",
+      "n": 4,
+      "calls": [
+       "run_skill_script:scripts/enter_patcher_2.py",
+       "edit_file:",
+       "run_skill_script:scripts/eval_candidate.py"
+      ],
+      "end": "DONE",
+      "clean_end": true,
+      "runaway": false,
+      "mem_ok": true,
+      "isolated": true,
+      "first_call_enter": true,
+      "marks": [
+       "RECORDED"
+      ],
+      "calls_after_stop": 0,
+      "bad_tool_name": 0,
+      "nav_no_mode": 0,
+      "script_not_found": 0
+     },
+     {
+      "stage": "patcher_3",
+      "n": 7,
+      "calls": [
+       "run_skill_script:scripts/enter_patcher_3.py",
+       "run_skill_script:scripts/enter_patcher_3.py",
+       "edit_file:",
+       "edit_file:",
+       "edit_file:",
+       "run_skill_script:scripts/eval_candidate.py"
+      ],
+      "end": "DONE",
+      "clean_end": true,
+      "runaway": true,
+      "mem_ok": true,
+      "isolated": true,
+      "first_call_enter": true,
+      "marks": [
+       "RECORDED"
+      ],
+      "calls_after_stop": 0,
+      "bad_tool_name": 0,
+      "nav_no_mode": 0,
+      "script_not_found": 0
+     },
+     {
+      "stage": "patcher_4",
+      "n": 5,
+      "calls": [
+       "run_skill_script:scripts/enter_patcher_4.py",
+       "edit_file:",
+       "edit_file:",
+       "run_skill_script:scripts/eval_candidate.py"
+      ],
+      "end": "DONE",
+      "clean_end": true,
+      "runaway": false,
+      "mem_ok": true,
+      "isolated": true,
+      "first_call_enter": true,
+      "marks": [
+       "RECORDED"
+      ],
+      "calls_after_stop": 0,
+      "bad_tool_name": 0,
+      "nav_no_mode": 0,
+      "script_not_found": 0
+     },
+     {
+      "stage": "patcher_5",
+      "n": 4,
+      "calls": [
+       "run_skill_script:scripts/enter_patcher_5.py",
+       "edit_file:",
+       "run_skill_script:scripts/eval_candidate.py"
+      ],
+      "end": "DONE",
+      "clean_end": true,
+      "runaway": false,
+      "mem_ok": true,
+      "isolated": true,
+      "first_call_enter": true,
+      "marks": [
+       "RECORDED"
+      ],
+      "calls_after_stop": 0,
+      "bad_tool_name": 0,
+      "nav_no_mode": 0,
+      "script_not_found": 0
+     },
+     {
+      "stage": "patcher_6",
+      "n": 5,
+      "calls": [
+       "run_skill_script:scripts/enter_patcher_6.py",
+       "edit_file:",
+       "edit_file:",
+       "run_skill_script:scripts/eval_candidate.py"
+      ],
+      "end": "DONE",
+      "clean_end": true,
+      "runaway": false,
+      "mem_ok": true,
+      "isolated": true,
+      "first_call_enter": true,
+      "marks": [
+       "RECORDED"
+      ],
+      "calls_after_stop": 0,
+      "bad_tool_name": 0,
+      "nav_no_mode": 0,
+      "script_not_found": 0
+     },
+     {
+      "stage": "finalizer",
+      "n": 3,
+      "calls": [
+       "run_skill_script:scripts/enter_finalizer.py",
+       "run_skill_script:scripts/select_best.py"
+      ],
+      "end": "DONE",
+      "clean_end": true,
+      "runaway": false,
+      "mem_ok": true,
+      "isolated": true,
+      "first_call_enter": true,
+      "marks": [
+       "APPLIED"
+      ],
+      "calls_after_stop": 0,
+      "bad_tool_name": 0,
+      "nav_no_mode": 0,
+      "script_not_found": 0
+     },
+     {
+      "stage": "locator_a",
+      "n": 2,
+      "calls": [
+       "run_skill_script:scripts/enter_locator_a.py"
+      ],
+      "end": "DONE",
+      "clean_end": true,
+      "runaway": false,
+      "mem_ok": true,
+      "isolated": true,
+      "first_call_enter": true,
+      "marks": [
+       "FINAL_LOCKED"
+      ],
+      "calls_after_stop": 0,
+      "bad_tool_name": 0,
+      "nav_no_mode": 0,
+      "script_not_found": 0
+     },
+     {
+      "stage": "locator_b",
+      "n": 2,
+      "calls": [
+       "run_skill_script:scripts/enter_locator_b.py"
+      ],
+      "end": "DONE",
+      "clean_end": true,
+      "runaway": false,
+      "mem_ok": true,
+      "isolated": true,
+      "first_call_enter": true,
+      "marks": [
+       "FINAL_LOCKED"
+      ],
+      "calls_after_stop": 0,
+      "bad_tool_name": 0,
+      "nav_no_mode": 0,
+      "script_not_found": 0
+     },
+     {
+      "stage": "patcher_1",
+      "n": 5,
+      "calls": [
+       "run_skill_script:scripts/enter_patcher_1.py",
+       "edit_file:",
+       "edit_file:",
+       "run_skill_script:scripts/eval_candidate.py"
+      ],
+      "end": "DONE",
+      "clean_end": true,
+      "runaway": false,
+      "mem_ok": true,
+      "isolated": true,
+      "first_call_enter": true,
+      "marks": [
+       "FINAL_LOCKED"
+      ],
+      "calls_after_stop": 3,
+      "bad_tool_name": 0,
+      "nav_no_mode": 0,
+      "script_not_found": 0
+     },
+     {
+      "stage": "patcher_2",
+      "n": 2,
+      "calls": [
+       "run_skill_script:scripts/enter_patcher_2.py"
+      ],
+      "end": "DONE",
+      "clean_end": true,
+      "runaway": false,
+      "mem_ok": true,
+      "isolated": true,
+      "first_call_enter": true,
+      "marks": [
+       "FINAL_LOCKED"
+      ],
+      "calls_after_stop": 0,
+      "bad_tool_name": 0,
+      "nav_no_mode": 0,
+      "script_not_found": 0
+     },
+     {
+      "stage": "patcher_3",
+      "n": 2,
+      "calls": [
+       "run_skill_script:scripts/enter_patcher_3.py"
+      ],
+      "end": "DONE",
+      "clean_end": true,
+      "runaway": false,
+      "mem_ok": true,
+      "isolated": true,
+      "first_call_enter": true,
+      "marks": [
+       "FINAL_LOCKED"
+      ],
+      "calls_after_stop": 0,
+      "bad_tool_name": 0,
+      "nav_no_mode": 0,
+      "script_not_found": 0
+     },
+     {
+      "stage": "patcher_4",
+      "n": 2,
+      "calls": [
+       "run_skill_script:scripts/enter_patcher_4.py"
+      ],
+      "end": "DONE",
+      "clean_end": true,
+      "runaway": false,
+      "mem_ok": true,
+      "isolated": true,
+      "first_call_enter": true,
+      "marks": [
+       "FINAL_LOCKED"
+      ],
+      "calls_after_stop": 0,
+      "bad_tool_name": 0,
+      "nav_no_mode": 0,
+      "script_not_found": 0
+     },
+     {
+      "stage": "patcher_5",
+      "n": 9,
+      "calls": [
+       "run_skill_script:scripts/enter_patcher_5.py",
+       "run_skill_script:",
+       "run_skill_script:",
+       "list_skills:",
+       "load_skill:",
+       "run_skill_script:scripts/nav.py",
+       "edit_file:",
+       "run_skill_script:scripts/nav.py",
+       "edit_file:"
+      ],
+      "end": "tool",
+      "clean_end": false,
+      "runaway": false,
+      "mem_ok": true,
+      "isolated": true,
+      "first_call_enter": true,
+      "marks": [
+       "FINAL_LOCKED"
+      ],
+      "calls_after_stop": 8,
+      "bad_tool_name": 0,
+      "nav_no_mode": 0,
+      "script_not_found": 0
+     }
+    ],
+    "state_events": [],
+    "calls_by_stage": null
+   },
+   "celery__billiard-372": {
+    "resolved": false,
+    "ended_by": "time_cap",
+    "agent_min": 12.5,
+    "llm_calls": 98,
+    "tool_calls": 66,
+    "patch_bytes": 415,
+    "state_found": false,
+    "locator_a_invocations": 3,
+    "final": null,
+    "patch_equals_winner": null,
+    "stages": [
+     {
+      "stage": "locator_a",
+      "n": 6,
+      "calls": [
+       "run_skill_script:scripts/enter_locator_a.py",
+       "run_skill_script:scripts/nav.py",
+       "run_skill_script:scripts/nav.py",
+       "run_skill_script:scripts/nav.py",
+       "run_skill_script:scripts/nav.py"
+      ],
+      "end": "DONE",
+      "clean_end": true,
+      "runaway": false,
+      "mem_ok": true,
+      "isolated": true,
+      "first_call_enter": true,
+      "marks": [
+       "BASELINE recorded",
+       "PACKET WRITTEN"
+      ],
+      "calls_after_stop": 0,
+      "bad_tool_name": 0,
+      "nav_no_mode": 1,
+      "script_not_found": 0
+     },
+     {
+      "stage": "locator_b",
+      "n": 5,
+      "calls": [
+       "run_skill_script:scripts/enter_locator_b.py",
+       "run_skill_script:scripts/nav.py",
+       "run_skill_script:scripts/nav.py",
+       "run_skill_script:scripts/nav.py"
+      ],
+      "end": "DONE",
+      "clean_end": true,
+      "runaway": false,
+      "mem_ok": true,
+      "isolated": true,
+      "first_call_enter": true,
+      "marks": [
+       "PACKET WRITTEN",
+       "REJECTED"
+      ],
+      "calls_after_stop": 0,
+      "bad_tool_name": 0,
+      "nav_no_mode": 2,
+      "script_not_found": 0
+     },
+     {
+      "stage": "patcher_1",
+      "n": 4,
+      "calls": [
+       "run_skill_script:scripts/enter_patcher_1.py",
+       "edit_file:",
+       "run_skill_script:scripts/eval_candidate.py"
+      ],
+      "end": "DONE",
+      "clean_end": true,
+      "runaway": false,
+      "mem_ok": true,
+      "isolated": true,
+      "first_call_enter": true,
+      "marks": [
+       "RECORDED"
+      ],
+      "calls_after_stop": 0,
+      "bad_tool_name": 0,
+      "nav_no_mode": 0,
+      "script_not_found": 0
+     },
+     {
+      "stage": "patcher_2",
+      "n": 4,
+      "calls": [
+       "run_skill_script:scripts/enter_patcher_2.py",
+       "edit_file:",
+       "run_skill_script:scripts/eval_candidate.py"
+      ],
+      "end": "DONE",
+      "clean_end": true,
+      "runaway": false,
+      "mem_ok": true,
+      "isolated": true,
+      "first_call_enter": true,
+      "marks": [
+       "RECORDED"
+      ],
+      "calls_after_stop": 0,
+      "bad_tool_name": 0,
+      "nav_no_mode": 0,
+      "script_not_found": 0
+     },
+     {
+      "stage": "patcher_3",
+      "n": 4,
+      "calls": [
+       "run_skill_script:scripts/enter_patcher_3.py",
+       "edit_file:",
+       "run_skill_script:scripts/eval_candidate.py"
+      ],
+      "end": "DONE",
+      "clean_end": true,
+      "runaway": false,
+      "mem_ok": true,
+      "isolated": true,
+      "first_call_enter": true,
+      "marks": [
+       "RECORDED"
+      ],
+      "calls_after_stop": 0,
+      "bad_tool_name": 0,
+      "nav_no_mode": 0,
+      "script_not_found": 0
+     },
+     {
+      "stage": "patcher_4",
+      "n": 4,
+      "calls": [
+       "run_skill_script:scripts/enter_patcher_4.py",
+       "edit_file:",
+       "run_skill_script:scripts/eval_candidate.py"
+      ],
+      "end": "DONE",
+      "clean_end": true,
+      "runaway": false,
+      "mem_ok": true,
+      "isolated": true,
+      "first_call_enter": true,
+      "marks": [
+       "RECORDED"
+      ],
+      "calls_after_stop": 0,
+      "bad_tool_name": 0,
+      "nav_no_mode": 0,
+      "script_not_found": 0
+     },
+     {
+      "stage": "patcher_5",
+      "n": 4,
+      "calls": [
+       "run_skill_script:scripts/enter_patcher_5.py",
+       "edit_file:",
+       "run_skill_script:scripts/eval_candidate.py"
+      ],
+      "end": "DONE",
+      "clean_end": true,
+      "runaway": false,
+      "mem_ok": true,
+      "isolated": true,
+      "first_call_enter": true,
+      "marks": [
+       "RECORDED"
+      ],
+      "calls_after_stop": 0,
+      "bad_tool_name": 0,
+      "nav_no_mode": 0,
+      "script_not_found": 0
+     },
+     {
+      "stage": "patcher_6",
+      "n": 7,
+      "calls": [
+       "run_skill_script:scripts/enter_patcher_6.py",
+       "run_skill_script:scripts/nav.py",
+       "run_skill_script:scripts/nav.py",
+       "run_skill_script:ls",
+       "edit_file:",
+       "run_skill_script:scripts/eval_candidate.py"
+      ],
+      "end": "DONE",
+      "clean_end": true,
+      "runaway": false,
+      "mem_ok": true,
+      "isolated": true,
+      "first_call_enter": true,
+      "marks": [
+       "FIX:"
+      ],
+      "calls_after_stop": 0,
+      "bad_tool_name": 0,
+      "nav_no_mode": 0,
+      "script_not_found": 1
+     },
+     {
+      "stage": "finalizer",
+      "n": 3,
+      "calls": [
+       "run_skill_script:scripts/enter_finalizer.py",
+       "run_skill_script:scripts/select_best.py"
+      ],
+      "end": "DONE",
+      "clean_end": true,
+      "runaway": false,
+      "mem_ok": true,
+      "isolated": true,
+      "first_call_enter": true,
+      "marks": [
+       "APPLIED"
+      ],
+      "calls_after_stop": 0,
+      "bad_tool_name": 0,
+      "nav_no_mode": 0,
+      "script_not_found": 0
+     },
+     {
+      "stage": "locator_a",
+      "n": 4,
+      "calls": [
+       "run_skill_script:scripts/enter_locator_a.py",
+       "run_skill_script:scripts/nav.py",
+       "run_skill_script:scripts/nav.py"
+      ],
+      "end": "DONE",
+      "clean_end": true,
+      "runaway": false,
+      "mem_ok": true,
+      "isolated": true,
+      "first_call_enter": true,
+      "marks": [
+       "FINAL_LOCKED"
+      ],
+      "calls_after_stop": 2,
+      "bad_tool_name": 0,
+      "nav_no_mode": 0,
+      "script_not_found": 0
+     },
+     {
+      "stage": "locator_b",
+      "n": 2,
+      "calls": [
+       "run_skill_script:scripts/enter_locator_b.py"
+      ],
+      "end": "DONE",
+      "clean_end": true,
+      "runaway": false,
+      "mem_ok": true,
+      "isolated": true,
+      "first_call_enter": true,
+      "marks": [
+       "FINAL_LOCKED"
+      ],
+      "calls_after_stop": 0,
+      "bad_tool_name": 0,
+      "nav_no_mode": 0,
+      "script_not_found": 0
+     },
+     {
+      "stage": "patcher_1",
+      "n": 2,
+      "calls": [
+       "run_skill_script:scripts/enter_patcher_1.py"
+      ],
+      "end": "DONE",
+      "clean_end": true,
+      "runaway": false,
+      "mem_ok": true,
+      "isolated": true,
+      "first_call_enter": true,
+      "marks": [
+       "FINAL_LOCKED"
+      ],
+      "calls_after_stop": 0,
+      "bad_tool_name": 0,
+      "nav_no_mode": 0,
+      "script_not_found": 0
+     },
+     {
+      "stage": "patcher_2",
+      "n": 2,
+      "calls": [
+       "run_skill_script:scripts/enter_patcher_2.py"
+      ],
+      "end": "DONE",
+      "clean_end": true,
+      "runaway": false,
+      "mem_ok": true,
+      "isolated": true,
+      "first_call_enter": true,
+      "marks": [
+       "FINAL_LOCKED"
+      ],
+      "calls_after_stop": 0,
+      "bad_tool_name": 0,
+      "nav_no_mode": 0,
+      "script_not_found": 0
+     },
+     {
+      "stage": "patcher_3",
+      "n": 2,
+      "calls": [
+       "run_skill_script:scripts/enter_patcher_3.py"
+      ],
+      "end": "DONE",
+      "clean_end": true,
+      "runaway": false,
+      "mem_ok": true,
+      "isolated": true,
+      "first_call_enter": true,
+      "marks": [
+       "FINAL_LOCKED"
+      ],
+      "calls_after_stop": 0,
+      "bad_tool_name": 0,
+      "nav_no_mode": 0,
+      "script_not_found": 0
+     },
+     {
+      "stage": "patcher_4",
+      "n": 2,
+      "calls": [
+       "run_skill_script:scripts/enter_patcher_4.py"
+      ],
+      "end": "DONE",
+      "clean_end": true,
+      "runaway": false,
+      "mem_ok": true,
+      "isolated": true,
+      "first_call_enter": true,
+      "marks": [
+       "FINAL_LOCKED"
+      ],
+      "calls_after_stop": 0,
+      "bad_tool_name": 0,
+      "nav_no_mode": 0,
+      "script_not_found": 0
+     },
+     {
+      "stage": "patcher_5",
+      "n": 7,
+      "calls": [
+       "run_skill_script:scripts/enter_patcher_5.py",
+       "run_skill_script:celery/app/trace.py",
+       "run_skill_script:celery/app/trace.py",
+       "run_skill_script:celery/app/trace.py",
+       "edit_file:",
+       "run_skill_script:scripts/eval_candidate.py"
+      ],
+      "end": "DONE",
+      "clean_end": true,
+      "runaway": false,
+      "mem_ok": true,
+      "isolated": true,
+      "first_call_enter": true,
+      "marks": [
+       "FINAL_LOCKED"
+      ],
+      "calls_after_stop": 5,
+      "bad_tool_name": 0,
+      "nav_no_mode": 0,
+      "script_not_found": 3
+     },
+     {
+      "stage": "patcher_6",
+      "n": 7,
+      "calls": [
+       "run_skill_script:scripts/enter_patcher_6.py",
+       "run_skill_script:scripts/nav.py",
+       "run_skill_script:scripts/nav.py",
+       "run_skill_script:scripts/nav.py",
+       "edit_file:",
+       "run_skill_script:scripts/eval_candidate.py"
+      ],
+      "end": "DONE",
+      "clean_end": true,
+      "runaway": false,
+      "mem_ok": true,
+      "isolated": true,
+      "first_call_enter": true,
+      "marks": [
+       "FINAL_LOCKED"
+      ],
+      "calls_after_stop": 5,
+      "bad_tool_name": 0,
+      "nav_no_mode": 3,
+      "script_not_found": 0
+     },
+     {
+      "stage": "finalizer",
+      "n": 3,
+      "calls": [
+       "run_skill_script:scripts/enter_finalizer.py",
+       "run_skill_script:scripts/select_best.py"
+      ],
+      "end": "DONE",
+      "clean_end": true,
+      "runaway": false,
+      "mem_ok": true,
+      "isolated": true,
+      "first_call_enter": true,
+      "marks": [
+       "FINAL_LOCKED"
+      ],
+      "calls_after_stop": 0,
+      "bad_tool_name": 0,
+      "nav_no_mode": 0,
+      "script_not_found": 0
+     },
+     {
+      "stage": "locator_a",
+      "n": 5,
+      "calls": [
+       "run_skill_script:scripts/enter_locator_a.py",
+       "run_skill_script:scripts/nav.py",
+       "run_skill_script:scripts/nav.py",
+       "run_skill_script:scripts/nav.py"
+      ],
+      "end": "DONE",
+      "clean_end": true,
+      "runaway": false,
+      "mem_ok": true,
+      "isolated": true,
+      "first_call_enter": true,
+      "marks": [
+       "FINAL_LOCKED"
+      ],
+      "calls_after_stop": 3,
+      "bad_tool_name": 0,
+      "nav_no_mode": 1,
+      "script_not_found": 0
+     },
+     {
+      "stage": "locator_b",
+      "n": 2,
+      "calls": [
+       "run_skill_script:scripts/enter_locator_b.py"
+      ],
+      "end": "DONE",
+      "clean_end": true,
+      "runaway": false,
+      "mem_ok": true,
+      "isolated": true,
+      "first_call_enter": true,
+      "marks": [
+       "FINAL_LOCKED"
+      ],
+      "calls_after_stop": 0,
+      "bad_tool_name": 0,
+      "nav_no_mode": 0,
+      "script_not_found": 0
+     },
+     {
+      "stage": "patcher_1",
+      "n": 2,
+      "calls": [
+       "run_skill_script:scripts/enter_patcher_1.py"
+      ],
+      "end": "DONE",
+      "clean_end": true,
+      "runaway": false,
+      "mem_ok": true,
+      "isolated": true,
+      "first_call_enter": true,
+      "marks": [
+       "FINAL_LOCKED"
+      ],
+      "calls_after_stop": 0,
+      "bad_tool_name": 0,
+      "nav_no_mode": 0,
+      "script_not_found": 0
+     },
+     {
+      "stage": "patcher_2",
+      "n": 2,
+      "calls": [
+       "run_skill_script:scripts/enter_patcher_2.py"
+      ],
+      "end": "DONE",
+      "clean_end": true,
+      "runaway": false,
+      "mem_ok": true,
+      "isolated": true,
+      "first_call_enter": true,
+      "marks": [
+       "FINAL_LOCKED"
+      ],
+      "calls_after_stop": 0,
+      "bad_tool_name": 0,
+      "nav_no_mode": 0,
+      "script_not_found": 0
+     },
+     {
+      "stage": "patcher_3",
+      "n": 2,
+      "calls": [
+       "run_skill_script:scripts/enter_patcher_3.py"
+      ],
+      "end": "DONE",
+      "clean_end": true,
+      "runaway": false,
+      "mem_ok": true,
+      "isolated": true,
+      "first_call_enter": true,
+      "marks": [
+       "FINAL_LOCKED"
+      ],
+      "calls_after_stop": 0,
+      "bad_tool_name": 0,
+      "nav_no_mode": 0,
+      "script_not_found": 0
+     },
+     {
+      "stage": "patcher_4",
+      "n": 2,
+      "calls": [
+       "run_skill_script:scripts/enter_patcher_4.py"
+      ],
+      "end": "DONE",
+      "clean_end": true,
+      "runaway": false,
+      "mem_ok": true,
+      "isolated": true,
+      "first_call_enter": true,
+      "marks": [
+       "FINAL_LOCKED"
+      ],
+      "calls_after_stop": 0,
+      "bad_tool_name": 0,
+      "nav_no_mode": 0,
+      "script_not_found": 0
+     },
+     {
+      "stage": "patcher_5",
+      "n": 11,
+      "calls": [
+       "run_skill_script:scripts/enter_patcher_5.py",
+       "run_skill_script:celery/app/trace.py",
+       "run_skill_script:scripts/nav.py",
+       "run_skill_script:scripts/nav.py",
+       "run_skill_script:scripts/nav.py",
+       "run_skill_script:celery/app/trace.py",
+       "run_skill_script:celery/app/trace.py",
+       "edit_file:",
+       "edit_file:",
+       "run_skill_script:scripts/eval_candidate.py"
+      ],
+      "end": "DONE",
+      "clean_end": true,
+      "runaway": false,
+      "mem_ok": true,
+      "isolated": true,
+      "first_call_enter": true,
+      "marks": [
+       "FINAL_LOCKED"
+      ],
+      "calls_after_stop": 9,
+      "bad_tool_name": 0,
+      "nav_no_mode": 3,
+      "script_not_found": 3
+     }
+    ],
+    "state_events": [],
+    "calls_by_stage": null
+   },
+   "mozman__steputils-3": {
+    "resolved": false,
+    "ended_by": "turn_cap",
+    "agent_min": 11.305,
+    "llm_calls": 100,
+    "tool_calls": 68,
+    "patch_bytes": 672,
+    "state_found": false,
+    "locator_a_invocations": 3,
+    "final": null,
+    "patch_equals_winner": null,
+    "stages": [
+     {
+      "stage": "locator_a",
+      "n": 7,
+      "calls": [
+       "run_skill_script:scripts/enter_locator_a.py",
+       "run_skill_script:scripts/nav.py",
+       "run_skill_script:scripts/nav.py",
+       "run_skill_script:scripts/nav.py",
+       "run_skill_script:scripts/nav.py",
+       "run_skill_script:scripts/nav.py"
+      ],
+      "end": "DONE",
+      "clean_end": true,
+      "runaway": false,
+      "mem_ok": true,
+      "isolated": true,
+      "first_call_enter": true,
+      "marks": [
+       "BASELINE recorded",
+       "PACKET WRITTEN"
+      ],
+      "calls_after_stop": 0,
+      "bad_tool_name": 0,
+      "nav_no_mode": 1,
+      "script_not_found": 0
+     },
+     {
+      "stage": "locator_b",
+      "n": 5,
+      "calls": [
+       "run_skill_script:scripts/enter_locator_b.py",
+       "run_skill_script:scripts/nav.py",
+       "run_skill_script:scripts/nav.py",
+       "run_skill_script:scripts/nav.py"
+      ],
+      "end": "DONE",
+      "clean_end": true,
+      "runaway": false,
+      "mem_ok": true,
+      "isolated": true,
+      "first_call_enter": true,
+      "marks": [
+       "PACKET WRITTEN"
+      ],
+      "calls_after_stop": 0,
+      "bad_tool_name": 0,
+      "nav_no_mode": 1,
+      "script_not_found": 0
+     },
+     {
+      "stage": "patcher_1",
+      "n": 10,
+      "calls": [
+       "run_skill_script:scripts/enter_patcher_1.py",
+       "run_skill_script:src/steputils/p21.py",
+       "run_skill_script:src/steputils/p21.py",
+       "run_skill_script:scripts/nav.py",
+       "run_skill_script:src/steputils/p21.py",
+       "run_skill_script:src/steputils/p21.py",
+       "run_skill_script:src/steputils/p21.py",
+       "edit_file:",
+       "run_skill_script:scripts/eval_candidate.py"
+      ],
+      "end": "DONE",
+      "clean_end": true,
+      "runaway": false,
+      "mem_ok": true,
+      "isolated": true,
+      "first_call_enter": true,
+      "marks": [
+       "RECORDED"
+      ],
+      "calls_after_stop": 0,
+      "bad_tool_name": 0,
+      "nav_no_mode": 0,
+      "script_not_found": 5
+     },
+     {
+      "stage": "patcher_2",
+      "n": 7,
+      "calls": [
+       "run_skill_script:scripts/enter_patcher_2.py",
+       "edit_file:",
+       "edit_file:",
+       "edit_file:",
+       "edit_file:",
+       "run_skill_script:scripts/eval_candidate.py"
+      ],
+      "end": "DONE",
+      "clean_end": true,
+      "runaway": true,
+      "mem_ok": true,
+      "isolated": true,
+      "first_call_enter": true,
+      "marks": [
+       "RECORDED"
+      ],
+      "calls_after_stop": 0,
+      "bad_tool_name": 0,
+      "nav_no_mode": 0,
+      "script_not_found": 0
+     },
+     {
+      "stage": "patcher_3",
+      "n": 6,
+      "calls": [
+       "run_skill_script:scripts/enter_patcher_3.py",
+       "run_skill_script:scripts/nav.py",
+       "edit_file:",
+       "edit_file:",
+       "run_skill_script:scripts/eval_candidate.py"
+      ],
+      "end": "DONE",
+      "clean_end": true,
+      "runaway": false,
+      "mem_ok": true,
+      "isolated": true,
+      "first_call_enter": true,
+      "marks": [
+       "RECORDED"
+      ],
+      "calls_after_stop": 0,
+      "bad_tool_name": 0,
+      "nav_no_mode": 0,
+      "script_not_found": 0
+     },
+     {
+      "stage": "patcher_4",
+      "n": 7,
+      "calls": [
+       "run_skill_script:scripts/enter_patcher_4.py",
+       "edit_file:",
+       "edit_file:",
+       "edit_file:",
+       "edit_file:",
+       "run_skill_script:scripts/eval_candidate.py"
+      ],
+      "end": "DONE",
+      "clean_end": true,
+      "runaway": true,
+      "mem_ok": true,
+      "isolated": true,
+      "first_call_enter": true,
+      "marks": [
+       "RECORDED"
+      ],
+      "calls_after_stop": 0,
+      "bad_tool_name": 0,
+      "nav_no_mode": 0,
+      "script_not_found": 0
+     },
+     {
+      "stage": "patcher_5",
+      "n": 4,
+      "calls": [
+       "run_skill_script:scripts/enter_patcher_5.py",
+       "edit_file:",
+       "run_skill_script:scripts/eval_candidate.py"
+      ],
+      "end": "DONE",
+      "clean_end": true,
+      "runaway": false,
+      "mem_ok": true,
+      "isolated": true,
+      "first_call_enter": true,
+      "marks": [
+       "RECORDED"
+      ],
+      "calls_after_stop": 0,
+      "bad_tool_name": 0,
+      "nav_no_mode": 0,
+      "script_not_found": 0
+     },
+     {
+      "stage": "patcher_6",
+      "n": 4,
+      "calls": [
+       "run_skill_script:scripts/enter_patcher_6.py",
+       "edit_file:",
+       "run_skill_script:scripts/eval_candidate.py"
+      ],
+      "end": "DONE",
+      "clean_end": true,
+      "runaway": false,
+      "mem_ok": true,
+      "isolated": true,
+      "first_call_enter": true,
+      "marks": [
+       "RECORDED"
+      ],
+      "calls_after_stop": 0,
+      "bad_tool_name": 0,
+      "nav_no_mode": 0,
+      "script_not_found": 0
+     },
+     {
+      "stage": "finalizer",
+      "n": 3,
+      "calls": [
+       "run_skill_script:scripts/enter_finalizer.py",
+       "run_skill_script:scripts/select_best.py"
+      ],
+      "end": "DONE",
+      "clean_end": true,
+      "runaway": false,
+      "mem_ok": true,
+      "isolated": true,
+      "first_call_enter": true,
+      "marks": [
+       "APPLIED"
+      ],
+      "calls_after_stop": 0,
+      "bad_tool_name": 0,
+      "nav_no_mode": 0,
+      "script_not_found": 0
+     },
+     {
+      "stage": "locator_a",
+      "n": 2,
+      "calls": [
+       "run_skill_script:scripts/enter_locator_a.py"
+      ],
+      "end": "DONE",
+      "clean_end": true,
+      "runaway": false,
+      "mem_ok": true,
+      "isolated": true,
+      "first_call_enter": true,
+      "marks": [
+       "FINAL_LOCKED"
+      ],
+      "calls_after_stop": 0,
+      "bad_tool_name": 0,
+      "nav_no_mode": 0,
+      "script_not_found": 0
+     },
+     {
+      "stage": "locator_b",
+      "n": 2,
+      "calls": [
+       "run_skill_script:scripts/enter_locator_b.py"
+      ],
+      "end": "DONE",
+      "clean_end": true,
+      "runaway": false,
+      "mem_ok": true,
+      "isolated": true,
+      "first_call_enter": true,
+      "marks": [
+       "FINAL_LOCKED"
+      ],
+      "calls_after_stop": 0,
+      "bad_tool_name": 0,
+      "nav_no_mode": 0,
+      "script_not_found": 0
+     },
+     {
+      "stage": "patcher_1",
+      "n": 2,
+      "calls": [
+       "run_skill_script:scripts/enter_patcher_1.py"
+      ],
+      "end": "DONE",
+      "clean_end": true,
+      "runaway": false,
+      "mem_ok": true,
+      "isolated": true,
+      "first_call_enter": true,
+      "marks": [
+       "FINAL_LOCKED"
+      ],
+      "calls_after_stop": 0,
+      "bad_tool_name": 0,
+      "nav_no_mode": 0,
+      "script_not_found": 0
+     },
+     {
+      "stage": "patcher_2",
+      "n": 2,
+      "calls": [
+       "run_skill_script:scripts/enter_patcher_2.py"
+      ],
+      "end": "DONE",
+      "clean_end": true,
+      "runaway": false,
+      "mem_ok": true,
+      "isolated": true,
+      "first_call_enter": true,
+      "marks": [
+       "FINAL_LOCKED"
+      ],
+      "calls_after_stop": 0,
+      "bad_tool_name": 0,
+      "nav_no_mode": 0,
+      "script_not_found": 0
+     },
+     {
+      "stage": "patcher_3",
+      "n": 2,
+      "calls": [
+       "run_skill_script:scripts/enter_patcher_3.py"
+      ],
+      "end": "DONE",
+      "clean_end": true,
+      "runaway": false,
+      "mem_ok": true,
+      "isolated": true,
+      "first_call_enter": true,
+      "marks": [
+       "FINAL_LOCKED"
+      ],
+      "calls_after_stop": 0,
+      "bad_tool_name": 0,
+      "nav_no_mode": 0,
+      "script_not_found": 0
+     },
+     {
+      "stage": "patcher_4",
+      "n": 2,
+      "calls": [
+       "run_skill_script:scripts/enter_patcher_4.py"
+      ],
+      "end": "DONE",
+      "clean_end": true,
+      "runaway": false,
+      "mem_ok": true,
+      "isolated": true,
+      "first_call_enter": true,
+      "marks": [
+       "FINAL_LOCKED"
+      ],
+      "calls_after_stop": 0,
+      "bad_tool_name": 0,
+      "nav_no_mode": 0,
+      "script_not_found": 0
+     },
+     {
+      "stage": "patcher_5",
+      "n": 2,
+      "calls": [
+       "run_skill_script:scripts/enter_patcher_5.py"
+      ],
+      "end": "DONE",
+      "clean_end": true,
+      "runaway": false,
+      "mem_ok": true,
+      "isolated": true,
+      "first_call_enter": true,
+      "marks": [
+       "FINAL_LOCKED"
+      ],
+      "calls_after_stop": 0,
+      "bad_tool_name": 0,
+      "nav_no_mode": 0,
+      "script_not_found": 0
+     },
+     {
+      "stage": "patcher_6",
+      "n": 2,
+      "calls": [
+       "run_skill_script:scripts/enter_patcher_6.py"
+      ],
+      "end": "DONE",
+      "clean_end": true,
+      "runaway": false,
+      "mem_ok": true,
+      "isolated": true,
+      "first_call_enter": true,
+      "marks": [
+       "FINAL_LOCKED"
+      ],
+      "calls_after_stop": 0,
+      "bad_tool_name": 0,
+      "nav_no_mode": 0,
+      "script_not_found": 0
+     },
+     {
+      "stage": "finalizer",
+      "n": 3,
+      "calls": [
+       "run_skill_script:scripts/enter_finalizer.py",
+       "run_skill_script:scripts/select_best.py"
+      ],
+      "end": "DONE",
+      "clean_end": true,
+      "runaway": false,
+      "mem_ok": true,
+      "isolated": true,
+      "first_call_enter": true,
+      "marks": [
+       "FINAL_LOCKED"
+      ],
+      "calls_after_stop": 0,
+      "bad_tool_name": 0,
+      "nav_no_mode": 0,
+      "script_not_found": 0
+     },
+     {
+      "stage": "locator_a",
+      "n": 2,
+      "calls": [
+       "run_skill_script:scripts/enter_locator_a.py"
+      ],
+      "end": "DONE",
+      "clean_end": true,
+      "runaway": false,
+      "mem_ok": true,
+      "isolated": true,
+      "first_call_enter": true,
+      "marks": [
+       "FINAL_LOCKED"
+      ],
+      "calls_after_stop": 0,
+      "bad_tool_name": 0,
+      "nav_no_mode": 0,
+      "script_not_found": 0
+     },
+     {
+      "stage": "locator_b",
+      "n": 2,
+      "calls": [
+       "run_skill_script:scripts/enter_locator_b.py"
+      ],
+      "end": "DONE",
+      "clean_end": true,
+      "runaway": false,
+      "mem_ok": true,
+      "isolated": true,
+      "first_call_enter": true,
+      "marks": [
+       "FINAL_LOCKED"
+      ],
+      "calls_after_stop": 0,
+      "bad_tool_name": 0,
+      "nav_no_mode": 0,
+      "script_not_found": 0
+     },
+     {
+      "stage": "patcher_1",
+      "n": 2,
+      "calls": [
+       "run_skill_script:scripts/enter_patcher_1.py"
+      ],
+      "end": "DONE",
+      "clean_end": true,
+      "runaway": false,
+      "mem_ok": true,
+      "isolated": true,
+      "first_call_enter": true,
+      "marks": [
+       "FINAL_LOCKED"
+      ],
+      "calls_after_stop": 0,
+      "bad_tool_name": 0,
+      "nav_no_mode": 0,
+      "script_not_found": 0
+     },
+     {
+      "stage": "patcher_2",
+      "n": 2,
+      "calls": [
+       "run_skill_script:scripts/enter_patcher_2.py"
+      ],
+      "end": "DONE",
+      "clean_end": true,
+      "runaway": false,
+      "mem_ok": true,
+      "isolated": true,
+      "first_call_enter": true,
+      "marks": [
+       "FINAL_LOCKED"
+      ],
+      "calls_after_stop": 0,
+      "bad_tool_name": 0,
+      "nav_no_mode": 0,
+      "script_not_found": 0
+     },
+     {
+      "stage": "patcher_3",
+      "n": 2,
+      "calls": [
+       "run_skill_script:scripts/enter_patcher_3.py"
+      ],
+      "end": "DONE",
+      "clean_end": true,
+      "runaway": false,
+      "mem_ok": true,
+      "isolated": true,
+      "first_call_enter": true,
+      "marks": [
+       "FINAL_LOCKED"
+      ],
+      "calls_after_stop": 0,
+      "bad_tool_name": 0,
+      "nav_no_mode": 0,
+      "script_not_found": 0
+     },
+     {
+      "stage": "patcher_4",
+      "n": 2,
+      "calls": [
+       "run_skill_script:scripts/enter_patcher_4.py"
+      ],
+      "end": "DONE",
+      "clean_end": true,
+      "runaway": false,
+      "mem_ok": true,
+      "isolated": true,
+      "first_call_enter": true,
+      "marks": [
+       "FINAL_LOCKED"
+      ],
+      "calls_after_stop": 0,
+      "bad_tool_name": 0,
+      "nav_no_mode": 0,
+      "script_not_found": 0
+     },
+     {
+      "stage": "patcher_5",
+      "n": 2,
+      "calls": [
+       "run_skill_script:scripts/enter_patcher_5.py"
+      ],
+      "end": "DONE",
+      "clean_end": true,
+      "runaway": false,
+      "mem_ok": true,
+      "isolated": true,
+      "first_call_enter": true,
+      "marks": [
+       "FINAL_LOCKED"
+      ],
+      "calls_after_stop": 0,
+      "bad_tool_name": 0,
+      "nav_no_mode": 0,
+      "script_not_found": 0
+     },
+     {
+      "stage": "patcher_6",
+      "n": 11,
+      "calls": [
+       "run_skill_script:scripts/enter_patcher_6.py",
+       "run_skill_script:scripts/nav.py",
+       "run_skill_script:scripts/nav.py",
+       "run_skill_script:scripts/nav.py",
+       "run_skill_script:scripts/eval_candidate.py",
+       "run_skill_script:scripts/nav.py",
+       "run_skill_script:scripts/nav.py",
+       "edit_file:",
+       "edit_file:",
+       "run_skill_script:scripts/eval_candidate.py"
+      ],
+      "end": "DONE",
+      "clean_end": true,
+      "runaway": false,
+      "mem_ok": true,
+      "isolated": true,
+      "first_call_enter": true,
+      "marks": [
+       "FINAL_LOCKED"
+      ],
+      "calls_after_stop": 9,
+      "bad_tool_name": 0,
+      "nav_no_mode": 5,
+      "script_not_found": 0
+     },
+     {
+      "stage": "finalizer",
+      "n": 3,
+      "calls": [
+       "run_skill_script:scripts/enter_finalizer.py",
+       "run_skill_script:scripts/select_best.py"
+      ],
+      "end": "DONE",
+      "clean_end": true,
+      "runaway": false,
+      "mem_ok": true,
+      "isolated": true,
+      "first_call_enter": true,
+      "marks": [
+       "FINAL_LOCKED"
+      ],
+      "calls_after_stop": 0,
+      "bad_tool_name": 0,
+      "nav_no_mode": 0,
+      "script_not_found": 0
+     }
+    ],
+    "state_events": [],
+    "calls_by_stage": null
+   }
+  }
+ },
+ "time_scale": 2.5,
+ "mechanics": {
+  "1_restart_final_lock": {
+   "nosubmit_tasks": 3,
+   "restarted": 3,
+   "final_written": 0,
+   "patch_kept_after_restart": 0,
+   "patch_compared": 0
+  },
+  "2_budgets": {
+   "max_tool_calls": 68,
+   "max_llm_calls": 100,
+   "tasks_hitting_caps": 4,
+   "ended_by": {
+    "submitted": 5,
+    "time_cap": 3,
+    "turn_cap": 1
+   }
+  },
+  "3_arming_isolation": {
+   "stage_invocations": 122,
+   "first_call_is_enter": 120,
+   "isolated_context": 122,
+   "intra_stage_memory_ok": 122,
+   "unarmed_ERROR": 2,
+   "STAGE_COMPLETE_seen": 5
+  },
+  "4_diff_preservation": {
+   "tasks": 9,
+   "state_dirs_recovered": 0,
+   "main_patch_equals_winner": 0,
+   "main_compared": 0
+  },
+  "5_termination": {
+   "clean_ends": 119,
+   "runaway": 16,
+   "invocations": 122
+  },
+  "6_tool_use": {
+   "packets_written": 16,
+   "tasks_with_target_a": 9,
+   "candidates_recorded": 42,
+   "bad_tool_name_calls": 5,
+   "nav_calls_without_mode": 94,
+   "script_not_found": 26,
+   "calls_after_stop_signal": 79
+  },
+  "stage_marks": {
+   "BASELINE recorded": 9,
+   "PACKET WRITTEN": 16,
+   "RECORDED": 42,
+   "FIX:": 13,
+   "APPLIED": 8,
+   "REJECTED": 3,
+   "STAGE_COMPLETE": 5,
+   "TIME_GATE_SKIP": 3,
+   "ERROR:": 2,
+   "TIE:": 1,
+   "FINAL_LOCKED": 41
+  },
+  "time_gate_skips_by_stage": {
+   "patcher_6": 3
+  },
+  "resolved": {
+   "main": 1,
+   "nosubmit": 0
+  },
+  "STOP_RULE": {
+   "workspace_corruption": 0,
+   "runaway_loops": 16,
+   "unclean_stage_ends": 3,
+   "restart_seen": true,
+   "isolation_and_memory_all_ok": true,
+   "PASS": false
+  }
+ }
+}
