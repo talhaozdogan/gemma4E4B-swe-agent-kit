@@ -54,9 +54,11 @@ def load_model(path: Path, device: str, gpu_mem_gib: int):
     if getattr(cfg, "quantization_config", None):
         from transformers import CompressedTensorsConfig
         kw["quantization_config"] = CompressedTensorsConfig(run_compressed=False)  # decompress to bf16
-    if device in ("cpu", "single"):
+    if device == "cpu":
         kw["device_map"] = {"": "cpu"}
-    elif device == "auto":  # one GPU, accelerate offloads what does not fit to the CPU
+    elif device == "single":
+        pass  # a plain load into CPU RAM: no device_map, so accelerate attaches no hooks and .to('cuda') is allowed
+    elif device == "auto":  # one GPU, accelerate offloads what does not fit (--gpu-mem-gib leaves room for activations)
         kw["device_map"] = "auto"
         kw["max_memory"] = {0: f"{gpu_mem_gib}GiB", "cpu": "48GiB"}
     else:
@@ -441,6 +443,8 @@ def main() -> int:
     ap.add_argument("--device", choices=("cuda", "cpu", "single", "auto"), default="cuda",
                     help="cuda: layers over all GPUs (Kaggle 4x L4); single: one GPU, per-layer embeddings and towers on "
                          "the CPU (Colab L4); auto: one GPU with accelerate's CPU offload")
+    ap.add_argument("--logit-chunk", type=int, default=LOGIT_CHUNK,
+                    help="labelled positions per logits chunk (fp32 logits are chunk x 262k vocabulary: 1024 = 1 GiB)")
     ap.add_argument("--val-data", type=Path, action="append", help="held-out rows: loss before training and per epoch")
     ap.add_argument("--ckpt-every", type=int, default=0, help="steps between resumable checkpoints (<out>/ckpt.pt)")
     ap.add_argument("--resume", action="store_true", help="continue from <out>/ckpt.pt when it exists")
@@ -465,6 +469,8 @@ def main() -> int:
                          "rollout's tokens down); rows without a weight count 1 (SFT anchor rows)")
     a = ap.parse_args()
     assert bool(a.data) != bool(a.smoke_lengths), "give --data or --smoke-lengths"
+    global LOGIT_CHUNK
+    LOGIT_CHUNK = a.logit_chunk
     rows, weighted = [], []
     if a.data:  # read and checked before the model loads (minutes on GPU)
         rows = [json.loads(l) for f in a.data for l in f.read_text().splitlines() if l.strip()]

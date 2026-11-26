@@ -119,7 +119,8 @@ for dev in ('single', 'auto'):  # smoke at the longest row's length before spend
     sm = W / f'smoke-{dev}'; shutil.rmtree(sm, ignore_errors=True)
     rc = run([sys.executable, str(W / 'train_lora.py'), '--model', str(MODEL_PATH), '--out', str(sm), '--device', dev,
               '--smoke-lengths', f'4096,12288,{longest + 64}', '--smoke-steps', '1', '--init', 'random',
-              '--check-numerics'], f'smoke-{dev}.log')
+              '--check-numerics', '--logit-chunk', '1024'] + (['--gpu-mem-gib', '11'] if dev == 'auto' else []),
+             f'smoke-{dev}.log')
     rep = json.loads((sm / 'report.json').read_text()) if (sm / 'report.json').exists() else {}
     ok = rc == 0 and rep.get('smoke') and all(x.get('ok') for x in rep['smoke'])
     REPORT[f'smoke_{dev}'] = {'returncode': rc, 'smoke': rep.get('smoke'), 'numerics': rep.get('numerics')}
@@ -132,7 +133,8 @@ cmd = [sys.executable, str(W / 'train_lora.py'), '--model', str(MODEL_PATH), '--
        '--epochs', ''' + repr(str(a.epochs)) + r''', '--order', 'shuffle', '--lr', ''' + repr(str(a.lr)) + r''',
        '--rank', ''' + repr(str(a.rank)) + r''', '--alpha', ''' + repr(str(a.alpha)) + r''',
        '--grad-accum', ''' + repr(str(a.grad_accum)) + r''', '--save-every', '0', '--ckpt-every', '5', '--resume',
-       '--parity-rows', '4'] + [x for f in DATA_FILES for x in ('--data', f)] + [x for f in VAL_FILES for x in ('--val-data', f)]
+       '--parity-rows', '4', '--logit-chunk', '1024'] + (['--gpu-mem-gib', '11'] if DEVICE == 'auto' else []) + \
+      [x for f in DATA_FILES for x in ('--data', f)] + [x for f in VAL_FILES for x in ('--val-data', f)]
 done = {p.name for p in OUT.glob('adapter-e*')}
 stop = threading.Event()
 def watch():  # upload after every new epoch adapter
