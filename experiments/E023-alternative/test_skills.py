@@ -283,7 +283,37 @@ def main():
           out.startswith("NOT FOUND") and "calc/ops.py::safe_div [6:8]" in out and "calc/ops.py::Meter.to_km" in out
           and "PACKET" not in out and not st5["targets"].get("a"), out)
     d5, _ = state(repo5)
-    for p in (repo.parent, repo2.parent, repo3.parent, repo4.parent, repo5.parent, d, d2, d3, d4, d5):
+
+    # Step 1 run 3 bug (2026-11-27): code the symbol index missed (defs in top-level if/try blocks, nested classes)
+    repo6 = make_repo()
+    (repo6 / "calc" / "compat.py").write_text(
+        "import sys\n\nif sys.version_info >= (3, 10):\n    def match_seq(node):\n        return node\n\n"
+        "    class Visitor:\n        def visit(self, node):\n            return match_seq(node)\nelse:\n"
+        "    def match_seq(node):\n        return None\n\ntry:\n    import fastlib\nexcept ImportError:\n"
+        "    def fast_sum(xs):\n        return sum(xs)\n\n\nclass Dialect:\n    class Generator:\n"
+        "        def least_sql(self, e):\n            return 'LEAST' + str(e)\n")
+    subprocess.run(["git", "add", "-A"], cwd=repo6)
+    subprocess.run(["git", "-c", "user.email=t@t", "-c", "user.name=t", "commit", "-qm", "compat"], cwd=repo6)
+    run(repo6, "patch-harness", "enter_locator_a.py")
+    out = run(repo6, "code-nav", "nav.py", mode="read_symbol", symbol="calc/compat.py::match_seq")
+    check("def inside a top-level if (first definition wins)", "lines 4-5" in out, out)
+    out = run(repo6, "code-nav", "nav.py", mode="read_symbol", symbol="calc/compat.py::Visitor.visit")
+    check("method of a class inside a top-level if", "lines 8-9" in out, out)
+    out = run(repo6, "code-nav", "nav.py", mode="read_symbol", symbol="calc/compat.py::fast_sum")
+    check("def inside a try/except", "return sum(xs)" in out, out)
+    out = run(repo6, "code-nav", "nav.py", mode="read_symbol", symbol="calc/compat.py::Dialect.Generator.least_sql")
+    check("method of a class nested in a class", "lines 23-24" in out and "Dialect.Generator.least_sql" in out, out)
+    out = run(repo6, "code-nav", "nav.py", mode="search", query="least_sql LEAST generator")
+    check("search names a nested-class method as path::Name", "calc/compat.py::Dialect.Generator.least_sql" in out, out)
+    out = run(repo6, "code-nav", "nav.py", mode="read_symbol", symbol="calc/ops.py::Meter.to_km")
+    check("top-level class methods unchanged", "lines 21-22" in out, out)
+    out = run(repo6, "code-nav", "nav.py", mode="write_packet", sites="calc/compat.py")
+    check("bare path lists the nested symbols", "calc/compat.py::match_seq [4:5]" in out and
+          "calc/compat.py::Dialect.Generator.least_sql [23:24]" in out, out)
+    out = run(repo6, "code-nav", "nav.py", mode="write_packet", sites="calc/compat.py::Dialect.Generator.least_sql")
+    check("packet for a nested-class method", out.startswith("PACKET WRITTEN (Target A)"), out)
+    d6, _ = state(repo6)
+    for p in (repo.parent, repo2.parent, repo3.parent, repo4.parent, repo5.parent, repo6.parent, d, d2, d3, d4, d5, d6):
         shutil.rmtree(p, ignore_errors=True)
     print("ALL OK" if not FAILED else f"{len(FAILED)} FAILED: {FAILED}")
     return 1 if FAILED else 0

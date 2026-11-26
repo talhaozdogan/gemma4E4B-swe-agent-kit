@@ -94,14 +94,27 @@ def symbols_of(src, tree):
                     "body": body, "words": words(body), "idents": set(WORD.findall(body)),
                     "kind": "class" if isinstance(node, ast.ClassDef) else "def"})
 
-    for n in tree.body:
-        if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef)):
-            add(n, n.name, None)
-        elif isinstance(n, ast.ClassDef):
-            add(n, n.name, None)
-            for m in n.body:
-                if isinstance(m, (ast.FunctionDef, ast.AsyncFunctionDef)):
-                    add(m, f"{n.name}.{m.name}", n.name)
+    def scope(stmts):  # module level, also inside top-level if/try blocks (Step 1 run 3: add-trailing-comma match.py)
+        for n in stmts:
+            if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                add(n, n.name, None)
+            elif isinstance(n, ast.ClassDef):
+                klass(n, n.name)
+            elif isinstance(n, ast.If) or isinstance(n, ast.Try) or type(n).__name__ == "TryStar":
+                for field in ("body", "orelse", "finalbody"):
+                    scope(getattr(n, field, None) or [])
+                for h in getattr(n, "handlers", None) or []:
+                    scope(h.body)
+
+    def klass(n, qual):  # a class, its methods, and classes nested in it with their methods (sqlglot dialects)
+        add(n, qual, None)
+        for m in n.body:
+            if isinstance(m, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                add(m, f"{qual}.{m.name}", qual)
+            elif isinstance(m, ast.ClassDef):
+                klass(m, f"{qual}.{m.name}")
+
+    scope(tree.body)
     return out
 
 

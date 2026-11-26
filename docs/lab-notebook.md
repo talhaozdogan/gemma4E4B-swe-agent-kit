@@ -1226,3 +1226,13 @@ scorer-like env differs). Decision: no change to the screening plan; keep public
   only explicit bugs that a script fix solves; prompt or design changes are experiments the user decides. Skill test
   54/54 (the new check fails on the run 3 nav.py); validate_bundle GO and official compile OK for both bundles.
   Next: Step 1 run 4 on the same 9 tasks.
+- 2026-11-27 E023 alt-step1 v6 (user: option A, fix the symbol-index bug before run 4): nav.py's symbols_of now also
+  indexes defs and classes inside top-level if/try blocks and classes nested in classes with their methods
+  (qual Outer.Inner.method; such methods get no class skeleton in the packet, as before). Evidence from run 3:
+  add-trailing-comma _plugins/match.py defines every function under one top-level block (read_symbol listed no
+  symbols; locator_b wrote no Target B); sqlglot dialect files have methods at 8 spaces in nested classes; 3 of 9
+  tasks had search results the index could only name as line ranges. Check on 6,000 site-packages files: 0 old symbols
+  changed or moved, 855 files (14%) gain symbols (+32,384). The same index feeds search site names, read_symbol,
+  write_packet and find_tests, so test selection can change for affected files; Step 2's numbers were measured with
+  the old index (the ranking itself is unchanged). Only cell 3 differs from v5. Skill test 62/62 (the 7 new checks
+  fail on v5); validate_bundle GO and official compile OK for both bundles. Next: Step 1 run 4 on the same 9 tasks.
