@@ -1073,3 +1073,21 @@ scorer-like env differs). Decision: no change to the screening plan; keep public
   round 1 on Kaggle: median 1.8 agent-min, 8.4 s per LLM call): kaggle/colab/b-r2-smoke (8 older-pool tasks, real
   data), b-r2-old (27), b-r2-x (52), b-r2-yz (43, six packs); outputs to private datasets ozdogant/b-r2-<name>-run.
   Run the smoke first: it measures s per call (to set the time-scale of the other three), disk and the wheel install.
+
+## 2026-11-26 Hinted rounds 2-3 on Colab L4: 43 more solves; round 3c (y+z) staged
+
+- Colab runs (E019, hinted arm, time-scale 2.5; all main calls flagged hinted, unflagged calls are sub-agent and
+  no-system-message calls): round 2 smoke 2/8, old 9/27, x 5/52, yz 11/43 (data/b/r2-*); round 3a 11/36 (older-pool
+  leftovers + round-1 overflow tasks; data/b/r3a), round 3b x 5/46 (data/b/r3b). 43 new hinted solves; x stays the
+  hard group (11% in both rounds vs ~30% elsewhere). Context overflows 3-6 per run (about 9%).
+- Round 3c (y+z, the 32 tasks unsolved in r2-yz): judge + Flash hints $1.07, two retries $0.60 + $0.45. All 32
+  reviewed by hand, each name checked against the issue, the patch's existing lines and earlier tool outputs only
+  (the run's "seen" text includes the model's own messages, which can echo the previous hint). Reviewer picks over
+  test-leak flags on public API names (dataclasses-json-394 to_dict(encode_json=True), mpmath-785 fp.tan,
+  numpydoc-429 :class:, attrs-1009 @attr.s(slots=True), smart_open-737 io.BytesIO/gzip.compress) and sqlfluff-2998
+  (L020 is a rule code, not a line number; its later attempt was rightly audit-rejected for grepping the fix's new
+  message). Rejected with a reason and retried: weasyprint-1895 and sqlfluff-2998 (Check copied the grading test),
+  faker-1660 (Check passed without the fix; its retry then named freezegun, which only the grading test imports),
+  docformatter-179 (invited a test edit), reframe-2581 (wrong inference), aws4auth-60 (too long).
+  ozdogant/b-hints-round3c (private, 32 hints, sha256 862efe1bafcc0639); Colab notebook b-r3c (six y/z packs).
+- Plan: stop hint rounds after 3c (data final by Nov 27 evening); next the one-GPU Colab trainer.
