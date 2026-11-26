@@ -26,6 +26,9 @@ TAIL = 255  # no candidate test runs past this many seconds: the finalizer's win
 # the scorer; a Colab single-L4 probe writes its scale into its copy of this file. Test budgets are CPU time: unscaled.
 TIME_SCALE = float(os.environ.get("ALT_TIME_SCALE", "1.0"))
 OUT_CAP = 4500  # harness output limit is 5,000 characters
+# Where the per-task state dirs live. Empty (the scorer bundle): the sandbox temp dir. The Colab probe writes a fixed
+# folder into its copy, because the subprocess sandbox deletes its tmp dir when the task ends (Step 1 run 1 lost them).
+STATE_ROOT = ""
 PROTECTED = re.compile(r"(^|/)(tests?|testing)/|(^|/)test_[^/]*\.py$|_test\.py$|(^|/)conftest\.py$|(^|/)pytest\.ini$")
 
 
@@ -37,7 +40,7 @@ def repo() -> str:
 
 
 def sdir() -> Path:
-    d = Path(tempfile.gettempdir()) / ("alt_" + hashlib.sha1(os.path.realpath(repo()).encode()).hexdigest()[:12])
+    d = Path(STATE_ROOT or tempfile.gettempdir()) / ("alt_" + hashlib.sha1(os.path.realpath(repo()).encode()).hexdigest()[:12])
     d.mkdir(parents=True, exist_ok=True)
     return d
 

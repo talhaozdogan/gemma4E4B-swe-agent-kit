@@ -8,3 +8,4 @@ Call run_skill_script with skill_name patch-harness and one of these file_path v
 - scripts/eval_candidate.py: patchers, once after all edits (prints RECORDED or FIX).
 - scripts/select_best.py: the finalizer (prints APPLIED or TIE with options).
 - scripts/choose_a.py to scripts/choose_f.py: the finalizer, to pick a tied option.
+- scripts/nav.py: the same code reader as code-nav (args mode read_symbol and symbol path::Name).

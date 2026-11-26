@@ -29,7 +29,13 @@ def run(repo, skill, script, **args):
     code = (f"import os, runpy, sys\nos.chdir({td!r})\nsys.argv = {argv!r}\n"
             f"runpy.run_path({argv[0]!r}, run_name='__main__')\n")
     env = dict(os.environ, PWD=str(repo))
+    # ADK's code executor writes the call as .adk_exec_<hash>.py in the repo while it runs (seen in Step 1): the
+    # skill's script sources plus sys.argv with the query, inside def _materialize_and_run()
+    files = {f"scripts/{f.name}": f.read_text() for f in (BUNDLE / "skills" / skill / "scripts").glob("*.py")}
+    wrapper = repo / ".adk_exec_0123abcd.py"
+    wrapper.write_text(f"_files = {files!r}\ndef _materialize_and_run():\n    sys_argv = {argv!r}\n")
     r = subprocess.run([sys.executable, "-c", code], cwd=repo, env=env, capture_output=True, text=True, timeout=60)
+    wrapper.unlink()
     shutil.rmtree(td, ignore_errors=True)
     return (r.stdout + r.stderr).strip()
 
@@ -171,7 +177,37 @@ def main():
     other = next(l for l, k in st2["options"].items() if k != json.loads((d2 / "FINAL").read_text())["winner"])
     out = run(repo2, "patch-harness", f"choose_{other.lower()}.py")
     check("choose switches the applied option", out.startswith(f"APPLIED cand_{st2['options'][other]}"), out)
-    for p in (repo.parent, repo2.parent, d, d2):
+    # Step 1 replays (2026-11-26): the call shapes E4B actually sent
+    repo3 = make_repo()
+    run(repo3, "patch-harness", "enter_locator_a.py")
+    out = run(repo3, "code-nav", "nav.py", query=issue)
+    check("search with no mode key", "calc/ops.py::safe_div" in out and ".adk_exec" not in out, out)
+    out = run(repo3, "code-nav", "nav.py", symbol="calc/ops.py::safe_div")
+    check("read_symbol with no mode key", "L8:     return a / b" in out, out)
+    out = run(repo3, "code-nav", "nav.py", symbol="calc/ops.py:safe_div")
+    check("read_symbol path:Name (one colon)", "L8:     return a / b" in out, out)
+    out = run(repo3, "code-nav", "nav.py", mode="read_symbol", symbol="calc/ops.py:Meter.to_km")
+    check("read_symbol path:Class.method", "return self.n / 1000" in out, out)
+    out = run(repo3, "code-nav", "nav.py", mode="read_symbol", symbol="calc/ops.py:8")
+    check("read_symbol path:LINE -> enclosing function", "lines 6-8" in out and "safe_div" in out, out)
+    out = run(repo3, "code-nav", "nav.py", mode="read_file", symbol="calc/fmt.py::ratio_text")
+    check("unknown mode read_file -> read_symbol", "def ratio_text" in out, out)
+    out = run(repo3, "code-nav", "nav.py", mode="read_symbol", symbol="safe_div")
+    check("bare name -> search results, not a dead end", "calc/ops.py::safe_div" in out, out)
+    out = run(repo3, "code-nav", "nav.py", mode="read_symbol", symbol="calc/ops.py")
+    check("bare path -> its symbol list", "safe_div" in out and "Meter.to_km" in out, out)
+    out = run(repo3, "code-nav", "nav.py", sites="calc/ops.py::safe_div")
+    check("write_packet with no mode key (sites only)", out.startswith("PACKET WRITTEN (Target A)"), out)
+    run(repo3, "patch-harness", "enter_locator_b.py")
+    run(repo3, "code-nav", "nav.py", sites="calc/fmt.py::ratio_text")
+    out = run(repo3, "patch-harness", "enter_patcher_1.py")
+    check("patcher gets the packet written without mode keys", "TARGET calc/ops.py::safe_div" in out, out)
+    out = run(repo3, "patch-harness", "nav.py", symbol="calc/fmt.py::ratio_text")
+    check("nav.py under skill_name patch-harness", "def ratio_text" in out, out)
+    out = run(repo3, "code-nav", "nav.py", sites="calc/fmt.py::ratio_text")
+    check("sites outside a locator -> read, no packet", "def ratio_text" in out and "PACKET" not in out, out)
+    d3, _ = state(repo3)
+    for p in (repo.parent, repo2.parent, repo3.parent, d, d2, d3):
         shutil.rmtree(p, ignore_errors=True)
     print("ALL OK" if not FAILED else f"{len(FAILED)} FAILED: {FAILED}")
     return 1 if FAILED else 0

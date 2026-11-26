@@ -39,6 +39,8 @@ def bundle_files(d: Path) -> dict:
                 old = 'TIME_SCALE = float(os.environ.get("ALT_TIME_SCALE", "1.0"))'
                 assert old in t
                 t = t.replace(old, f'TIME_SCALE = float(os.environ.get("ALT_TIME_SCALE", "{a.scale}"))')
+                assert t.count('STATE_ROOT = ""\n') == 1
+                t = t.replace('STATE_ROOT = ""\n', 'STATE_ROOT = "/content/kaggle/working/alt_live"  # Colab probe: outside the sandbox tmp\n')
             out[str(p.relative_to(d))] = t
     return out
 
@@ -103,7 +105,7 @@ print('server up in', round(startup_s), 's', flush=True)
 ''' + tick_restart + r'''
 def grab_state(arm):  # the skills' per-task state dirs (alt_<hash>) wherever the sandboxes put their temp dir
     dst = W / 'alt_state' / arm
-    found = sorted({d for pat in ('/tmp/alt_*', '/tmp/*/alt_*', '/tmp/*/*/alt_*', tempfile.gettempdir() + '/alt_*')
+    found = sorted({d for pat in (str(W / 'alt_live') + '/alt_*', '/tmp/alt_*', '/tmp/*/alt_*', '/tmp/*/*/alt_*', tempfile.gettempdir() + '/alt_*')
                     for d in glob.glob(pat) if os.path.isdir(d)})
     for d in found:
         shutil.copytree(d, dst / Path(d).name, dirs_exist_ok=True)
@@ -192,13 +194,23 @@ for ARM in ARMS:
             iv['outputs'] = [text_of(m.get('content'))[:600] for m in tools_in_ctx]
             cs, txt = calls_of(cl['response'])
             iv['calls'] += [f"{x['name']}:{x['file_path'] or ''}" for x in cs]
+            iv.setdefault('sigs', []).extend(f"{x['name']}:{x['file_path'] or ''}:{x.get('skill') or ''}:{json.dumps(x['args'], sort_keys=True)}" for x in cs)
+            iv.setdefault('raw_calls', []).extend(cs)
             iv['n'] += 1
             iv['end'] = 'tool' if cs else ('DONE' if 'DONE' in txt.upper() else 'text:' + txt.strip()[:60])
             iv['last_raw'] = cs
         for iv in inv:
             iv['marks'] = sorted({m for o in iv['outputs'] for m in MARK if m in o})
-            reps = Counter(iv['calls'])
-            iv['runaway'] = iv['n'] > 15 or any(v >= 3 and not k.startswith('edit_file') for k, v in reps.items())
+            reps = Counter(iv.get('sigs', []))  # the same call with the same args (run 1 counted nav.py search/read/write as one)
+            iv['runaway'] = iv['n'] > 15 or any(v >= 3 for v in reps.values())
+            stop = ('STAGE_COMPLETE', 'TIME_GATE_SKIP', 'RESERVE_BUDGET', 'RECORDED', 'PACKET WRITTEN') + (() if iv['stage'] == 'finalizer' else ('FINAL_LOCKED',))
+            first = next((k for k, o in enumerate(iv['outputs']) if any(x in o for x in stop)), None)
+            iv['calls_after_stop'] = max(0, len(iv['calls']) - first - 1) if first is not None else 0
+            rc = iv.pop('raw_calls', [])
+            iv['bad_tool_name'] = sum(1 for x in rc if x['name'] not in ('run_skill_script', 'edit_file', 'read_file', 'write_file', 'run_command', 'get_status', 'submit_patch', 'list_skills', 'load_skill', 'load_skill_resource', 'get_code_neighbors', 'search_similar_code', 'get_code_subgraph'))
+            iv['nav_no_mode'] = sum(1 for x in rc if (x['file_path'] or '').endswith('nav.py') and not (isinstance(x['args'], dict) and 'mode' in x['args']))
+            iv['script_not_found'] = sum(o.count('SCRIPT_NOT_FOUND') for o in iv['outputs'])
+            iv.pop('sigs', None)
             iv['clean_end'] = iv['end'] == 'DONE' or (iv['stage'] == 'finalizer' and any('submit_patch' in x for x in iv['calls']))
             iv['first_call_enter'] = bool(iv['calls']) and iv['calls'][0].startswith('run_skill_script:scripts/enter_')
             del iv['last_raw']
@@ -220,7 +232,7 @@ for ARM in ARMS:
             'locator_a_invocations': sum(1 for iv in inv if iv['stage'] == 'locator_a'),
             'final': final, 'patch_equals_winner': (norm(patch) == norm(winner_diff)) if winner_diff is not None else None,
             'stages': [{k: iv[k] for k in ('stage', 'n', 'calls', 'end', 'clean_end', 'runaway', 'mem_ok', 'isolated',
-                                           'first_call_enter', 'marks')} for iv in inv],
+                                           'first_call_enter', 'marks', 'calls_after_stop', 'bad_tool_name', 'nav_no_mode', 'script_not_found')} for iv in inv],
             'state_events': (st or {}).get('events', [])[-80:], 'calls_by_stage': (st or {}).get('calls_by_stage')}
     REPORT['arms'][ARM] = tasks_out
 allt = [t for arm in REPORT['arms'].values() for t in arm.values()]
@@ -243,6 +255,11 @@ mech = {
                             'main_compared': sum(1 for t in REPORT['arms'].get('main', {}).values() if t['patch_equals_winner'] is not None)},
     '5_termination': {'clean_ends': sum(iv['clean_end'] for iv in alliv), 'runaway': sum(iv['runaway'] for iv in alliv),
                       'invocations': len(alliv)},
+    '6_tool_use': {'packets_written': sum('PACKET WRITTEN' in iv['marks'] for iv in alliv),
+                   'tasks_with_target_a': sum(1 for t in allt if any(iv['stage'] == 'locator_a' and 'PACKET WRITTEN' in iv['marks'] for iv in t['stages'])),
+                   'candidates_recorded': sum('RECORDED' in iv['marks'] for iv in alliv),
+                   'bad_tool_name_calls': sum(iv['bad_tool_name'] for iv in alliv), 'nav_calls_without_mode': sum(iv['nav_no_mode'] for iv in alliv),
+                   'script_not_found': sum(iv['script_not_found'] for iv in alliv), 'calls_after_stop_signal': sum(iv['calls_after_stop'] for iv in alliv)},
     'stage_marks': dict(Counter(m for iv in alliv for m in iv['marks'])),
     'time_gate_skips_by_stage': dict(Counter(iv['stage'] for iv in alliv if 'TIME_GATE_SKIP' in iv['marks'])),
     'resolved': {arm: sum(1 for t in v.values() if t['resolved']) for arm, v in REPORT['arms'].items()}}

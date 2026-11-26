@@ -105,8 +105,9 @@ def build(out: Path, nosubmit: bool) -> None:
     ph = out / "skills" / "patch-harness" / "scripts"
     ph.mkdir(parents=True)
     shutil.copy(SRC / "alt_state.py", ph / "alt_state.py")
-    for f in ("eval_candidate.py", "select_best.py"):
-        shutil.copy(SRC / f, ph / f)
+    for f in ("eval_candidate.py", "select_best.py", "nav.py"):  # nav.py here too: Step 1 patchers called it under
+        shutil.copy(SRC / f, ph / f)                          # skill_name patch-harness 35 times (SCRIPT_NOT_FOUND)
+    shutil.copy(ROOT / "agent/skills/localize/scripts/localize.py", ph / "localize.py")
     stub = ("#!/usr/bin/env python3\nimport os\nimport sys\n\nsys.path.insert(0, os.path.join(os.getcwd(), \"scripts\"))\n"
             "sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))\nimport alt_state  # noqa: E402\n\n")
     for s in STAGES:
@@ -120,7 +121,8 @@ def build(out: Path, nosubmit: bool) -> None:
         "- scripts/enter_<stage>.py: the first call of every stage (prints its packet).\n"
         "- scripts/eval_candidate.py: patchers, once after all edits (prints RECORDED or FIX).\n"
         "- scripts/select_best.py: the finalizer (prints APPLIED or TIE with options).\n"
-        "- scripts/choose_a.py to scripts/choose_f.py: the finalizer, to pick a tied option."))
+        "- scripts/choose_a.py to scripts/choose_f.py: the finalizer, to pick a tied option.\n"
+        "- scripts/nav.py: the same code reader as code-nav (args mode read_symbol and symbol path::Name)."))
 
 
 if __name__ == "__main__":

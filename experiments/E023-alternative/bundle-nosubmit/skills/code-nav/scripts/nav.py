@@ -50,7 +50,7 @@ def py_files(repo):
     for root, dirs, files in os.walk(repo):
         dirs[:] = sorted(d for d in dirs if d not in SKIP_DIRS and not d.startswith("."))
         for f in sorted(files):
-            if f.endswith(".py"):
+            if f.endswith(".py") and not f.startswith("."):  # .adk_exec_<hash>.py: ADK's call wrapper (Step 1)
                 p = os.path.join(root, f)
                 rel = os.path.relpath(p, repo).replace(os.sep, "/")
                 try:
@@ -196,6 +196,7 @@ def localize_rank(repo, issue, top_files=10, top_funcs=15):
     query = Counter(L.tokens(issue))
     idents = L.code_identifiers(issue)
     src, _tests = L.walk(repo)
+    src = [r for r in src if not os.path.basename(r).startswith(".")]  # ADK's .adk_exec_<hash>.py wrapper holds the query
     texts, funcs = {}, []
     for rel in src:
         try:
@@ -276,23 +277,39 @@ def search(repo, query, k=5):
 
 def resolve(repo, site):
     """'path::Qual' or 'path:start:end' -> (rel, symbol dict or None, start, end, src)."""
-    site = site.strip().strip("`'\"")
-    if "::" in site:
-        rel, qual = site.split("::", 1)
-    else:
-        m = re.match(r"(.+?):(\d+):(\d+)$", site)
-        rel, qual = (m.group(1), None) if m else (site, None)
+    site = site.strip().strip("`'\"").strip()
+    qual, a, b = None, 0, 0
+    m = re.match(r"(.+?\.py)(?:::?|\s+)(.*)$", site)  # path::Name, path:Name, path:12, path:12:40, path:12-40
+    rel, rest = (m.group(1), m.group(2).strip()) if m else (site, "")
+    nums = re.fullmatch(r"L?(\d+)(?:\s*[:-]\s*L?(\d+))?", rest)
+    if nums:
+        a = int(nums.group(1))
+        b = int(nums.group(2)) if nums.group(2) else a
+    elif rest:
+        qual = rest.split("(")[0].strip()
     rel = rel.strip().lstrip("./")
     src, tree = parse_file(repo, rel)
     if tree is None:
         return rel, None, 0, 0, src
+    syms = symbols_of(src, tree)
     if qual:
-        for s in symbols_of(src, tree):
-            if s["qual"] == qual or s["name"] == qual:
+        for s in syms:
+            if s["qual"] == qual:
+                return rel, s, s["start"], s["end"], src
+        for s in syms:  # Class.method given as method, or a dotted tail
+            if s["name"] == qual.split(".")[-1]:
                 return rel, s, s["start"], s["end"], src
         return rel, None, 0, 0, src
-    m = re.match(r".+?:(\d+):(\d+)$", site)
-    return rel, None, int(m.group(1)), int(m.group(2)), src
+    if a:  # a single line: its innermost enclosing symbol, else 30 lines around it
+        if a == b:
+            inner = [s for s in syms if s["start"] <= a <= s["end"] and s["kind"] != "class"] or \
+                    [s for s in syms if s["start"] <= a <= s["end"]]
+            if inner:
+                s = min(inner, key=lambda x: x["end"] - x["start"])
+                return rel, s, s["start"], s["end"], src
+            return rel, None, max(1, a - 15), a + 15, src
+        return rel, None, a, b, src
+    return rel, None, 0, 0, src
 
 
 def numbered(lines, a, b):
@@ -302,7 +319,10 @@ def numbered(lines, a, b):
 def read_symbol(repo, site, ctx=15, cap=4300):
     rel, s, a, b, src = resolve(repo, site)
     if src is None:
-        return f"NOT FOUND: {rel} (give path::Name exactly as search printed it)"
+        res = search(repo, site)
+        return (f"NOT FOUND: {rel} is not a file. Search results for it (use one of these sites):\n" + "\n".join(
+            f"{r['score']:.2f}  {r['site']} [{r['start']}:{r['end']}]  {r['sig'][:100]}" for r in res["syms"])
+            if res["syms"] else f"NOT FOUND: {rel} (give path::Name exactly as search printed it)")
     if not a:
         return f"NOT FOUND: symbol in {rel}. Symbols: " + ", ".join(x["qual"] for x in symbols_of(src, ast.parse(src)))[:1500]
     lines = src.splitlines()
@@ -405,26 +425,49 @@ def build_packet(repo, sites, idx=None, cap=4400):
     return text[:cap], None, tests, spans
 
 
+MODES = ("search", "read_symbol", "find_tests", "write_packet")
+
+
+def infer_mode(a, stage):
+    """The mode key if it names a mode, else the mode the given keys imply (Step 1: E4B sent symbol, sites or query
+    alone in 244 of 342 calls, and read_file, read, list or read_lines as modes)."""
+    m = (a.mode or "").strip().strip("'\"").lower().replace("-", "_")
+    if m in MODES:
+        return m
+    if m in ("write", "packet", "write_target") or a.sites:
+        return "write_packet" if stage in ("locator_a", "locator_b") and a.sites else "read_symbol"
+    if m.startswith(("read", "show", "open", "view", "get")) or a.symbol:
+        return "read_symbol"
+    if m.startswith(("test", "find_test")) or a.file:
+        return "find_tests" if a.file and not a.symbol else "read_symbol"
+    return "search" if a.query or m in ("", "find", "grep", "list", "locate") else "unknown"
+
+
 def cli() -> int:
     sys.path.insert(0, os.path.join(os.getcwd(), "scripts"))
     sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
     import alt_state as S
     ap = argparse.ArgumentParser()
-    ap.add_argument("--mode", default="search")
+    ap.add_argument("--mode", default="")
     ap.add_argument("--query", default="")
     ap.add_argument("--symbol", default="")
     ap.add_argument("--file", default="")
     ap.add_argument("--sites", default="")
+    ap.add_argument("--site", default="")
+    ap.add_argument("--path", default="")
+    ap.add_argument("--file_path", default="")
     a, _ = ap.parse_known_args()
+    a.sites = a.sites or a.site
+    a.symbol = a.symbol or a.path or a.file_path
     st = S.load()
     msg = S.guard(st, "nav")
-    S.count_call(st, f"nav.{a.mode}")
+    mode = infer_mode(a, st.get("active_stage") or "")
+    S.count_call(st, f"nav.{mode}")
     if msg:
         S.save(st)
         print(msg)
         return 0
     repo, stage = S.repo(), st.get("active_stage") or ""
-    mode = a.mode.strip().lower().replace("-", "_")
     if mode == "search":
         res = search(repo, a.query)
         if not res["syms"]:
@@ -440,7 +483,7 @@ def cli() -> int:
         print(S.clip(out))
     elif mode == "read_symbol":
         S.save(st)
-        print(S.clip(read_symbol(repo, a.symbol or a.query)))
+        print(S.clip(read_symbol(repo, a.symbol or a.sites.split(",")[0] or a.query or a.file)))
     elif mode == "find_tests":
         S.save(st)
         t = find_tests(repo, (a.file or a.symbol).split("::")[0].lstrip("./"), a.symbol or None)
@@ -480,7 +523,8 @@ def cli() -> int:
         print(f"PACKET WRITTEN (Target {which.upper()}): {', '.join(sites)} | tests: {tests or 'none'} — output DONE")
     else:
         S.save(st)
-        print("ERROR: mode must be search, read_symbol, find_tests or write_packet.")
+        print("ERROR: give args mode (search, read_symbol, find_tests or write_packet) and its key: query, symbol, file or "
+              "sites.")
     return 0
 
 

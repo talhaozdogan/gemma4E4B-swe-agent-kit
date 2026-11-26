@@ -1140,3 +1140,21 @@ scorer-like env differs). Decision: no change to the screening plan; keep public
   0.65, symbol@5 0.55 (code-nav v1 tuned had 0.74 / 0.48 on dev; 31 tasks from 4 repos). Grep held-out file@5 0.66.
   Stop rule as amended by the user: beats grep yes, symbol@5 >= 50% yes; "beats localize" is moot (same ranker).
   Results eval/results/E023-alternative/step2-v2/. Next: Step 1 (alt-step1 cells carry this code-nav).
+- 2026-11-26 E023 Step 1 run 1 (Colab 1×L4, base E4B, scale 2.5; 6 main + 3 no-submit pool tasks): STOP RULE FAIL,
+  0/9 resolved. Mechanics that worked: 9 stages ran in order; every stage started from a clean context and kept its own
+  tool results (99/99 invocations); enter scripts, time gates, reserve budget, FIX retries and select_best worked;
+  nudges restarted the pipeline (3/3 no-submit tasks), FINAL_LOCKED held on every stage, and the one no-submit task
+  with a candidate (billiard-372) was graded with exactly the chosen candidate after 3 restarts. What broke, all at
+  the code-nav step: E4B left out the `mode` key in 244 of 342 nav.py calls (symbol/sites/query only), nav fell back to
+  an empty search ("No match"), so write_packet never ran: 0 packets in 9 tasks, every patcher worked without a target
+  and with no tests (all candidates "tests 0/0"), 10 candidates recorded in 54 patcher stages. Also: 50 calls to a
+  tool named code-nav (it is a skill), 35 nav.py calls under skill_name patch-harness, ADK's call wrapper
+  .adk_exec_<hash>.py (it holds the query and the skill sources) ranked first in 18 searches, 60 tool calls after a
+  stop signal. Main-track localize: 0 of 79 pool logs show the wrapper. My measurement bugs: the sandbox deletes its
+  tmp dir at task end, so no state dir survived (mechanics 1 and 4 unmeasured); "runaway" counted nav.py
+  search/read/write as one repeated call (50; 27 with args compared). Fixes (alt-step1 v2): nav infers the mode from
+  the keys and accepts path:Name, path:Class.method, path:LINE, bare names (-> search results) and bare paths (->
+  symbol list); dotfiles skipped; nav.py also in patch-harness; prompts give the full run_skill_script call and say
+  skills are not tools; probe state under /content/kaggle/working/alt_live; report compares call args and adds tool-use
+  counts. Skill test 43/43 (the 12 new checks fail on the old nav.py), compile OK, GO. Outputs
+  eval/results/E023-alternative/step1-run1/. Next: Step 1 run 2.
