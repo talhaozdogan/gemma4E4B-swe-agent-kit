@@ -1216,3 +1216,13 @@ scorer-like env differs). Decision: no change to the screening plan; keep public
   sites_picked_from_bare_path; PASS formula unchanged. Rerun on run 3 data: runaway 8, unclean 4 (3 probe cap
   cuts), fix loop 1. Skill test 64/64 (the 11 new checks fail on the run 3 nav.py); validate_bundle GO and official
   compile OK for both bundles. Next: Step 1 run 4 on the same 9 tasks.
+- 2026-11-27 E023 alt-step1 v5 replaces v4 (user: v4 bundled 7 changes beyond the agreed scope; v4 was published but
+  never run). Reverted to the run 3 code (1f74e94, which keeps the report's whole-arguments signature fix) and applied
+  only: (a) write_packet given a bare file path prints NOT FOUND plus that file's sites as path::Name lines in file
+  order (no ranking, no automatic pick); (b) patcher prompt note: file_path is always the skill's script, never a
+  repository file; (c) patcher rule 3: after ok never resend an edit, after an error the identical call fails again.
+  Locator prompts, SKILL.md and the report cell are as in run 3. Found and NOT changed (user decides): symbols_of skips
+  defs inside top-level if/try blocks (likely cause of asottile's empty symbol list). User rule from now on: change
+  only explicit bugs that a script fix solves; prompt or design changes are experiments the user decides. Skill test
+  54/54 (the new check fails on the run 3 nav.py); validate_bundle GO and official compile OK for both bundles.
+  Next: Step 1 run 4 on the same 9 tasks.

@@ -219,8 +219,6 @@ for ARM in ARMS:
             iv['marks'] = sorted({m for o in iv['outputs'] for m in MARK if m in o})
             reps = Counter(iv.get('sigs', []))  # the same call with the same args (run 1 counted nav.py search/read/write as one)
             iv['runaway'] = iv['n'] > 15 or any(v >= 3 for v in reps.values())
-            rk = [k for k, v in reps.items() if v >= 3]  # info: eval_candidate allows 2 FIX retries, i.e. 3 evals by design
-            iv['runaway_fix_loop_only'] = iv['runaway'] and iv['n'] <= 15 and bool(rk) and all('eval_candidate' in k for k in rk) and 'FIX:' in iv['marks']
             stop = ('STAGE_COMPLETE', 'TIME_GATE_SKIP', 'RESERVE_BUDGET', 'RECORDED', 'PACKET WRITTEN') + (() if iv['stage'] == 'finalizer' else ('FINAL_LOCKED',))
             first = next((k for k, o in enumerate(iv['outputs']) if any(x in o for x in stop)), None)
             iv['calls_after_stop'] = max(0, len(iv['calls']) - first - 1) if first is not None else 0
@@ -252,9 +250,7 @@ for ARM in ARMS:
             'locator_a_invocations': sum(1 for iv in inv if iv['stage'] == 'locator_a'),
             'final': final, 'patch_equals_winner': (norm(patch) == norm(winner_diff)) if winner_diff is not None else None,
             'stages': [{k: iv[k] for k in ('stage', 'n', 'calls', 'end', 'clean_end', 'runaway', 'mem_ok', 'isolated',
-                                           'first_call_enter', 'marks', 'calls_after_stop', 'bad_tool_name', 'nav_no_mode', 'script_not_found',
-                                           'runaway_fix_loop_only')} for iv in inv],
-            'sites_picked': sum(1 for e in (st or {}).get('events', []) if e.get('kind') == 'site_picked'),
+                                           'first_call_enter', 'marks', 'calls_after_stop', 'bad_tool_name', 'nav_no_mode', 'script_not_found')} for iv in inv],
             'state_events': (st or {}).get('events', [])[-80:], 'calls_by_stage': (st or {}).get('calls_by_stage')}
     REPORT['arms'][ARM] = tasks_out
 allt = [t for arm in REPORT['arms'].values() for t in arm.values()]
@@ -279,18 +275,12 @@ mech = {
                             'deadline_stops': sum(t.get('deadline_stops') or 0 for t in allt)},
     '5_termination': {'clean_ends': sum(iv['clean_end'] for iv in alliv), 'runaway': sum(iv['runaway'] for iv in alliv),
                       'info_stages_over_15_calls': sum(iv['n'] > 15 for iv in alliv),
-                      # info (PASS unchanged): the no-submit probe build cannot submit, so a cap always ends it, mid-stage
-                      # when it lands inside one (run 3: 3 of the 4 unclean ends); the designed FIX loop (run 3: 1 runaway)
-                      'info_unclean_probe_cap_cut': sum(1 for t in ns if t['ended_by'] in ('tool_cap', 'turn_cap', 'time_cap')
-                                                        and t['stages'] and not t['stages'][-1]['clean_end']),
-                      'info_runaway_fix_loop_only': sum(iv['runaway_fix_loop_only'] for iv in alliv),
                       'invocations': len(alliv)},
     '6_tool_use': {'packets_written': sum('PACKET WRITTEN' in iv['marks'] for iv in alliv),
                    'tasks_with_target_a': sum(1 for t in allt if any(iv['stage'] == 'locator_a' and 'PACKET WRITTEN' in iv['marks'] for iv in t['stages'])),
                    'candidates_recorded': sum('RECORDED' in iv['marks'] for iv in alliv),
                    'bad_tool_name_calls': sum(iv['bad_tool_name'] for iv in alliv), 'nav_calls_without_mode': sum(iv['nav_no_mode'] for iv in alliv),
-                   'script_not_found': sum(iv['script_not_found'] for iv in alliv), 'calls_after_stop_signal': sum(iv['calls_after_stop'] for iv in alliv),
-                   'sites_picked_from_bare_path': sum(t.get('sites_picked') or 0 for t in allt)},
+                   'script_not_found': sum(iv['script_not_found'] for iv in alliv), 'calls_after_stop_signal': sum(iv['calls_after_stop'] for iv in alliv)},
     'stage_marks': dict(Counter(m for iv in alliv for m in iv['marks'])),
     'time_gate_skips_by_stage': dict(Counter(iv['stage'] for iv in alliv if 'TIME_GATE_SKIP' in iv['marks'])),
     'resolved': {arm: sum(1 for t in v.values() if t['resolved']) for arm, v in REPORT['arms'].items()}}

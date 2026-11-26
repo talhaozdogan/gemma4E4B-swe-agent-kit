@@ -21,12 +21,11 @@ def check(name, cond, detail=""):
         FAILED.append(name)
 
 
-def run(repo, skill, script, _argv=None, **args):
-    """One run_skill_script call, as ADK's wrapper does it (a dict -> --key value; a list -> passed as it is)."""
+def run(repo, skill, script, **args):
+    """One run_skill_script call, as ADK's wrapper does it."""
     td = tempfile.mkdtemp()
     shutil.copytree(BUNDLE / "skills" / skill / "scripts", Path(td) / "scripts")
-    argv = [f"scripts/{script}"] + (list(_argv) if _argv is not None else
-                                    [x for k, v in args.items() for x in (f"--{k}", str(v))])
+    argv = [f"scripts/{script}"] + [x for k, v in args.items() for x in (f"--{k}", str(v))]
     code = (f"import os, runpy, sys\nos.chdir({td!r})\nsys.argv = {argv!r}\n"
             f"runpy.run_path({argv[0]!r}, run_name='__main__')\n")
     env = dict(os.environ, PWD=str(repo))
@@ -275,52 +274,16 @@ def main():
           and c5.get("existing_pytest_total") == 0, out)
     dd = subprocess.run(["git", "diff"], cwd=repo4, capture_output=True, text=True).stdout
     check("a tested candidate still outranks the untested one", "a / b if b else None" not in dd, dd)
-    # Step 1 run 3 fixes (2026-11-27): the repeated code-nav calls
+    # Step 1 run 3 fix (2026-11-27): write_packet with a bare file path (sqlglot-4563 locator_b, 3 times)
     repo5 = make_repo()
-    (repo5 / "calc" / "compat.py").write_text(
-        "import sys\n\nif sys.version_info >= (3, 10):\n    def match_seq(node):\n        return node\n\n"
-        "    class Visitor:\n        def visit(self, node):\n            return match_seq(node)\nelse:\n"
-        "    def match_seq(node):\n        return None\n")
-    subprocess.run(["git", "add", "-A"], cwd=repo5)
-    subprocess.run(["git", "-c", "user.email=t@t", "-c", "user.name=t", "commit", "-qm", "compat"], cwd=repo5)
     run(repo5, "patch-harness", "enter_locator_a.py")
-    out = run(repo5, "code-nav", "nav.py", mode="read_symbol", symbol="calc/compat.py::match_seq")
-    check("defs inside a top-level if are symbols (add-trailing-comma match.py)", "lines 4-5" in out, out)
-    out = run(repo5, "code-nav", "nav.py", mode="read_symbol", symbol="calc/compat.py::Visitor.visit")
-    check("methods of a class inside an if", "return match_seq(node)" in out, out)
-    out = run(repo5, "code-nav", "nav.py", mode="read_symbol", symbol="calc/ops.py")
-    check("bare path -> ready-to-copy path::Name sites", "calc/ops.py::safe_div [6:8]" in out and
-          "calc/ops.py::Meter.to_km" in out, out)
-    out = run(repo5, "code-nav", "nav.py", _argv=['--"mode"', '"read_symbol"', '--"symbol"', '"calc/ops.py::safe_div"'])
-    check("keys wrapped in quotes (einsumt-2 patcher_1)", "L8:     return a / b" in out, out)
-    out = run(repo5, "code-nav", "nav.py", _argv=["mode: read_symbol", "symbol: calc/ops.py::scale"])
-    check("a list of 'key: value' strings", "def scale" in out, out)
-    out = run(repo5, "code-nav", "nav.py", _argv=["read_symbol", "calc/fmt.py::ratio_text"])
-    check("a list of a bare mode and a site", "def ratio_text" in out, out)
-    out = run(repo5, "code-nav", "nav.py", mode="read_symbol", symbol="calc.ops.safe_div")
-    check("dotted module.Name -> path::Name", "L8:     return a / b" in out, out)
-    run(repo5, "code-nav", "nav.py", mode="search", query=issue)
     out = run(repo5, "code-nav", "nav.py", mode="write_packet", sites="calc/ops.py")
-    check("write_packet with a bare file path picks the best-ranked symbol (sqlglot-4563 locator_b)",
-          out.startswith("PACKET WRITTEN (Target A): calc/ops.py::safe_div (picked"), out)
-    run(repo5, "patch-harness", "enter_locator_b.py")
-    run(repo5, "code-nav", "nav.py", mode="search", query="safe_div result is wrong after scale multiplies the values")
-    out = run(repo5, "code-nav", "nav.py", mode="write_packet", sites="calc.ops")
     _, st5 = state(repo5)
-    check("locator_b: a dotted module path, the pick skips Target A's site",
-          out.startswith("PACKET WRITTEN (Target B)") and st5["targets"]["b"]["sites"][0].startswith("calc/ops.py::")
-          and st5["targets"]["b"]["sites"][0] != "calc/ops.py::safe_div", out)
-    repo6 = make_repo()
-    run(repo6, "patch-harness", "enter_locator_a.py")
-    out = run(repo6, "code-nav", "nav.py", mode="write_packet", sites="calc/ops.py::nope")
-    check("unknown name in write_packet -> NOT FOUND with the file's sites", out.startswith("NOT FOUND") and
-          "calc/ops.py::safe_div" in out and "PACKET" not in out, out)
-    out = run(repo6, "code-nav", "nav.py", mode="write_packet", sites="calc/ops.py")
-    check("bare path with no search query -> sites to copy, no packet", out.startswith("NOT FOUND") and
-          "calc/ops.py::scale" in out, out)
+    check("write_packet with a bare file path -> NOT FOUND with the file's path::Name sites, no packet",
+          out.startswith("NOT FOUND") and "calc/ops.py::safe_div [6:8]" in out and "calc/ops.py::Meter.to_km" in out
+          and "PACKET" not in out and not st5["targets"].get("a"), out)
     d5, _ = state(repo5)
-    d6, _ = state(repo6)
-    for p in (repo.parent, repo2.parent, repo3.parent, repo4.parent, repo5.parent, repo6.parent, d, d2, d3, d4, d5, d6):
+    for p in (repo.parent, repo2.parent, repo3.parent, repo4.parent, repo5.parent, d, d2, d3, d4, d5):
         shutil.rmtree(p, ignore_errors=True)
     print("ALL OK" if not FAILED else f"{len(FAILED)} FAILED: {FAILED}")
     return 1 if FAILED else 0
