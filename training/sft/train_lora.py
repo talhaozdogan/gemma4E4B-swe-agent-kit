@@ -469,8 +469,7 @@ def main() -> int:
                          "rollout's tokens down); rows without a weight count 1 (SFT anchor rows)")
     a = ap.parse_args()
     assert bool(a.data) != bool(a.smoke_lengths), "give --data or --smoke-lengths"
-    global LOGIT_CHUNK
-    LOGIT_CHUNK = a.logit_chunk
+    globals()["LOGIT_CHUNK"] = a.logit_chunk  # example_loss reads the module-level chunk size
     rows, weighted = [], []
     if a.data:  # read and checked before the model loads (minutes on GPU)
         rows = [json.loads(l) for f in a.data for l in f.read_text().splitlines() if l.strip()]
