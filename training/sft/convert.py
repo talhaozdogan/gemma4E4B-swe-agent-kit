@@ -212,6 +212,26 @@ def hint_literals(hint: str, exclude: str = "") -> set[str]:
 
 _CODE = re.compile(r"`[^`\n]*`|\S*[/_.]\w\S*|\S*[a-z][A-Z]\S*")  # paths, dotted names, identifiers, code spans
 
+# Hint leaks in E4B's own words (lab notebook 2026-11-26): a hinted turn restates the hint as its plan before the
+# environment has shown the evidence ("use the specifier's containment method with the appropriate option"), in words
+# no name, quote or copy rule catches. A leak = a pair of consecutive content words that the hint has and that neither
+# the issue, the system prompt and tool schemas, nor anything the environment has shown in this run so far contains.
+# Calibration (plain E019 runs scored against another task's hint): 2 of 239 trained turns have one such pair, none two.
+_PAIR_WORD = re.compile(r"[a-z][a-z0-9]+")  # identifiers split at underscores: message_processing = "message processing"
+PAIR_STOP = frozenset("""a an the and or but if then else of to in on at by for with from into onto as is are was were
+be been being it its this that these those there here which who whom whose what when where why how not no nor so than
+too very can could should would will shall may might must do does did done have has had having i you he she we they me
+my our your their them us also only just any all each every both either neither some such same other another more most
+less least own one two first second new old use used using via per out up down over under again further once before
+after above below off about against between through during without within upon while let lets get gets got make makes
+made need needs needed file files line lines read reads run runs call calls code function method value values check
+test tests""".split())
+
+
+def word_pairs(text: str) -> set[tuple[str, str]]:
+    ws = [w for w in _PAIR_WORD.findall((text or "").lower()) if len(w) > 2 and w not in PAIR_STOP]
+    return set(zip(ws, ws[1:]))
+
 
 def ngrams(text: str, n: int = HINT_NGRAM) -> set[str]:
     """Word runs of the prose: each code token counts as one word ("zzcode"; names are the name rule's job), so a
@@ -242,6 +262,22 @@ class HintGuard:
         self.hint5 = ngrams(hint, 5) - self.issue5
         self.names_not_in_issue = {n for n in self.names if not has_name(n, issue)}
         self.literals = hint_literals(hint, issue + "\n" + known)
+        self.pairs = word_pairs(hint) - word_pairs(issue) - word_pairs(known)  # the hint's own word pairs
+        self.seen_pairs: set = set()  # word pairs of what the environment has shown so far (convert_task sets it)
+        self._summaries: dict = {}  # summary text -> cleaned text, fixed at its first sight (contexts must chain)
+
+    def leak_pairs(self, text: str) -> list:
+        """The hint's word pairs in E4B's text that the environment has not shown so far."""
+        return sorted((word_pairs(text) & self.pairs) - self.seen_pairs)
+
+    def strip_summary(self, text: str) -> str:
+        """A compaction summary ("[model] said: ...", written by E4B with the hint in view) without the sentences that
+        refer to the hint, copy it, or carry its word pairs the environment had not shown when the summary first
+        appeared. Fixed at first sight: the same summary recurs in later requests and must render the same."""
+        if text not in self._summaries:
+            self._summaries[text] = strip_mentions(self.strip(text), lambda s: bool(self.leak_pairs(s)), tidy=True,
+                                                   split=self.split)
+        return self._summaries[text]
 
     def unseen_literals(self, resp: dict, seen: str) -> list[str]:
         """The hint's quoted strings that this response (thought, answer, tool-call arguments decoded) uses while the
@@ -358,7 +394,7 @@ def normalize(m: dict, guard=_NO_STRIP) -> dict:
         c = m.get("content")
         if isinstance(guard, HintGuard) and m.get("role") == "user" and isinstance(c, list) and c and \
                 isinstance(c[0], dict) and (c[0].get("text") or "").strip() == "For context:":
-            m["content"] = [dict(x, text=guard.strip(x["text"])) if isinstance(x, dict) and
+            m["content"] = [dict(x, text=guard.strip_summary(x["text"])) if isinstance(x, dict) and
                             re.match(r"\[[^\]]+\] said:", x.get("text") or "") else x for x in c]  # summaries
         return m
     calls = []
@@ -490,12 +526,27 @@ def action_start(out: str) -> int | None:
     return None
 
 
+def _with_thought(m: dict, new: dict) -> dict:
+    """An assistant message with its thought (and, for a text answer, its answer) replaced by a re-thought sample."""
+    m = dict(m)
+    m.pop("reasoning", None)
+    if new.get("reasoning"):
+        m["reasoning"] = new["reasoning"]
+    m["content"] = "" if m.get("tool_calls") else (new.get("content") or "")
+    return m
+
+
 def convert_task(render, tok, calls, tools_by_sha, thinking_budget, card, loss_on="all", keep=None,
-                 masks=True, hint=None, issue="", report=None) -> list[dict]:
+                 masks=True, hint=None, issue="", report=None, rethink=None, requests=None) -> list[dict]:
     """keep (DAgger): main-call indices whose output may be trained (the teacher's label agrees); others are context.
     masks=False (RL rows with a negative advantage, training/b/rl.py): turns with tool errors, rule breaks or
     over-budget thoughts are trained too (pushed down), not masked. hint, issue: a hinted run's hint and the task's
-    issue text (HintGuard); report: a list that gets one record per main call of a hinted run (for review)."""
+    issue text (HintGuard); report: a list that gets one record per main call of a hinted run (for review).
+    Hint leaks (HintGuard.leak_pairs) in a hinted turn that would be trained: rethink = {k: {"reasoning", "content"}}
+    holds E4B's own hint-free samples for such turns (training/b/rethink.py: same action, sampled without the hint);
+    a sample replaces the turn's thought in its target AND in every later request's history (contexts keep
+    chaining), and is checked for leaks again. A leaky turn without one keeps loss on its action only (a text answer:
+    no loss); requests, a list, gets one sampling request per such turn (--rethink-out)."""
     main = [c for c in calls if any((t.get("function") or {}).get("name") == "submit_patch"
                                     for t in tools_by_sha[c["tools_sha"]])]
     card["calls_other"] += len(calls) - len(main)
@@ -505,27 +556,49 @@ def convert_task(render, tok, calls, tools_by_sha, thinking_budget, card, loss_o
     known = "\n".join([text_of(m.get("content")) for m in main[0]["messages"] if m.get("role") == "system"] +
                       list(_strings(tools_by_sha[main[0]["tools_sha"]]))) if main else ""
     guard = HintGuard(hint, issue, known) if hinted else None
+    rethink = rethink if hinted and rethink else {}
+    by_ids = {}  # tool-call ids of a re-thought turn -> its sample: the same turn in later requests' history
+    for k, new in rethink.items():
+        ids = tuple(tc.get("id") for tc in response_message(main[k]["response"]).get("tool_calls") or [])
+        if ids:
+            by_ids[ids] = new
+
+    def swap(m: dict) -> dict:
+        if by_ids and m.get("role") == "assistant" and m.get("tool_calls"):
+            new = by_ids.get(tuple(tc.get("id") for tc in m["tool_calls"]))
+            if new is not None:
+                return _with_thought(m, new)
+        return m
+
     breaks = rule_breaks(main)
     examples, cur, evidence = [], None, {}
     for k, c in enumerate(main):
         thinking = bool(((c["params"].get("extra_body") or {}).get("chat_template_kwargs") or {}).get(
             "enable_thinking", True))
-        msgs = [normalize(m, guard) for m in c["messages"]]  # guard None (plain run): E4B's text is never changed
+        tools = tools_by_sha[c["tools_sha"]]
+        if hinted:  # before normalize: a summary's cleaning depends on what the environment has shown so far
+            env = env_text(c["messages"], tools)
+            if hash(env) not in evidence:  # everything the environment has shown in this run so far
+                evidence[hash(env)] = env
+                guard.seen_pairs |= word_pairs(env)
+            seen = "\n".join(evidence.values())
+        msgs = [swap(normalize(m, guard)) for m in c["messages"]]  # guard None (plain run): never changed
         resp = normalize(response_message(c["response"]), guard)
+        replaced = k in rethink
+        if replaced:
+            resp = _with_thought(resp, rethink[k])
         raw = response_message(c["response"])
         raw_thought = (raw.get("reasoning") or raw.get("reasoning_content") or "").strip()
-        tools = tools_by_sha[c["tools_sha"]]
         ctx, out = output_text(render, msgs, resp, tools, thinking)
-        hint_why, rec = [], None
+        hint_why, rec, leak = [], None, []
         if hinted:
-            env = env_text(c["messages"], tools)
-            evidence.setdefault(hash(env), env)  # everything the environment has shown in this run so far
-            seen = "\n".join(evidence.values())
             unseen = sorted(n for n in guard.names if has_name(n, out) and not has_name(n, seen))
             literals = guard.unseen_literals(resp, seen)
             copied_out, copied_env = guard.copies(out), guard.copies(env)
             raw_content = text_of(raw.get("content")).strip()
-            stripped = guard.strip(raw_thought) != raw_thought or guard.strip(raw_content) != raw_content
+            stripped = not replaced and (guard.strip(raw_thought) != raw_thought or
+                                         guard.strip(raw_content) != raw_content)
+            leak = guard.leak_pairs((resp.get("reasoning") or "") + "\n" + text_of(resp.get("content")))
             if unseen:
                 hint_why.append("hint_only_name")
             if literals:
@@ -541,7 +614,8 @@ def convert_task(render, tok, calls, tools_by_sha, thinking_budget, card, loss_o
             rec = {"k": k, "unseen_names": unseen, "unseen_literals": literals[:3], "copied_out": sorted(copied_out)[:3],
                    "copied_env": sorted(copied_env)[:3], "stripped": bool(stripped),
                    "where": {n: out[max(0, out.find(n) - 120): out.find(n) + len(n) + 60] for n in unseen[:2]},
-                   "near_in_evidence": sorted(n for n in unseen if n.lower() in seen.lower())}
+                   "near_in_evidence": sorted(n for n in unseen if n.lower() in seen.lower()),
+                   "leak": [" ".join(p) for p in leak[:6]], "rethought": replaced}
         train, why = True, None
         if keep is not None and k not in keep:
             train = False
@@ -555,10 +629,27 @@ def convert_task(render, tok, calls, tools_by_sha, thinking_budget, card, loss_o
             train, why = False, breaks[k]
         if train and hint_why:  # after the usual masks (so their counts stay comparable); in every mode, RL included
             train, why = False, hint_why[0]
+        leak_skip = None
+        if train and leak:
+            card["leak_turns"] += 1
+            if replaced:
+                card["rethink_still_leaky"] += 1
+            elif requests is not None:
+                requests.append({"k": k, "prompt_ids": tok.encode(ctx, add_special_tokens=False).ids,
+                                 "calls": [[(tc.get("function") or {}).get("name"), (tc.get("function") or {}).get(
+                                     "arguments")] for tc in resp.get("tool_calls") or []],
+                                 "leak": [" ".join(p) for p in leak[:6]], "orig": out})
+            if resp.get("tool_calls"):
+                leak_skip = action_start(out)  # the thought gets no loss; the action (already guarded) keeps it
+                card["leak_thought_masked"] += 1
+            else:
+                train, why = False, "hint_leak_answer"
+        elif train and replaced:
+            card["rethink_trained"] += 1
         if why:
             card["masked_" + why] += 1
         if rec is not None and report is not None:
-            report.append(dict(rec, reasons=hint_why, trained=train, masked_by=why))
+            report.append(dict(rec, reasons=hint_why, trained=train, masked_by=why, thought_masked=leak_skip is not None))
         if cur is not None and ctx.startswith(cur["text"]):
             cur["text"] = ctx
         else:
@@ -573,6 +664,8 @@ def convert_task(render, tok, calls, tools_by_sha, thinking_budget, card, loss_o
                 card["masked_answer_without_thought"] += 1
             else:
                 card["actions_thought_masked" if out.startswith(THINK_OPEN) else "actions_turn_start_masked"] += 1
+        if train and leak_skip is not None:
+            skip = max(skip, leak_skip)
         if train:
             cur["spans"].append((len(cur["text"]) + skip, len(cur["text"]) + len(out)))
         cur["text"] += out
@@ -759,7 +852,17 @@ def main() -> int:
     ap.add_argument("--strip-hint-mentions", action="store_true",
                     help="DAgger/replay paths only: drop sentences with the MENTION words. Hinted re-runs are always "
                          "guarded (HintGuard, their calls are logged hinted) and plain runs never changed, flag or not")
+    ap.add_argument("--rethink-out", type=Path,
+                    help="hinted runs: write one sampling request per leaky turn (training/b/rethink.py sample)")
+    ap.add_argument("--rethink-in", type=Path, action="append",
+                    help="training/b/rethink.py pick output: E4B's hint-free samples that replace leaky turns")
     a = ap.parse_args()
+    rethink_all: dict = {}  # (run key, iid) -> {k: sample}
+    for f in a.rethink_in or []:
+        for key, v in json.loads(f.read_text()).items():
+            rk, iid, k = key.rsplit("|", 2)
+            rethink_all.setdefault((rk, iid), {})[int(k)] = v
+    rethink_reqs = [] if a.rethink_out else None
     global STRIP_MENTIONS
     STRIP_MENTIONS = a.strip_hint_mentions
     excluded = {l.split()[0] for l in a.exclude.read_text().splitlines() if l.strip()} if a.exclude else set()
@@ -862,14 +965,18 @@ def main() -> int:
             hinted = any(c.get("hinted") for c in calls)
             first_user = next((text_of(m.get("content")) for c in calls for m in c["messages"] if m.get("role") == "user"), "")
             issue = ((gold.get(iid) or {}).get("problem_statement") or "") + "\n" + first_user
-            task_report = []
+            task_report, task_reqs = [], ([] if rethink_reqs is not None else None)
+            rkey = run_key(run)
             try:
                 examples = convert_task(render, tok, calls, tools_by_sha, a.thinking_budget, card, a.loss_on,
-                                        hint=run_hints.get(iid) if hinted else None, issue=issue, report=task_report)
+                                        hint=run_hints.get(iid) if hinted else None, issue=issue, report=task_report,
+                                        rethink=rethink_all.get((rkey, iid)), requests=task_reqs)
             except (AssertionError, KeyError) as e:  # one odd log drops its task, not the conversion
                 card["drop_render_error"] += 1
                 print(f"{iid}: dropped ({type(e).__name__}: {e})", file=sys.stderr)
                 continue
+            if task_reqs:
+                rethink_reqs += [dict(r, key=f"{rkey}|{iid}|{r['k']}") for r in task_reqs]
             hint_report += [dict(x, instance_id=iid, run=str(run)) for x in task_report]
             card["hinted_tasks_converted"] += hinted
             for i, ex in enumerate(examples):
@@ -904,8 +1011,20 @@ def main() -> int:
         with open(str(a.out) + ".hints.jsonl", "w") as f:
             for x in hint_report:
                 f.write(json.dumps(x) + "\n")
+    if rethink_reqs is not None:
+        a.rethink_out.parent.mkdir(parents=True, exist_ok=True)
+        with open(a.rethink_out, "w") as f:
+            for r in rethink_reqs:
+                f.write(json.dumps(r) + "\n")
+        print(f"rethink requests: {len(rethink_reqs)} -> {a.rethink_out}")
     print(dict(card))
     return 0
+
+
+def run_key(run: Path) -> str:
+    """A run dir as a stable key (rethink requests and samples): its path under the repo root."""
+    p = Path(run).resolve()
+    return str(p.relative_to(ROOT)) if p.is_relative_to(ROOT) else str(p)
 
 
 if __name__ == "__main__":

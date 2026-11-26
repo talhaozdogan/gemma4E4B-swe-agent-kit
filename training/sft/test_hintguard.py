@@ -121,6 +121,48 @@ check("literal in a thought", g5.unseen_literals({"reasoning": "check if not  fi
       ["if not field_meta.children"])
 check("no literal", g5.unseen_literals({"content": "I will read main.py"}, ""), [])
 
+# hint leaks in E4B's own words (word pairs) and in compaction summaries
+check("word pairs split identifiers, drop stopwords", sorted(C.word_pairs("Use the message_processing method")),
+      [("message", "processing")])
+h7 = ("Replace the membership test with the packaging specifier's containment method and pass the option that opts "
+      "in explicitly. Check: a pre-release version inside the specifier reports no conflict.")
+g7 = C.HintGuard(h7, issue="Allow pre-releases when detecting version conflicts", known="SYS")
+check("leak: the hint's plan before the evidence",
+      g7.leak_pairs("I will use the specifier containment method with the appropriate option."),
+      [("specifier", "containment")])
+g7.seen_pairs |= C.word_pairs("def contains(self, item, prereleases=None): specifier containment check")
+check("no leak once the environment showed it",
+      g7.leak_pairs("I will use the specifier containment method with the appropriate option."), [])
+check("no leak in the issue's own words", C.HintGuard(h7, issue="the specifier containment is wrong").leak_pairs(
+      "fix the specifier containment"), [])
+g8 = C.HintGuard("Edit only the message-processing method; keep the wrapping parentheses intact. Check: it parses.",
+                 issue="PolyEdit stream not synced")
+summ = ("[model] said: Task: fix PolyEdit sync.\n- The agent searched for message_processing first.\n"
+        "- Keep the wrapping parentheses.\n- The file is callbacks.py.")
+check("summary loses the hint's pairs", g8.strip_summary(summ),
+      "[model] said: Task: fix PolyEdit sync.\n\n\n- The file is callbacks.py.".replace("\n\n\n", "\n\n"))
+g8.seen_pairs |= C.word_pairs("wrapping parentheses message processing")
+check("summary cleaning fixed at first sight", g8.strip_summary(summ),
+      "[model] said: Task: fix PolyEdit sync.\n\n- The file is callbacks.py.")
+
+# rethink (training/b/rethink.py): E4B's tool-call syntax parses back to the arguments
+sys.path.insert(0, str(Path(__file__).parents[1] / "b"))
+import rethink as RT  # noqa: E402
+out = ('<|channel>thought\nRead it.\n<channel|><|tool_call>call:read_file{end_line:40,filepath:<|"|>a/b.py<|"|>,'
+       'start_line:1}<tool_call|><|tool_response>')
+p = RT.parse_output(out)
+check("rethink parse", (p["ok"], p["thought"], p["calls"]),
+      (True, "Read it.", [["read_file", {"end_line": 40, "filepath": "a/b.py", "start_line": 1}]]))
+check("rethink nested args", RT.parse_output('<|tool_call>call:run_skill_script{args:{query:<|"|>x, y<|"|>},'
+                                             'flag:true,n:[1,2]}<tool_call|>')["calls"],
+      [["run_skill_script", {"args": {"query": "x, y"}, "flag": True, "n": [1, 2]}]])
+check("rethink same action: whitespace in a command", RT.same_action(
+    [["run_command", {"command": "grep  -rn x ."}]], [["run_command", {"command": "grep -rn x ."}]]), True)
+check("rethink different range is a different action", RT.same_action(
+    [["read_file", {"filepath": "a.py", "start_line": 1}]], [["read_file", {"filepath": "a.py", "start_line": 2}]]), False)
+check("rethink text answer", (RT.parse_output("<|channel>thought\nok\n<channel|>Fixed it.<turn|>")["content"]),
+      "Fixed it.")
+
 # plain runs and the old flag path are unchanged
 check("plain normalize untouched", C.normalize({"role": "assistant", "content": "", "reasoning": "The hint says so."},
                                                None).get("reasoning"), "The hint says so.")
