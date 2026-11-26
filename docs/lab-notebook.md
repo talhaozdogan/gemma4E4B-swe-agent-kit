@@ -1201,3 +1201,18 @@ scorer-like env differs). Decision: no change to the screening plan; keep public
   real (einsumt-2 patcher_3 ended with "I am unable to locate..." text). Report builder fixed (whole-arguments
   signature, cell 5 only), not yet published. Main tasks 5.0-12.2 min at scale 2.5. Per the manifest the line stops
   until the user decides. Outputs eval/results/E023-alternative/step1-run3/.
+- 2026-11-27 E023 fixes after Step 1 run 3 (user: option 2, fix the 2 repeated code-nav calls and add an edit_file
+  prompt line), alt-step1 v4: (1) write_packet with a bare file path (sqlglot-4563 locator_b, 3 times) now takes that
+  file's best symbol by the search ranker for the last search query (never Target A's site), else prints the file's
+  sites as ready-to-copy path::Name lines; read_symbol on a bare path or unknown name prints the same list; dotted
+  module names (sqlglot.dialects.tsql, einsumt.einsumt) map to their file. (2) einsumt-2 patcher_1 put the repo file
+  in file_path (ADK matches file_path exactly against the skill's scripts, so this fails before nav.py runs): the
+  shared prompt note and the code-nav SKILL.md now say file_path is always the skill's script and args is an object,
+  never one string; nav.py also accepts keys wrapped in quotes and lists of 'key: value' or bare mode/site strings.
+  (3) found while fixing: symbols_of skipped defs inside top-level if/try/with blocks (add-trailing-comma
+  _plugins/match.py: read_symbol listed no symbols, locator_b wrote no Target B). (4) patcher rule 3: after ok never
+  resend an edit; after an error the identical call fails again. Report: info_unclean_probe_cap_cut and
+  info_runaway_fix_loop_only (eval_candidate allows 2 FIX retries, so 3 evals is the designed repair path), and
+  sites_picked_from_bare_path; PASS formula unchanged. Rerun on run 3 data: runaway 8, unclean 4 (3 probe cap
+  cuts), fix loop 1. Skill test 64/64 (the 11 new checks fail on the run 3 nav.py); validate_bundle GO and official
+  compile OK for both bundles. Next: Step 1 run 4 on the same 9 tasks.

@@ -97,7 +97,8 @@ def build(out: Path, nosubmit: bool) -> None:
     (out / "skills" / "code-nav" / "SKILL.md").write_text(skill_md(
         "code-nav", "Find, read and package the code to change: AST symbol search, line-numbered reading, test "
         "mapping and the target packet for later stages.",
-        "Call run_skill_script with skill_name code-nav, file_path scripts/nav.py and args mode plus one more key:\n"
+        "Call run_skill_script with skill_name code-nav, file_path scripts/nav.py and args mode plus one more key "
+        "(file_path is always scripts/nav.py, never a repository file; args is an object, never one string):\n"
         "- mode search, query: identifiers, error messages and file names from the issue -> Top-5 path::Name.\n"
         "- mode read_symbol, symbol: path::Name (or path:start:end) -> the code with L123: line prefixes.\n"
         "- mode find_tests, file: a source path -> existing test files that cover it.\n"

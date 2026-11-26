@@ -94,15 +94,26 @@ def symbols_of(src, tree):
                     "body": body, "words": words(body), "idents": set(WORD.findall(body)),
                     "kind": "class" if isinstance(node, ast.ClassDef) else "def"})
 
-    for n in tree.body:
-        if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef)):
-            add(n, n.name, None)
-        elif isinstance(n, ast.ClassDef):
-            add(n, n.name, None)
-            for m in n.body:
+    for n in _defs(tree.body):
+        add(n, n.name, None)
+        if isinstance(n, ast.ClassDef):
+            for m in _defs(n.body):
                 if isinstance(m, (ast.FunctionDef, ast.AsyncFunctionDef)):
                     add(m, f"{n.name}.{m.name}", n.name)
     return out
+
+
+def _defs(stmts):
+    """def/class statements, also inside if/try/with blocks (Step 1 run 3: add-trailing-comma's _plugins/match.py
+    defines everything under 'if sys.version_info >= (3, 10):', so read_symbol listed no symbols at all)."""
+    for n in stmts:
+        if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+            yield n
+        elif isinstance(n, (ast.If, ast.Try, ast.With, ast.AsyncWith)) or type(n).__name__ == "TryStar":
+            for field in ("body", "orelse", "finalbody"):
+                yield from _defs(getattr(n, field, None) or [])
+            for h in getattr(n, "handlers", None) or []:
+                yield from _defs(h.body)
 
 
 def imported_modules(tree):
@@ -277,7 +288,7 @@ def search(repo, query, k=5):
 
 def resolve(repo, site):
     """'path::Qual' or 'path:start:end' -> (rel, symbol dict or None, start, end, src)."""
-    site = site.strip().strip("`'\"").strip()
+    site = module_site(repo, site.strip().strip("`'\"").strip())
     qual, a, b = None, 0, 0
     m = re.match(r"(.+?\.py)(?:::?|\s+)(.*)$", site)  # path::Name, path:Name, path:12, path:12:40, path:12-40
     rel, rest = (m.group(1), m.group(2).strip()) if m else (site, "")
@@ -312,19 +323,58 @@ def resolve(repo, site):
     return rel, None, 0, 0, src
 
 
+def module_site(repo, site):
+    """A dotted module name -> its file: 'sqlglot.dialects.tsql' -> sqlglot/dialects/tsql.py, 'pkg.mod.Name' ->
+    pkg/mod.py::Name (Step 1 run 3: locator_b sent sqlglot.dialects.tsql as a site). Anything else is returned as is."""
+    base, _, tail = site.partition("::")
+    if ".py" in base or "/" in base or "." not in base or not re.fullmatch(r"[\w.]+", base):
+        return site
+    parts = base.split(".")
+    for k in range(len(parts), 0, -1):
+        for root in ("", "src/"):
+            for cand in (root + "/".join(parts[:k]) + ".py", root + "/".join(parts[:k]) + "/__init__.py"):
+                if os.path.isfile(os.path.join(repo, cand)):
+                    rest = ".".join(x for x in (".".join(parts[k:]), tail) if x)
+                    return cand + (f"::{rest}" if rest else "")
+    return site
+
+
+def file_ranked(repo, rel, query):
+    """(all symbols of rel, the ones the search ranker scores above 0 for query, best first)."""
+    src, tree = parse_file(repo, rel)
+    syms = symbols_of(src, tree) if tree is not None else []
+    hits = []
+    if query and syms:
+        for score, r, name, kind, a, b in localize_rank(repo, query, top_funcs=10 ** 6)[1]:
+            if r.replace(os.sep, "/") == rel:
+                s = next((x for x in syms if x["name"] == name and x["start"] <= a <= x["end"]), None)
+                if s and s not in hits:
+                    hits.append(s)
+    return syms, hits
+
+
+def outline(repo, rel, query="", k=25):
+    """rel's symbols as ready-to-copy sites, the best match for the last search query first."""
+    syms, hits = file_ranked(repo, rel, query)
+    order = hits + [s for s in syms if s not in hits]
+    return "\n".join(f"{rel}::{s['qual']} [{s['start']}:{s['end']}]  {s['sig'][:90]}" for s in order[:k]) or "(none)"
+
+
 def numbered(lines, a, b):
     return "\n".join(f"L{i}: {lines[i - 1]}" for i in range(max(1, a), min(len(lines), b) + 1))
 
 
-def read_symbol(repo, site, ctx=15, cap=4300):
+def read_symbol(repo, site, ctx=15, cap=4300, query=""):
     rel, s, a, b, src = resolve(repo, site)
     if src is None:
         res = search(repo, site)
         return (f"NOT FOUND: {rel} is not a file. Search results for it (use one of these sites):\n" + "\n".join(
             f"{r['score']:.2f}  {r['site']} [{r['start']}:{r['end']}]  {r['sig'][:100]}" for r in res["syms"])
             if res["syms"] else f"NOT FOUND: {rel} (give path::Name exactly as search printed it)")
-    if not a:
-        return f"NOT FOUND: symbol in {rel}. Symbols: " + ", ".join(x["qual"] for x in symbols_of(src, ast.parse(src)))[:1500]
+    if not a:  # a bare path or an unknown name: the file's sites to copy (run 3 listed bare names, then got bare paths)
+        named = re.match(r".+?\.py(?:::?|\s+)(.+)$", site.strip())
+        return (f"NOT FOUND: {('no symbol ' + named.group(1).strip() + ' in ' + rel) if named else rel + ' is a file'}. "
+                f"Give one of its sites exactly as written here (path::Name):\n" + outline(repo, rel, query))
     lines = src.splitlines()
     head = f"{rel} lines {a}-{b}" + (f" ({s['qual']})" if s else "")
     text = numbered(lines, a - ctx, b + ctx)
@@ -443,10 +493,39 @@ def infer_mode(a, stage):
     return "search" if a.query or m in ("", "find", "grep", "list", "locate") else "unknown"
 
 
+KEYS = ("mode", "query", "symbol", "file", "sites", "site", "path", "file_path")
+
+
+def norm_argv(argv):
+    """ADK turns args into --key value. Step 1 run 3: E4B also wrapped keys in quotes (--"mode" "read_symbol") and sent
+    lists of strings, which ADK passes as they are ('mode: read_symbol', or a bare mode and site)."""
+    out, want, loose = [], False, []
+    for t in argv:
+        if not want and t.startswith("--"):
+            k, eq, v = t[2:].partition("=")
+            out.append("--" + k.strip().strip("'\"").strip() + (eq + v if eq else ""))
+            want = not eq
+            continue
+        m = None if want else re.match(r"\s*['\"]?([a-z_]+)['\"]?\s*[:=]\s*(.*)$", t, re.S)
+        if m and m.group(1) in KEYS:
+            out += ["--" + m.group(1), m.group(2).strip().strip("'\"")]
+        elif want:
+            out.append(t)
+        else:
+            loose.append(t.strip().strip("'\""))
+        want = False
+    for t in loose:  # positional leftovers: a mode name, a site, else query words
+        key = "mode" if t.lower() in MODES else ("symbol" if (".py" in t or "::" in t) else "query")
+        if "--" + key not in out:
+            out += ["--" + key, t]
+    return out
+
+
 def cli() -> int:
     sys.path.insert(0, os.path.join(os.getcwd(), "scripts"))
     sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
     import alt_state as S
+    sys.argv[1:] = norm_argv(sys.argv[1:])
     ap = argparse.ArgumentParser()
     ap.add_argument("--mode", default="")
     ap.add_argument("--query", default="")
@@ -468,6 +547,7 @@ def cli() -> int:
         print(msg)
         return 0
     repo, stage = S.repo(), st.get("active_stage") or ""
+    last_q = (st.get("search_last") or {}).get("query") or (st.get("search_a") or {}).get("query") or ""
     if mode == "search":
         res = search(repo, a.query)
         if not res["syms"]:
@@ -475,7 +555,7 @@ def cli() -> int:
         else:
             st["search_a" if stage == "locator_a" else "search_last"] = {
                 "top": [{"site": r["site"], "score": round(r["score"], 3), "sig": r["sig"]} for r in res["syms"]],
-                "files": res["file_scores"]}
+                "files": res["file_scores"], "query": a.query[:2000]}
             out = ("Top-5 (normalized score, site [start:end], signature):\n" + "\n".join(
                 f"{r['score']:.2f}  {r['site']} [{r['start']}:{r['end']}]  {r['sig'][:100]}" for r in res["syms"])
                 + "\nTop files: " + ", ".join(res["files"]))
@@ -483,7 +563,7 @@ def cli() -> int:
         print(S.clip(out))
     elif mode == "read_symbol":
         S.save(st)
-        print(S.clip(read_symbol(repo, a.symbol or a.sites.split(",")[0] or a.query or a.file)))
+        print(S.clip(read_symbol(repo, a.symbol or a.sites.split(",")[0] or a.query or a.file, query=last_q)))
     elif mode == "find_tests":
         S.save(st)
         t = find_tests(repo, (a.file or a.symbol).split("::")[0].lstrip("./"), a.symbol or None)
@@ -499,8 +579,19 @@ def cli() -> int:
             S.save(st)
             print("ERROR: give sites: 1 to 3 path::Name values separated by commas, as search printed them.")
             return 0
+        a0 = ((st["targets"].get("a") or {}).get("sites") or [None])[0] if which == "b" else None
+        picked = []
+        for i, s in enumerate(sites):  # a bare file path (run 3: sent 3 times in a row) -> its best-ranked symbol
+            s = sites[i] = module_site(repo, s.strip().strip("`'\"").strip())
+            rel, sym, lo, _, src = resolve(repo, s)
+            if src is not None and not lo and not re.match(r".+?\.py(?:::?|\s+)\S", s):
+                syms, hits = file_ranked(repo, rel, last_q)
+                pool = [h for h in hits if h["kind"] != "class"] + [h for h in hits if h["kind"] == "class"]
+                pick = next((f"{rel}::{h['qual']}" for h in pool if f"{rel}::{h['qual']}" != a0), None)
+                if pick:
+                    sites[i] = pick
+                    picked.append(f"{s} -> {pick}")
         if which == "b":  # diversity: never Target A's primary site
-            a0 = ((st["targets"].get("a") or {}).get("sites") or [None])[0]
             fs = sorted(((st.get("search_a") or {}).get("files") or {}).items(), key=lambda x: -x[1])
             need_file = len(fs) > 1 and fs[1][1] >= 0.6 * fs[0][1]
             if a0 and ((need_file and sites[0].split("::")[0] == a0.split("::")[0]) or sites[0] == a0):
@@ -513,14 +604,21 @@ def cli() -> int:
         text, err, tests, spans = build_packet(repo, sites)
         if err:
             S.save(st)
-            print(err)
+            bad = next((s for s in sites if not resolve(repo, s)[2]), sites[0])
+            rel, _, _, _, src = resolve(repo, bad)
+            print(err + ("" if src is None else f"\nSites in {rel} (best match first):\n" + outline(repo, rel, last_q, k=15)))
             return 0
         (S.sdir() / f"target_{which}.md").write_text(text)
         st["targets"][which] = {"sites": sites, "tests": tests, "spans": spans}
         st["stage_done"] = True
         S.event(st, "packet", stage=stage, which=which, sites=sites, tests=tests, chars=len(text))
         S.save(st)
-        print(f"PACKET WRITTEN (Target {which.upper()}): {', '.join(sites)} | tests: {tests or 'none'} — output DONE")
+        if picked:
+            S.event(st, "site_picked", stage=stage, picked=picked)
+            S.save(st)
+        print(f"PACKET WRITTEN (Target {which.upper()}): {', '.join(sites)}"
+              + (f" (picked by the search ranking: {'; '.join(picked)})" if picked else "")
+              + f" | tests: {tests or 'none'} — output DONE")
     else:
         S.save(st)
         print("ERROR: give args mode (search, read_symbol, find_tests or write_packet) and its key: query, symbol, file or "
