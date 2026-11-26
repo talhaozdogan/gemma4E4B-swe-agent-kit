@@ -18,6 +18,13 @@ Model parallel via device_map (one GPU active at a time); gradient checkpointing
 <out>/train_log.jsonl, <out>/report.json. --parity-rows N: after training, the mean loss of N rows (spread over the
 lengths, <= 30k tokens) with the adapter and with it switched off, in <out>/parity_hf.json, for
 serving_check.parity to compare with vLLM's prompt logprobs on the served adapter (train/serve parity).
+
+One GPU (Colab L4, 24 GB; --device single): the decompressed model loads into CPU RAM, then the per-layer embedding
+table (~2.8B parameters, a lookup) and the vision/audio towers (unused for text) stay on the CPU behind a wrapper that
+returns its output on the GPU; everything else moves to the GPU. --device auto: accelerate's own CPU offload (slower;
+the fallback if the wrapper does not run). Multi-epoch runs (--epochs N, --order shuffle reshuffles every epoch) save
+<out>/adapter-e<k>/ after epoch k and, with --val-data, log the held-out loss there; --ckpt-every and --resume keep
+the LoRA weights, optimizer and scheduler state and the step, so a lost session continues where it stopped.
 """
 import argparse
 import json
@@ -47,8 +54,11 @@ def load_model(path: Path, device: str, gpu_mem_gib: int):
     if getattr(cfg, "quantization_config", None):
         from transformers import CompressedTensorsConfig
         kw["quantization_config"] = CompressedTensorsConfig(run_compressed=False)  # decompress to bf16
-    if device == "cpu":
+    if device in ("cpu", "single"):
         kw["device_map"] = {"": "cpu"}
+    elif device == "auto":  # one GPU, accelerate offloads what does not fit to the CPU
+        kw["device_map"] = "auto"
+        kw["max_memory"] = {0: f"{gpu_mem_gib}GiB", "cpu": "48GiB"}
     else:
         kw["device_map"] = "balanced"  # layers spread over the 4 GPUs, so each has room for its activations
         kw["max_memory"] = {i: f"{gpu_mem_gib}GiB" for i in range(torch.cuda.device_count())} | {"cpu": "64GiB"}
@@ -57,7 +67,46 @@ def load_model(path: Path, device: str, gpu_mem_gib: int):
     model.config.use_cache = False
     for p in model.parameters():
         p.requires_grad_(False)
+    if device == "single":
+        kept = keep_on_cpu(model)
+        model.to("cuda:0")
+        log("on the CPU (outside the module tree):", kept)
     return model, arch, round(time.time() - t0)
+
+
+CPU_MODULES = re.compile(r"(^|\.)(embed_tokens_per_layer|vision_tower|audio_tower|embed_vision|embed_audio)$")
+
+
+def keep_on_cpu(model) -> list:
+    """--device single: take the per-layer embedding table and the vision/audio towers out of the registered module
+    tree (so model.to('cuda') leaves them in CPU RAM) behind a wrapper that runs them on the CPU and returns tensors
+    on the caller's device. Frozen and lookup-only for text, so nothing trains through them."""
+    import torch
+
+    class _OnCPU(torch.nn.Module):
+        def __init__(self, inner):
+            super().__init__()
+            object.__setattr__(self, "_inner", inner)  # unregistered: .to() and .parameters() skip it
+
+        def forward(self, *args, **kw):
+            dev = next((x.device for x in list(args) + list(kw.values()) if torch.is_tensor(x)), None)
+            mv = lambda x: x.to("cpu") if torch.is_tensor(x) else x  # noqa: E731
+            out = object.__getattribute__(self, "_inner")(*[mv(x) for x in args], **{k: mv(v) for k, v in kw.items()})
+            return out.to(dev) if torch.is_tensor(out) and dev is not None else out
+
+        def __getattr__(self, n):
+            try:
+                return super().__getattr__(n)
+            except AttributeError:
+                return getattr(object.__getattribute__(self, "_inner"), n)
+
+    names = [n for n, _ in model.named_modules() if CPU_MODULES.search(n)]
+    names = [n for n in names if not any(n != o and n.startswith(o + ".") for o in names)]  # outermost only
+    for n in names:
+        parent, child = n.rsplit(".", 1) if "." in n else ("", n)
+        pm = model.get_submodule(parent) if parent else model
+        setattr(pm, child, _OnCPU(pm._modules[child]))
+    return names
 
 
 def lora_class():  # built lazily so the module imports without torch
@@ -284,21 +333,64 @@ def parity_hf(model, wrapped, rows: list) -> list:
     return res
 
 
-def train(model, wrapped, rows, a, opt, out: Path) -> dict:
+def val_loss(model, rows) -> float:
+    """Token-level mean next-token loss over the labelled positions of held-out rows (no grad)."""
     import torch
 
-    order = sorted(range(len(rows)), key=lambda i: rows[i]["n_tokens"]) if a.order == "short-first" else \
-        random.Random(a.seed).sample(range(len(rows)), len(rows))
-    order = [i for _ in range(a.epochs) for i in order]
-    windows = [order[i:i + a.grad_accum] for i in range(0, len(order), a.grad_accum)]
+    model.eval()
+    tot, n = 0.0, 0
+    with torch.no_grad():
+        for r in rows:
+            loss, k = example_loss(model, torch.tensor(r["input_ids"]), torch.tensor(r["labels"]))
+            tot, n = tot + float(loss), n + k
+    model.train()
+    return round(tot / max(1, n), 5)
+
+
+def save_ckpt(path: Path, wrapped: dict, opt, sched, step: int) -> None:
+    import torch
+
+    tmp = path.with_suffix(".tmp")
+    torch.save({"step": step, "lora": {n: (w.lora_A.detach().cpu(), w.lora_B.detach().cpu()) for n, w in wrapped.items()},
+                "opt": opt.state_dict(), "sched": sched.state_dict()}, tmp)
+    tmp.replace(path)  # a session killed mid-write keeps the previous checkpoint
+    path.with_suffix(".json").write_text(json.dumps({"step": step}))  # cheap to read when picking where to resume
+
+
+def train(model, wrapped, rows, a, opt, out: Path, val_rows=None) -> dict:
+    import torch
+
+    if a.order == "short-first":
+        orders = [sorted(range(len(rows)), key=lambda i: rows[i]["n_tokens"])] * a.epochs
+    else:  # a new shuffle every epoch, reproducible from the seed (a resumed run rebuilds the same windows)
+        orders = [random.Random(a.seed + e).sample(range(len(rows)), len(rows)) for e in range(a.epochs)]
+    windows, epoch_end = [], {}
+    for e, order in enumerate(orders):  # windows never straddle an epoch: adapter-e<k> is exactly k epochs
+        windows += [order[i:i + a.grad_accum] for i in range(0, len(order), a.grad_accum)]
+        epoch_end[len(windows) - 1] = e + 1
     if a.max_steps:
         windows = windows[: a.max_steps]
     warm = max(1, int(0.03 * len(windows)))
     sched = torch.optim.lr_scheduler.LambdaLR(opt, lambda s: min(1.0, (s + 1) / warm) *
                                               0.5 * (1 + math.cos(math.pi * min(1.0, s / max(1, len(windows))))))
     params = [p for w in wrapped.values() for p in (w.lora_A, w.lora_B)]
+    start, ckpt = 0, out / "ckpt.pt"
+    if a.resume and ckpt.exists():
+        st = torch.load(ckpt, map_location="cpu", weights_only=False)
+        with torch.no_grad():
+            for n, w in wrapped.items():
+                w.lora_A.copy_(st["lora"][n][0]); w.lora_B.copy_(st["lora"][n][1])
+        opt.load_state_dict(st["opt"]); sched.load_state_dict(st["sched"])
+        start = st["step"]
+        log(f"resumed at step {start} of {len(windows)}")
+    if val_rows and start == 0:
+        rec = {"epoch": 0, "val_loss": val_loss(model, val_rows)}
+        open(out / "train_log.jsonl", "a").write(json.dumps(rec) + "\n"); log(rec)
     t_start, logf = time.time(), open(out / "train_log.jsonl", "a")
+    step = start - 1
     for step, win in enumerate(windows):
+        if step < start:
+            continue
         t0 = time.time()
         n_tr = sum(sum(l != -100 for l in rows[i]["labels"][1:]) for i in win)
         tot, wtot = 0.0, 0.0
@@ -322,10 +414,20 @@ def train(model, wrapped, rows, a, opt, out: Path) -> dict:
         log(rec)
         if a.save_every and (step + 1) % a.save_every == 0:
             save_adapter(wrapped, out / "adapter", a.rank, a.alpha, {"step": step + 1, "args": vars(a)})
+        if step in epoch_end:  # end of epoch k: its own adapter, and the held-out loss
+            e = epoch_end[step]
+            save_adapter(wrapped, out / f"adapter-e{e}", a.rank, a.alpha, {"epoch": e, "step": step + 1, "args": vars(a)})
+            erec = {"epoch": e, "step": step + 1}
+            if val_rows:
+                erec["val_loss"] = val_loss(model, val_rows)
+            logf.write(json.dumps(erec) + "\n"); logf.flush()
+            log(erec)
+        if a.ckpt_every and ((step + 1) % a.ckpt_every == 0 or step in epoch_end):
+            save_ckpt(ckpt, wrapped, opt, sched, step + 1)
         if a.deadline and time.time() > a.deadline:
             log("deadline reached; stopping after step", step)
             break
-    return {"steps": step + 1, "windows": len(windows), "train_s": round(time.time() - t_start)}
+    return {"steps": step + 1, "windows": len(windows), "resumed_from": start, "train_s": round(time.time() - t_start)}
 
 
 def main() -> int:
@@ -336,7 +438,12 @@ def main() -> int:
     ap.add_argument("--smoke-lengths", help="comma-separated token counts: random-token steps, no data")
     ap.add_argument("--smoke-trained", type=int, default=2048, help="trained (labelled) tokens per smoke example")
     ap.add_argument("--smoke-steps", type=int, default=2)
-    ap.add_argument("--device", choices=("cuda", "cpu"), default="cuda")
+    ap.add_argument("--device", choices=("cuda", "cpu", "single", "auto"), default="cuda",
+                    help="cuda: layers over all GPUs (Kaggle 4x L4); single: one GPU, per-layer embeddings and towers on "
+                         "the CPU (Colab L4); auto: one GPU with accelerate's CPU offload")
+    ap.add_argument("--val-data", type=Path, action="append", help="held-out rows: loss before training and per epoch")
+    ap.add_argument("--ckpt-every", type=int, default=0, help="steps between resumable checkpoints (<out>/ckpt.pt)")
+    ap.add_argument("--resume", action="store_true", help="continue from <out>/ckpt.pt when it exists")
     ap.add_argument("--gpu-mem-gib", type=int, default=20)
     ap.add_argument("--rank", type=int, default=16)
     ap.add_argument("--alpha", type=int, default=16)
@@ -402,7 +509,11 @@ def main() -> int:
             report["data"]["weights"] = {"weighted_rows": len(weighted), "positive": sum(w > 0 for w in ws),
                                          "negative": sum(w < 0 for w in ws), "zero": sum(w == 0 for w in ws),
                                          "mean": round(sum(ws) / len(ws), 4), "max_abs": round(max(map(abs, ws)), 4)}
-        report["train"] = train(model, wrapped, rows, a, opt, a.out)
+        val_rows = [json.loads(l) for f in a.val_data or [] for l in f.read_text().splitlines() if l.strip()]
+        if val_rows:
+            assert not ({r["instance_id"] for r in val_rows} & {r["instance_id"] for r in rows}), "val tasks in training"
+            report["data"]["val"] = {"rows": len(val_rows), "tasks": len({r["instance_id"] for r in val_rows})}
+        report["train"] = train(model, wrapped, rows, a, opt, a.out, val_rows)
     save_adapter(wrapped, a.out / "adapter", a.rank, a.alpha, {"args": vars(a), "report": report})
     if a.parity_rows and not a.smoke_lengths:
         try:  # measurement only: a failure here never loses the adapter saved above

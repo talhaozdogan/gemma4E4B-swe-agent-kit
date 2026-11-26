@@ -1091,3 +1091,27 @@ scorer-like env differs). Decision: no change to the screening plan; keep public
   docformatter-179 (invited a test edit), reframe-2581 (wrong inference), aws4auth-60 (too long).
   ozdogant/b-hints-round3c (private, 32 hints, sha256 862efe1bafcc0639); Colab notebook b-r3c (six y/z packs).
 - Plan: stop hint rounds after 3c (data final by Nov 27 evening); next the one-GPU Colab trainer.
+
+## 2026-11-26 Hint leaks re-thought by E4B; LoRA v2 data (304 rows) and the one-L4 Colab trainer
+
+- Hand review of 6 solved hinted tasks: E4B restates the hint as its own plan before the evidence (gammapy-5508 lists
+  the hint's requirements; pipdeptree-394 picks "the containment method with the appropriate option" before reading
+  code), and compaction summaries carry hint content ("explicitly instructed not to modify __init__"). Final fixes
+  were all supported by code E4B had read. convert.py HintGuard.leak_pairs (hint word pairs the environment has not
+  shown; plain-run false positives 4/239 turns at one pair, 0 at two) and strip_summary (fixed at first sight).
+- Option 1 (user): ozdogant/b-rethink-colab sampled E4B without the hint, n=8, T=1.0, at the 357 leaky trained
+  turns of the 109 solved hinted tasks (Colab L4, 1.68M tokens, 0 errors). Same move found for 189: answers 78/80,
+  check-patch 29/29, submit 8/8, read_file 41/130, run_command 15/36, edit_file 18/67 (exact arguments required).
+  A pick is flagged only for word pairs its sampling context had and the final context lost: 182 trained, 6 masked.
+  Read by hand: replacements reason from the issue and tool output (cartography-1087's original quoted the hint as
+  "the problem statement"). Unmatched turns keep loss on the action only; their thought stays as context, and later
+  turns that follow it are trained (a judgment call: masking them would drop most hinted data).
+- LoRA v2 rows data/sft/b-v2.jsonl: plain s1, hinted1/plain, p3x, pyz + 11 hinted runs with the guards and picks;
+  304 examples, 168 tasks, 458k trained tokens (3.71M total, max 18,736), 187 hinted. Held-out loss rows
+  b-v2-val.jsonl: 9 rows from the 6 solved held-out tasks (s1). Staged as ozdogant/e4b-sft-b-v2 (private).
+- Trainer for one L4 (train_lora.py --device single: per-layer embeddings and vision/audio towers stay on the CPU
+  outside the module tree, rest on the GPU; --device auto fallback; per-epoch reshuffle, adapter-e<k>, held-out loss;
+  --ckpt-every/--resume, CPU test: a killed and resumed run equals an uninterrupted one). Colab notebook
+  trainer-b-v2 (runner ozdogant/trainer-b-v2-colab): smoke at the longest row, 3 epochs (lr 1e-4, r16, alpha 16,
+  grad-accum 8), uploads after every epoch to ozdogant/trainer-b-v2-out and resumes from the furthest checkpoint;
+  serving gate + behaviour probe on epochs 2 and 3, parity on the last.
