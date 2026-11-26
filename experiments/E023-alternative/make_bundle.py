@@ -10,6 +10,7 @@ import shutil
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
+ROOT = HERE.parents[1]
 SRC = HERE / "src"
 MODEL = "gemma-4-e4b-it-qat-w4a16-ct"
 STAGES = ["locator_a", "locator_b", "patcher_1", "patcher_2", "patcher_3", "patcher_4", "patcher_5", "patcher_6",
@@ -92,6 +93,7 @@ def build(out: Path, nosubmit: bool) -> None:
     nav.mkdir(parents=True)
     shutil.copy(SRC / "nav.py", nav / "nav.py")
     shutil.copy(SRC / "alt_state.py", nav / "alt_state.py")
+    shutil.copy(ROOT / "agent/skills/localize/scripts/localize.py", nav / "localize.py")  # the ranker search uses
     (out / "skills" / "code-nav" / "SKILL.md").write_text(skill_md(
         "code-nav", "Find, read and package the code to change: AST symbol search, line-numbered reading, test "
         "mapping and the target packet for later stages.",

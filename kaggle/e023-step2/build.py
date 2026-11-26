@@ -41,7 +41,7 @@ TESTY = re.compile(r"(^|/)(tests?|testing)/|(^|/)test_[^/]*\.py$|_test\.py$|(^|/
 THIN = re.compile(r"(?i)^\s*(fix|fixes|feat|feature|add|adds|update|support|allow|bump|refactor|chore|docs?|enh|bug|"
                   r"improve|make|use|remove|handle)\b[\w ]*[:(]|this pr\b|pull request|^\s*(closes|fixes|resolves) #")
 # 1. tasks and snapshots
-SN = W / 'snaps'; SN.mkdir(exist_ok=True)
+SN = Path('/tmp/snaps'); SN.mkdir(exist_ok=True)  # outside /kaggle/working: not in the output
 tasks = {}
 for pk in sorted(glob.glob('/kaggle/input/**/pool-data.tar', recursive=True)):
     try:
@@ -176,6 +176,10 @@ def evaluate(iid):
         ranked, fscores = nav.rank(idx, t['problem_statement'])
         lf, ls = run_localize(repo, t['problem_statement'])
         gf, gs = grep_rank(idx, t['problem_statement'])
+        cn = nav.search(repo, t['problem_statement'])  # code-nav's search mode: the localize ranker (user, 2026-11-26)
+        cn_syms = [(x['file'], x['start'], x['end'], x['kind']) for x in cn['syms']]
+        fid_files = cn['files'] == lf
+        fid_syms = len(cn_syms) == len(ls) and all(c[0] == l[0] and c[1] <= l[1] <= c[2] for c, l in zip(cn_syms, ls))
         files = sorted({s['file'] for s in feats})
         fi = {f: i for i, f in enumerate(files)}
         return {'iid': iid, 'half': half[iid], 'repo': t['repo'], 'thin': bool(THIN.search(t['problem_statement'][:600])),
@@ -183,6 +187,7 @@ def evaluate(iid):
                 'nav_files': [f for f, _ in sorted(fscores.items(), key=lambda x: -x[1])[:5]],
                 'nav_syms': [(r['file'], r['start'], r['end'], r['kind']) for r in ranked[:5]],
                 'loc_files': lf, 'loc_syms': ls, 'grep_files': gf, 'grep_syms': gs,
+                'cn_files': cn['files'], 'cn_syms': cn_syms, 'fid_files': fid_files, 'fid_syms': fid_syms,
                 'feat_files': files, 'feat': [[fi[s['file']], s['start'], s['end'], int(s['kind'] == 'class')] + s['f'] for s in feats],
                 'n_files': len(idx['files']), 'seconds': round(time.time() - t0, 1)}
     except Exception as e:
@@ -260,19 +265,24 @@ for part in ('tuning', 'heldout', 'dev'):
     for strat, sub in (('all', rows), ('full', [r for r in rows if not r['thin']]), ('thin', [r for r in rows if r['thin']])):
         if not sub: continue
         tw = with_weights(sub, best_w)
-        table[f'{part}/{strat}'] = {'code-nav default': recall(sub, 'nav_files', 'nav_syms'),
-                                    'code-nav tuned': recall(tw, 'tf', 'ts'),
+        table[f'{part}/{strat}'] = {'code-nav (localize ranker)': recall(sub, 'cn_files', 'cn_syms'),
+                                    'code-nav v1 default': recall(sub, 'nav_files', 'nav_syms'),
+                                    'code-nav v1 tuned': recall(tw, 'tf', 'ts'),
                                     'localize': recall(sub, 'loc_files', 'loc_syms'),
                                     'grep': recall(sub, 'grep_files', 'grep_syms')}
 REPORT['recall'] = table
 h = table.get('heldout/all', {})
 if h:
-    nav_t, loc, gr = h['code-nav tuned'], h['localize'], h['grep']
+    nav_t, loc, gr = h['code-nav (localize ranker)'], h['localize'], h['grep']
     REPORT['stop_rule'] = {
         'beats_localize_file@5': nav_t['file@5'] > loc['file@5'], 'beats_grep_file@5': nav_t['file@5'] > gr['file@5'],
         'symbol@5_ge_50pct': nav_t['symbol@5'] >= 0.5,
-        'values': {'code-nav tuned': nav_t, 'localize': loc, 'grep': gr}}
-    REPORT['stop_rule']['PASS'] = all(v for k, v in REPORT['stop_rule'].items() if k not in ('values',))
+        'values': {'code-nav (localize ranker)': nav_t, 'localize': loc, 'grep': gr},
+        'note': 'code-nav search now IS the localize ranker (user decision), so beats_localize cannot hold; the fidelity rates show it matches'}
+    REPORT['fidelity'] = {part: {'files_identical': round(sum(r['fid_files'] for r in ok if r['half'] == part) / max(1, sum(1 for r in ok if r['half'] == part)), 3),
+                                 'functions_identical': round(sum(r['fid_syms'] for r in ok if r['half'] == part) / max(1, sum(1 for r in ok if r['half'] == part)), 3)}
+                          for part in ('tuning', 'heldout', 'dev')}
+    REPORT['stop_rule']['PASS'] = all(v for k, v in REPORT['stop_rule'].items() if k not in ('values', 'note'))
 REPORT['minutes'] = round((time.time() - T0) / 60, 1)
 save()
 print('\n=== Step 2 recall (file@k / symbol@k) ===')
@@ -280,7 +290,8 @@ for part, d in table.items():
     print(f'\n[{part}] n={next(iter(d.values()))["n"]}')
     for meth, m in d.items():
         print(f"  {meth:18} file@1 {m['file@1']:.2f} @3 {m['file@3']:.2f} @5 {m['file@5']:.2f} | symbol@1 {m['symbol@1']:.2f} @3 {m['symbol@3']:.2f} @5 {m['symbol@5']:.2f}")
-print('\ntuned weights', REPORT['tuned_weights'])
+print('\ntuned weights (code-nav v1, reference only)', REPORT['tuned_weights'])
+print('FIDELITY (code-nav search vs the localize skill output)', json.dumps(REPORT.get('fidelity')))
 print('STOP RULE', json.dumps({k: v for k, v in REPORT.get('stop_rule', {}).items() if k != 'values'}))
 print('errors', len(REPORT['errors']), '| skipped', len(REPORT['skipped']), f"| {REPORT['minutes']} min")
 '''
@@ -289,7 +300,7 @@ nb = {"nbformat": 4, "nbformat_minor": 5,
       "metadata": {"kernelspec": {"name": "python3", "display_name": "Python 3", "language": "python"},
                    "language_info": {"name": "python"}},
       "cells": [{"cell_type": "markdown", "metadata": {}, "source":
-                 "# E023 alternative: Step 2, offline code-nav benchmark\nNo model. Pool tasks (tuning / held-out halves, "
+                 "# E023 alternative: Step 2 v2, offline code-nav benchmark (search = the localize ranker)\nNo model. Pool tasks (tuning / held-out halves, "
                  "stratified by repo) and the 31 dev tasks; the 87 eval tasks are never loaded. Built by "
                  "`kaggle/e023-step2/build.py`."},
                 {"cell_type": "code", "metadata": {}, "outputs": [], "execution_count": None, "source": code},

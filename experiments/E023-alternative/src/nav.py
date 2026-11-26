@@ -184,6 +184,96 @@ def rank(idx, query, w=None):
     return out, files
 
 
+def localize_rank(repo, issue, top_files=10, top_funcs=15):
+    """The localize skill's ranking, line for line (agent/skills/localize/scripts/localize.py main(), shipped beside
+    this file as localize.py): BM25 over source files with path tokens x3 plus +3 per defined name the issue names,
+    then BM25 over functions/classes boosted by their file's rank. Returns (top files [(score, rel)], top functions
+    [(score, rel, name, kind, start, end)], all file scores [(score, rel)]). User decision 2026-11-26: code-nav's
+    search uses this ranker (Step 2: localize 0.88 vs code-nav 0.87 held-out file@5)."""
+    import math  # noqa: F401  (localize's BM25 needs it in that module)
+    from collections import Counter
+    import localize as L
+    query = Counter(L.tokens(issue))
+    idents = L.code_identifiers(issue)
+    src, _tests = L.walk(repo)
+    texts, funcs = {}, []
+    for rel in src:
+        try:
+            text = open(os.path.join(repo, rel), encoding="utf-8", errors="replace").read()
+        except OSError:
+            continue
+        texts[rel] = text
+        try:
+            tree = ast.parse(text)
+        except (SyntaxError, ValueError):
+            continue
+        lines = text.splitlines()
+        for node in ast.walk(tree):
+            if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+                end = getattr(node, "end_lineno", node.lineno)
+                if isinstance(node, ast.ClassDef):
+                    end = min(end, node.lineno + 40)
+                body = "\n".join(lines[node.lineno - 1:end])
+                kind = "async def" if isinstance(node, ast.AsyncFunctionDef) else (
+                    "class" if isinstance(node, ast.ClassDef) else "def")
+                funcs.append((rel, node.name, kind, node.lineno, end, body))
+    if not texts:
+        return [], [], []
+    file_list = list(texts)
+    path_tokens = [L.tokens(f.replace(os.sep, " ").replace(".py", "")) for f in file_list]
+    fdocs = [L.tokens(texts[f]) + path_tokens[i] * 3 for i, f in enumerate(file_list)]
+    fbm = L.BM25(fdocs)
+    fscores = []
+    for i, f in enumerate(file_list):
+        s = fbm.score(i, query)
+        defs = set(re.findall(r"^\s*(?:async\s+def|def|class)\s+(\w+)", texts[f], re.M))
+        s += 3.0 * len(defs & idents)
+        fscores.append((s, f))
+    fscores.sort(reverse=True)
+    per_dir, shown = Counter(), []
+    for s, f in fscores:
+        if s <= 0 or len(shown) >= top_files:
+            break
+        d = os.path.join(os.path.dirname(f), re.split(r"\d", os.path.basename(f))[0])
+        if per_dir[d] < 2:
+            per_dir[d] += 1
+            shown.append((s, f))
+    scored = []
+    if funcs:
+        fdoc = [L.tokens(b) + L.tokens(n) * 3 for _, n, _, _, _, b in funcs]
+        fn_bm = L.BM25(fdoc)
+        file_rank = {f: r for r, (_, f) in enumerate(fscores)}
+        for i, (rel, name, kind, a, b, _) in enumerate(funcs):
+            s = fn_bm.score(i, query) + (4.0 if name in idents else 0.0)
+            s *= 1.0 + 0.5 / (1 + file_rank.get(rel, 999) / 5)
+            scored.append((s, rel, name, kind, a, b))
+        scored.sort(reverse=True)
+    return shown, [x for x in scored[:top_funcs] if x[0] > 0], fscores
+
+
+def search(repo, query, k=5):
+    """What code-nav's search mode prints and records, and what the Step 2 benchmark scores: the localize ranking,
+    each function/class mapped to its path::Name site (decorators included in the span, as read_symbol uses)."""
+    files, funcs, fsc = localize_rank(repo, query)
+    syms, cache = [], {}
+    for score, rel, name, kind, a, b in funcs:
+        if rel not in cache:
+            src, tree = parse_file(repo, rel)
+            cache[rel] = symbols_of(src, tree) if tree is not None else []
+        s = next((x for x in cache[rel] if x["name"] == name and x["start"] <= a <= x["end"]), None)
+        site = f"{rel.replace(os.sep, '/')}::{s['qual']}" if s else f"{rel.replace(os.sep, '/')}:{a}:{b}"
+        syms.append({"site": site, "file": rel.replace(os.sep, "/"), "start": s["start"] if s else a,
+                     "end": s["end"] if s else b, "kind": "class" if kind == "class" else "def",
+                     "sig": s["sig"] if s else name, "score": score})
+        if len(syms) >= k:
+            break
+    top = syms[0]["score"] if syms else 1.0
+    ftop = fsc[0][0] if fsc and fsc[0][0] > 0 else 1.0
+    return {"files": [f.replace(os.sep, "/") for _, f in files[:k]],
+            "syms": [dict(x, score=x["score"] / top) for x in syms],
+            "file_scores": {f.replace(os.sep, "/"): round(s / ftop, 3) for s, f in fsc[:10] if s > 0}}
+
+
 def resolve(repo, site):
     """'path::Qual' or 'path:start:end' -> (rel, symbol dict or None, start, end, src)."""
     site = site.strip().strip("`'\"")
@@ -336,18 +426,16 @@ def cli() -> int:
     repo, stage = S.repo(), st.get("active_stage") or ""
     mode = a.mode.strip().lower().replace("-", "_")
     if mode == "search":
-        idx = build_index(repo)
-        ranked, files = rank(idx, a.query)
-        if not ranked:
+        res = search(repo, a.query)
+        if not res["syms"]:
             out = "No match. Use other words from the issue: identifiers, error messages, option or file names."
         else:
-            top = ranked[0]["score"]
-            five = [dict(r, score=r["score"] / top) for r in ranked[:5]]
             st["search_a" if stage == "locator_a" else "search_last"] = {
-                "top": [{"site": r["site"], "score": round(r["score"], 3), "sig": r["sig"]} for r in five],
-                "files": {k: round(v / top, 3) for k, v in sorted(files.items(), key=lambda x: -x[1])[:10]}}
-            out = "Top-5 (normalized score, site [start:end], signature):\n" + "\n".join(
-                f"{r['score']:.2f}  {r['site']} [{r['start']}:{r['end']}]  {r['sig'][:100]}" for r in five)
+                "top": [{"site": r["site"], "score": round(r["score"], 3), "sig": r["sig"]} for r in res["syms"]],
+                "files": res["file_scores"]}
+            out = ("Top-5 (normalized score, site [start:end], signature):\n" + "\n".join(
+                f"{r['score']:.2f}  {r['site']} [{r['start']}:{r['end']}]  {r['sig'][:100]}" for r in res["syms"])
+                + "\nTop files: " + ", ".join(res["files"]))
         S.save(st)
         print(S.clip(out))
     elif mode == "read_symbol":
