@@ -1,0 +1,13 @@
+agent_class: SequentialAgent
+name: alternative_pipeline
+description: Staged repair pipeline (locators, six patchers, finalizer) for one issue.
+sub_agents:
+  - config_path: sub_agents/locator_a.yaml
+  - config_path: sub_agents/locator_b.yaml
+  - config_path: sub_agents/patcher_1.yaml
+  - config_path: sub_agents/patcher_2.yaml
+  - config_path: sub_agents/patcher_3.yaml
+  - config_path: sub_agents/patcher_4.yaml
+  - config_path: sub_agents/patcher_5.yaml
+  - config_path: sub_agents/patcher_6.yaml
+  - config_path: sub_agents/finalizer.yaml

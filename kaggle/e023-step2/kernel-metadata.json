@@ -1,0 +1,29 @@
+{
+  "id": "ozdogant/e023-step2-codenav",
+  "title": "e023 step2 codenav",
+  "code_file": "notebook.ipynb",
+  "language": "python",
+  "kernel_type": "notebook",
+  "is_private": true,
+  "enable_gpu": false,
+  "enable_tpu": false,
+  "enable_internet": false,
+  "dataset_sources": [],
+  "competition_sources": [
+    "gemma-4-developer-agent"
+  ],
+  "kernel_sources": [
+    "ozdogant/pool-env-pack-s1",
+    "ozdogant/pool-env-pack-s2",
+    "ozdogant/pool-env-pack-x-s1",
+    "ozdogant/pool-env-pack-x-s2",
+    "ozdogant/pool-env-pack-y-s1",
+    "ozdogant/pool-env-pack-y-s2",
+    "ozdogant/pool-env-pack-y-s3",
+    "ozdogant/pool-env-pack-z-s1",
+    "ozdogant/pool-env-pack-z-s2",
+    "ozdogant/pool-env-pack-z-s3"
+  ],
+  "model_sources": [],
+  "docker_image": "gcr.io/kaggle-private-byod/python@sha256:37c64f7dd9c54116ecd1bcc88817c5469b88387388fade02bfa8bf3fc647d461"
+}

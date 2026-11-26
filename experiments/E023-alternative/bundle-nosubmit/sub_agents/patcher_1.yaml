@@ -1,0 +1,11 @@
+name: patcher_1
+model: gemma-4-e4b-it-qat-w4a16-ct
+description: Records one candidate fix (Target A, first attempt).
+instruction: !include ../prompts/patcher_1.md
+include_contents: none
+tools:
+  - edit_file
+skills:
+  - skills/patch-harness
+  - skills/code-nav
+generate_content_config: !include ../configs/greedy.yaml

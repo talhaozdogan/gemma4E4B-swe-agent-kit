@@ -1,0 +1,13 @@
+id: E023-alternative
+created: 2026-11-26
+parent: E019-verify-tests
+variable: "agent architecture: the 'alternative' staged pipeline (user spec of 2026-11-26, implemented word by word): a root SequentialAgent running locator_a, locator_b, patcher_1..6 (interleaved A1 B1 A2 B2 A3 B3) and finalizer, each with {problem_description} first and include_contents none; skills code-nav, patch-harness (9 zero-arg stage entry scripts, eval_candidate, select_best), test-oracle (off until Step 3 passes); per-stage sampling configs; eval_config 45 s / 90 calls / 5 min / 100 turns; no graph tools. One deliberate deviation: the /tmp state lives in /tmp/alt_<workspace hash>/ so concurrent subprocess-sandbox tasks do not share it (one container per task on the scorer behaves the same). Untrained base E4B through Step 4; the LoRAs are Step 5."
+hypothesis: "Wins the pool A/B against E019 by the referee rule without losing on dev or eval, by turning E019's single attempt into up to 6 candidates over two localizations with deterministic selection: E019 solves 13 eval tasks per run but 22 across four runs (aggregate counts), wrong place is 43% of failures and right file wrong fix 58%. Risks: E4B stage compliance in a 9-stage pipeline, self-check selection (E4B's own checks passed on 50 of 99 wrong fixes), the 5-minute and 12-hour budgets."
+stop_rule: "Per step, pre-registered in the spec: Step 1 all four mechanics pass with no workspace corruption, no runaway loop, clean stage ends; Step 2 code-nav beats localize and grep on held-out Top-5 file recall and reaches >= 50% held-out Top-5 symbol recall; Step 3 test-oracle kept only with coverage >= 25% and selection lift >= +10 points over smallest-diff; Step 4 wins the random pool A/B by the referee rule without regressing on dev or the 87 paired eval tasks, and the projected 120-task runtime stays < 9.5 h. A failed step stops the line until the user decides."
+target: kaggle
+splits: [pool-sample, dev, eval]
+seeds: [0]
+environment: {model: gemma-4-e4b-it-qat-w4a16-ct, eval_config: {timeout_seconds: 45, max_tool_calls: 90, max_time_minutes: 5, max_turns: 100}}
+results: {}
+verdict: ""
+decision: ""

@@ -1,0 +1,8 @@
+name: finalizer
+model: gemma-4-e4b-it-qat-w4a16-ct
+description: Selects and applies the winning candidate, then submits.
+instruction: !include ../prompts/finalizer.md
+include_contents: none
+skills:
+  - skills/patch-harness
+generate_content_config: !include ../configs/finalizer.yaml

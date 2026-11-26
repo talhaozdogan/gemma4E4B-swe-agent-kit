@@ -1,0 +1,9 @@
+name: locator_b
+model: gemma-4-e4b-it-qat-w4a16-ct
+description: Writes Target B, an alternative location to Target A.
+instruction: !include ../prompts/locator_b.md
+include_contents: none
+skills:
+  - skills/patch-harness
+  - skills/code-nav
+generate_content_config: !include ../configs/explore.yaml
