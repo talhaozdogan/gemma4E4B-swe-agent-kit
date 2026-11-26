@@ -69,6 +69,7 @@ body = body.replace(old_ids, (
     "random.Random(23).shuffle(_pick)\n"
     f"IDS_MAIN, IDS_NS = sorted(_pick[:{a.n_main}]), sorted(_pick[{a.n_main}:{a.n_main + a.n_nosubmit}])\n"
     "RUN_IDS = IDS_MAIN + IDS_NS\n"
+    "IDS = list(RUN_IDS)  # the template prints len(IDS)\n"
     "(W / 'ids-main.txt').write_text(''.join(i + '\\n' for i in IDS_MAIN))\n"
     "(W / 'ids-nosubmit.txt').write_text(''.join(i + '\\n' for i in IDS_NS))\n"
     "print('main tasks', IDS_MAIN, '| nosubmit tasks', IDS_NS, flush=True)"))
