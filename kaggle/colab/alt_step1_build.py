@@ -218,7 +218,21 @@ for ARM in ARMS:
         for iv in inv:
             iv['marks'] = sorted({m for o in iv['outputs'] for m in MARK if m in o})
             reps = Counter(iv.get('sigs', []))  # the same call with the same args (run 1 counted nav.py search/read/write as one)
-            iv['runaway'] = iv['n'] > 15 or any(v >= 3 for v in reps.values())
+            iv['runaway_prereg'] = iv['n'] > 15 or any(v >= 3 for v in reps.values())  # the rule as registered for Step 1
+            # counter fix (user, after run 4): eval_candidate.py takes no args, so edit -> FIX -> edit -> FIX -> edit ->
+            # RECORDED (the designed repair path) looked like 3 identical calls. It counts as a loop only when it runs 3
+            # times with no edit made in between; every other call keeps the whole-arguments rule.
+            reps = Counter(x for x in iv.get('sigs', []) if 'eval_candidate.py' not in x)
+            outs, run_, stuck = iv['outputs'], 0, False
+            for k, x in enumerate(iv.get('raw_calls', [])):
+                o = outs[k] if k < len(outs) else ''
+                if '"stdout": "EDIT MADE' in o or (x['name'] == 'edit_file' and '"status": "ok"' in o):
+                    run_ = 0
+                if str(x['file_path'] or '').endswith('eval_candidate.py'):
+                    run_ += 1
+                    stuck = stuck or run_ >= 3
+            iv['runaway'] = iv['n'] > 15 or any(v >= 3 for v in reps.values()) or stuck
+            iv['edit_file_calls'] = sum(1 for x in iv.get('raw_calls', []) if x['name'] == 'edit_file')  # no stage declares it now
             stop = ('STAGE_COMPLETE', 'TIME_GATE_SKIP', 'RESERVE_BUDGET', 'RECORDED', 'PACKET WRITTEN') + (() if iv['stage'] == 'finalizer' else ('FINAL_LOCKED',))
             first = next((k for k, o in enumerate(iv['outputs']) if any(x in o for x in stop)), None)
             iv['calls_after_stop'] = max(0, len(iv['calls']) - first - 1) if first is not None else 0
@@ -230,6 +244,8 @@ for ARM in ARMS:
             iv['clean_end'] = iv['end'] == 'DONE' or (iv['stage'] == 'finalizer' and any('submit_patch' in x for x in iv['calls']))
             iv['first_call_enter'] = bool(iv['calls']) and iv['calls'][0].startswith('run_skill_script:scripts/enter_')
             del iv['last_raw']
+        for k, iv in enumerate(inv):  # info: a text reply ends a stage and the next one starts (still an unclean end)
+            iv['text_end_next_started'] = str(iv['end']).startswith('text:') and k + 1 < len(inv)
         r, tr = res.get(iid, {}), tres.get(iid, {})
         st, final, winner_diff = None, None, None
         if iid in states:
@@ -249,8 +265,9 @@ for ARM in ARMS:
             'deadline_stops': sum(1 for e in (st or {}).get('events', []) if e.get('kind') == 'deadline'),
             'locator_a_invocations': sum(1 for iv in inv if iv['stage'] == 'locator_a'),
             'final': final, 'patch_equals_winner': (norm(patch) == norm(winner_diff)) if winner_diff is not None else None,
-            'stages': [{k: iv[k] for k in ('stage', 'n', 'calls', 'end', 'clean_end', 'runaway', 'mem_ok', 'isolated',
-                                           'first_call_enter', 'marks', 'calls_after_stop', 'bad_tool_name', 'nav_no_mode', 'script_not_found')} for iv in inv],
+            'stages': [{k: iv[k] for k in ('stage', 'n', 'calls', 'end', 'clean_end', 'runaway', 'runaway_prereg', 'mem_ok', 'isolated',
+                                           'first_call_enter', 'marks', 'calls_after_stop', 'bad_tool_name', 'nav_no_mode', 'script_not_found',
+                                           'edit_file_calls', 'text_end_next_started')} for iv in inv],
             'state_events': (st or {}).get('events', [])[-80:], 'calls_by_stage': (st or {}).get('calls_by_stage')}
     REPORT['arms'][ARM] = tasks_out
 allt = [t for arm in REPORT['arms'].values() for t in arm.values()]
@@ -274,19 +291,23 @@ mech = {
                             'empty_patch_with_candidates': sum(1 for t in allt if t['patch_bytes'] == 0 and (t.get('n_candidates') or 0) > 0),
                             'deadline_stops': sum(t.get('deadline_stops') or 0 for t in allt)},
     '5_termination': {'clean_ends': sum(iv['clean_end'] for iv in alliv), 'runaway': sum(iv['runaway'] for iv in alliv),
+                      'runaway_preregistered': sum(iv['runaway_prereg'] for iv in alliv),
                       'info_stages_over_15_calls': sum(iv['n'] > 15 for iv in alliv),
+                      'info_text_end_next_started': sum(iv['text_end_next_started'] for iv in alliv),
                       'invocations': len(alliv)},
     '6_tool_use': {'packets_written': sum('PACKET WRITTEN' in iv['marks'] for iv in alliv),
                    'tasks_with_target_a': sum(1 for t in allt if any(iv['stage'] == 'locator_a' and 'PACKET WRITTEN' in iv['marks'] for iv in t['stages'])),
                    'candidates_recorded': sum('RECORDED' in iv['marks'] for iv in alliv),
                    'bad_tool_name_calls': sum(iv['bad_tool_name'] for iv in alliv), 'nav_calls_without_mode': sum(iv['nav_no_mode'] for iv in alliv),
-                   'script_not_found': sum(iv['script_not_found'] for iv in alliv), 'calls_after_stop_signal': sum(iv['calls_after_stop'] for iv in alliv)},
+                   'script_not_found': sum(iv['script_not_found'] for iv in alliv), 'calls_after_stop_signal': sum(iv['calls_after_stop'] for iv in alliv),
+                   'builtin_edit_file_calls': sum(iv['edit_file_calls'] for iv in alliv)},
     'stage_marks': dict(Counter(m for iv in alliv for m in iv['marks'])),
     'time_gate_skips_by_stage': dict(Counter(iv['stage'] for iv in alliv if 'TIME_GATE_SKIP' in iv['marks'])),
     'resolved': {arm: sum(1 for t in v.values() if t['resolved']) for arm, v in REPORT['arms'].items()}}
 corrupt = (mech['1_restart_final_lock']['patch_compared'] - mech['1_restart_final_lock']['patch_kept_after_restart']) + \
           (mech['4_diff_preservation']['main_compared'] - mech['4_diff_preservation']['main_patch_equals_winner'])
 mech['STOP_RULE'] = {'workspace_corruption': corrupt, 'runaway_loops': mech['5_termination']['runaway'],
+                     'runaway_loops_preregistered': mech['5_termination']['runaway_preregistered'],
                      'unclean_stage_ends': mech['5_termination']['invocations'] - mech['5_termination']['clean_ends'],
                      'restart_seen': mech['1_restart_final_lock']['restarted'] > 0,
                      'isolation_and_memory_all_ok': mech['3_arming_isolation']['isolated_context'] == len(alliv) == mech['3_arming_isolation']['intra_stage_memory_ok']}

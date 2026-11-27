@@ -3,7 +3,8 @@
 Stdlib only. The agent calls it with args mode and one of query / symbol / file / sites:
 
     mode search       query  -> Top-5 path::Symbol [start:end] with normalized scores
-    mode read_symbol  symbol -> the body with L<n>: prefixes (+15 lines), callers and callees
+    mode read_symbol  symbol -> the body with L<n>: prefixes (+15 lines), callers and callees; no function or class
+                      found -> the file's outline, the places a name or text appears, or a bare name's code
     mode find_tests   file   -> up to 2 ranked existing pytest targets (-k <stem> for files with > 40 tests)
     mode write_packet sites  -> Target A (locator_a) or Target B (locator_b): 1-3 sites, comma-separated
 
@@ -11,6 +12,7 @@ Offline (Step 2 benchmark): import nav; idx = nav.build_index(repo); nav.rank(id
 """
 import argparse
 import ast
+import keyword
 import os
 import re
 import sys
@@ -288,8 +290,38 @@ def search(repo, query, k=5):
             "file_scores": {f.replace(os.sep, "/"): round(s / ftop, 3) for s, f in fsc[:10] if s > 0}}
 
 
-def resolve(repo, site):
-    """'path::Qual' or 'path:start:end' -> (rel, symbol dict or None, start, end, src)."""
+def module_index(repo):
+    """module name -> file (pkg/mod.py and pkg/__init__.py; a src/ layout drops src.)"""
+    return {module_name(rel): rel for rel in py_files(repo)}
+
+
+def normalize(repo, site):
+    """The site forms E4B sent in Step 1 runs 3-4 that name one place, rewritten as path::Name (or a bare path):
+    a literal path: or path:: in front (path::einsumt), 'Name in path.py', a def/class keyword before the name, and a
+    dotted module name (sqlglot.dialects.tsql.TSQL.sql_date_from_parts). Any other site is returned unchanged."""
+    s0 = (site or "").strip().strip("`'\"").strip()
+    s = re.sub(r"(?i)^path::?\s*", "", s0)
+    m = re.fullmatch(r"(?:(?:async\s+)?(?:def|class)\s+)?([A-Za-z_][\w.]*)\s+in\s+(\S+\.py)", s)
+    if m:
+        s = f"{m.group(2)}::{m.group(1)}"
+    m = re.match(r"(.+?\.py)(::?|\s+)(?:async\s+)?(?:def|class)\s+([A-Za-z_].*)$", s)
+    if m:
+        s = f"{m.group(1)}{m.group(2)}{m.group(3)}"
+    s = re.sub(r"^(?:async\s+)?(?:def|class)\s+(?=[A-Za-z_])", "", s)
+    if ".py" not in s and "/" not in s and re.fullmatch(r"[A-Za-z_]\w*(?:\.[A-Za-z_]\w*)+", s):
+        mods, parts = module_index(repo), s.split(".")
+        for i in range(len(parts), 0, -1):
+            rel = mods.get(".".join(parts[:i]))
+            if rel:
+                rest = ".".join(parts[i:])
+                s = f"{rel}::{rest}" if rest else rel
+                break
+    return s if s != s0 else site
+
+
+def split_site(site):
+    """'path::Qual', 'path:Qual', 'path Qual', 'path:12', 'path:12:40', 'path:12-40' or a bare path or name ->
+    (rel, qual or None, start, end, rest); a lone keyword after the path (einsumt.py:def) counts as no name."""
     site = site.strip().strip("`'\"").strip()
     qual, a, b = None, 0, 0
     m = re.match(r"(.+?\.py)(?:::?|\s+)(.*)$", site)  # path::Name, path:Name, path:12, path:12:40, path:12-40
@@ -299,8 +331,15 @@ def resolve(repo, site):
         a = int(nums.group(1))
         b = int(nums.group(2)) if nums.group(2) else a
     elif rest:
-        qual = rest.split("(")[0].strip()
-    rel = rel.strip().lstrip("./")
+        qual = rest.split("(")[0].strip() or None
+        if qual and keyword.iskeyword(qual):
+            qual = None
+    return rel.strip().lstrip("./"), qual, a, b, rest
+
+
+def resolve(repo, site):
+    """'path::Qual' or 'path:start:end' (or a form normalize rewrites) -> (rel, symbol dict or None, start, end, src)."""
+    rel, qual, a, b, _ = split_site(normalize(repo, site))
     src, tree = parse_file(repo, rel)
     if tree is None:
         return rel, None, 0, 0, src
@@ -329,15 +368,156 @@ def numbered(lines, a, b):
     return "\n".join(f"L{i}: {lines[i - 1]}" for i in range(max(1, a), min(len(lines), b) + 1))
 
 
-def read_symbol(repo, site, ctx=15, cap=4300):
-    rel, s, a, b, src = resolve(repo, site)
+def text_hits(src, needle):
+    """Line numbers where needle appears: an identifier as a whole word; other text literally, then ignoring case,
+    then ignoring spacing."""
+    needle = (needle or "").strip()
+    if not needle:
+        return []
+    lines = src.splitlines()
+    if re.fullmatch(r"[A-Za-z_]\w*", needle):
+        p = re.compile(r"(?<!\w)" + re.escape(needle) + r"(?!\w)")
+        return [i + 1 for i, l in enumerate(lines) if p.search(l)]
+    flat = " ".join(needle.split())
+    for test in (lambda l: needle in l, lambda l: needle.lower() in l.lower(), lambda l: flat in " ".join(l.split())):
+        hits = [i + 1 for i, l in enumerate(lines) if test(l)]
+        if hits:
+            return hits
+    return []
+
+
+def windows(hits, ctx, maxlen=30):
+    """Hits grouped into places: a hit within 2*ctx lines of the previous one joins its place (at most maxlen lines)."""
+    out = []
+    for h in hits:
+        if out and h - out[-1][1] <= 2 * ctx and h - out[-1][0] + 2 * ctx <= maxlen:
+            out[-1][1] = h
+        else:
+            out.append([h, h])
+    return out
+
+
+def enclosing(syms, line):
+    inner = [s for s in syms if s["start"] <= line <= s["end"] and s["kind"] != "class"] or \
+            [s for s in syms if s["start"] <= line <= s["end"]]
+    return min(inner, key=lambda x: x["end"] - x["start"]) if inner else None
+
+
+def show_places(rel, src, hits, ctx, syms, max_places=3, maxlen=30):
+    lines, out = src.splitlines(), []
+    ws = windows(hits, ctx, maxlen)
+    for lo, hi in ws[:max_places]:
+        a, b = max(1, lo - ctx), min(len(lines), hi + ctx)
+        enc = enclosing(syms, lo)
+        out.append(f"--- {rel} lines {a}-{b}" + (f" (inside {rel}::{enc['qual']} [{enc['start']}:{enc['end']}])"
+                                                  if enc else "") + " ---")
+        out.append(numbered(lines, a, b))
+    if len(ws) > max_places:
+        out.append(f"[{len(ws) - max_places} more places, lines " + ", ".join(str(w[0]) for w in ws[max_places:max_places + 10]) + "]")
+    return out, ws
+
+
+def outline(rel, src, limit=50):
+    """A bare file path (Step 1: sqlglot/dialects/tsql.py, einsumt.py): its functions and classes, ready to copy."""
+    lines = src.splitlines()
+    syms = symbols_of(src, ast.parse(src))
+    if not syms:
+        return f"{rel} ({len(lines)} lines) has no functions or classes. Lines 1-60:\n" + numbered(lines, 1, 60)
+    sig = len(syms) <= 25
+    out = [f"{rel} is a file ({len(lines)} lines). Its functions and classes (read one with symbol path::Name, or "
+           "lines with path:start:end):"]
+    out += [f"{rel}::{x['qual']} [{x['start']}:{x['end']}]" + (f"  {x['sig'][:80]}" if sig else "") for x in syms[:limit]]
+    if len(syms) > limit:
+        n = syms[limit]["start"]
+        out.append(f"[... {len(syms) - limit} more from line {n}: read a line range, for example {rel}:{n}:{n + 60}]")
+    f = syms[0]
+    out.append(f"For example: symbol {rel}::{f['qual']}, or {rel}:{f['start']}:{min(f['end'], f['start'] + 60)}")
+    return "\n".join(out)
+
+
+def in_file_text(rel, src, rest, qual):
+    """A name or code text in a file that is no function or class there (Step 1 run 4: einsumt.py:jslice,
+    einsumt.py:if dim > 1): the places it appears, else a plain NOT FOUND and the file's outline."""
+    syms = symbols_of(src, ast.parse(src))
+    needle = re.sub(r"^(?:async\s+)?(?:def|class)\s+", "", rest.strip())
+    orig, hits = needle, text_hits(src, needle)
+    for alt in (qual, (qual or "").split(".")[-1]):  # the name without its call or code around it, then its last part
+        if not hits and alt and alt != needle:
+            hits = text_hits(src, alt)
+            needle = alt if hits else needle
+    if not hits:
+        return f"NOT FOUND: {orig!r} does not appear in {rel}.\n" + outline(rel, src)
+    ctx = 10 if len(windows(hits, 10)) <= 2 else 6
+    places, ws = show_places(rel, src, hits, ctx, syms)
+    head = (f"{needle!r} is not a function or class in {rel}; it appears on line" + ("s " if len(hits) > 1 else " ")
+            + ", ".join(map(str, hits[:12])) + (" ..." if len(hits) > 12 else "") + ":")
+    a = max(1, ws[0][0] - ctx)
+    return "\n".join([head] + places + [f"To read other lines: symbol {rel}:START:END, for example {rel}:{a}:{a + 50}."])
+
+
+def lookup_name(repo, name, ctx=15, cap=4300):
+    """A bare name (Step 1 runs 3-4: DateFromParts, mpc_tan, GroundedProposer.__init__): one function or class with
+    that name -> its code; several -> the choices; none -> the first places the word appears in the code."""
+    idx = build_index(repo)
+    found = [(rel, x) for rel, f in idx["files"].items() for x in f["symbols"]
+             if x["qual"] == name or x["qual"].endswith("." + name)]
+    if len(found) == 1:
+        rel, x = found[0]
+        return (f"{name} is {rel}::{x['qual']}\n" + read_symbol(repo, f"{rel}::{x['qual']}", ctx, cap - 200))[:cap]
+    if found:
+        return (f"SEVERAL: {name} names {len(found)} functions or classes; read one with symbol path::Name:\n" +
+                "\n".join(f"{rel}::{x['qual']} [{x['start']}:{x['end']}]  {x['sig'][:90]}" for rel, x in found[:12]) +
+                (f"\n[... {len(found) - 12} more]" if len(found) > 12 else ""))
+    places = []
+    for rel in sorted(idx["files"]) + sorted(idx["tests"]):  # code files first, then tests
+        try:
+            src = idx["tests"][rel]["src"] if rel in idx["tests"] else open(os.path.join(repo, rel), encoding="utf-8",
+                                                                                 errors="replace").read()
+        except OSError:
+            continue
+        hits = text_hits(src, name)
+        if hits:
+            places.append((rel, src, hits))
+    if places:
+        out = [f"{name} is not a function or class name; it appears in {len(places)} file" + ("s" if len(places) > 1 else "")
+               + " (the first places):"]
+        for rel, src, hits in places[:3]:
+            shown, _ = show_places(rel, src, hits, 5, symbols_of(src, ast.parse(src)), max_places=1, maxlen=16)
+            out += shown
+        if len(places) > 3:
+            out.append("Also in: " + ", ".join(f"{rel} (line {h[0]})" for rel, _, h in places[3:11]))
+        rel, _, hits = places[0]
+        out.append(f"To read more: symbol {rel}:{max(1, hits[0] - 20)}:{hits[0] + 30}")
+        return "\n".join(out)
+    res = search(repo, name)
+    return (f"NOT FOUND: {name} is not a function, class or word in this repository's code. Search results for it "
+            "(use one of these sites):\n" + "\n".join(
+                f"{r['score']:.2f}  {r['site']} [{r['start']}:{r['end']}]  {r['sig'][:100]}" for r in res["syms"])
+            if res["syms"] else f"NOT FOUND: {name} (give path::Name exactly as search printed it)")
+
+
+def read_symbol(repo, site, ctx=15, cap=4300, hint_file=""):
+    """The code at a site. Every lookup that finds no function or class still answers with something usable (Step 1
+    run 4, einsumt-2: 23 bare NOT FOUND answers, then a patcher gave up): a line range with no file, a bare name, a
+    file path alone, and a name or text inside a file each have their own answer below."""
+    raw = (site or "").strip().strip("`'\"").strip()
+    nums = re.fullmatch(r"L?(\d+)(?:\s*[:-]\s*L?(\d+))?", raw)
+    if nums:  # a line range with no file (Step 1: 343:352, start 100:110)
+        a, b = int(nums.group(1)), int(nums.group(2) or nums.group(1))
+        return (f"NOT FOUND: the line range {raw} needs its file: give symbol as path:start:end, for example "
+                f"{hint_file or 'path/to/file.py'}:{a}:{b}")
+    norm = normalize(repo, site)
+    _, qual, _, _, rest = split_site(norm)
+    rel, s, a, b, src = resolve(repo, norm)
     if src is None:
+        if "/" not in rel and not rel.endswith(".py") and re.fullmatch(r"[A-Za-z_][\w.]*", rel):
+            return lookup_name(repo, rel, ctx, cap)
         res = search(repo, site)
         return (f"NOT FOUND: {rel} is not a file. Search results for it (use one of these sites):\n" + "\n".join(
             f"{r['score']:.2f}  {r['site']} [{r['start']}:{r['end']}]  {r['sig'][:100]}" for r in res["syms"])
             if res["syms"] else f"NOT FOUND: {rel} (give path::Name exactly as search printed it)")
     if not a:
-        return f"NOT FOUND: symbol in {rel}. Symbols: " + ", ".join(x["qual"] for x in symbols_of(src, ast.parse(src)))[:1500]
+        return in_file_text(rel, src, rest, qual) if qual else outline(rel, src)
     lines = src.splitlines()
     head = f"{rel} lines {a}-{b}" + (f" ({s['qual']})" if s else "")
     text = numbered(lines, a - ctx, b + ctx)
@@ -469,9 +649,15 @@ def cli() -> int:
     ap.add_argument("--site", default="")
     ap.add_argument("--path", default="")
     ap.add_argument("--file_path", default="")
+    ap.add_argument("--start", default="")  # Step 1 run 4: a line range sent as start 100:110
+    ap.add_argument("--end", default="")
     a, _ = ap.parse_known_args()
     a.sites = a.sites or a.site
     a.symbol = a.symbol or a.path or a.file_path
+    if a.start.strip():
+        base = (a.symbol or a.file).split("::")[0].strip()
+        rng = a.start.strip() + (f":{a.end.strip()}" if a.end.strip() else "")
+        a.symbol = f"{base}:{rng}" if base.endswith(".py") else rng
     st = S.load()
     msg = S.guard(st, "nav")
     mode = infer_mode(a, st.get("active_stage") or "")
@@ -481,6 +667,14 @@ def cli() -> int:
         print(msg)
         return 0
     repo, stage = S.repo(), st.get("active_stage") or ""
+    a0 = ((st["targets"].get("a") or {}).get("sites") or [""])[0]  # a real site and file for the examples below
+    hint_file = a0.split("::")[0] or next(iter((st.get("search_a") or {}).get("files") or {}), "")
+    if mode == "search" and not a.query.strip():  # Step 1 run 4: 3 calls with no args got "No match"
+        S.save(st)
+        print("NO USABLE ARGS: to read code give mode read_symbol and symbol, for example " +
+              (a0 or "path/to/file.py::name") + "; to search give mode search and query with words from the issue. "
+              "(nav.py reads the args mode, query, symbol, file and sites.)")
+        return 0
     if mode == "search":
         res = search(repo, a.query)
         if not res["syms"]:
@@ -496,7 +690,7 @@ def cli() -> int:
         print(S.clip(out))
     elif mode == "read_symbol":
         S.save(st)
-        print(S.clip(read_symbol(repo, a.symbol or a.sites.split(",")[0] or a.query or a.file)))
+        print(S.clip(read_symbol(repo, a.symbol or a.sites.split(",")[0] or a.query or a.file, hint_file=hint_file)))
     elif mode == "find_tests":
         S.save(st)
         t = find_tests(repo, (a.file or a.symbol).split("::")[0].lstrip("./"), a.symbol or None)
@@ -508,6 +702,7 @@ def cli() -> int:
             return 0
         which = "a" if stage == "locator_a" else "b"
         sites = [s.strip() for s in re.split(r"[,;\n]", a.sites or a.symbol) if s.strip()][:3]
+        sites = [normalize(repo, s).strip() for s in sites]  # path::Name for the forms normalize rewrites; others as given
         if not sites:
             S.save(st)
             print("ERROR: give sites: 1 to 3 path::Name values separated by commas, as search printed them.")

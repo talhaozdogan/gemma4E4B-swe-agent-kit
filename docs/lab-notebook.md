@@ -1255,3 +1255,28 @@ scorer-like env differs). Decision: no change to the screening plan; keep public
   edit was recorded as cand_3, the final winner); einsumt-2 patchers asked read_symbol for names inside the one big
   function (jslice, chunk), which are not symbols (23 NOT FOUND). Per the manifest the line stops until the user
   decides. Outputs eval/results/E023-alternative/step1-run4/.
+- 2026-11-27 E023 alt-step1 v7 after Step 1 run 4 (user decisions: edit script B+C with edit_file dropped, the
+  counter fix, the reader fallback with all 9 rows). (1) Patchers no longer have the built-in edit_file; they edit
+  with patch-harness scripts/edit.py (args filepath, old_string, new_string): exact unique match -> EDIT MADE; 2+
+  places -> EDIT NOT MADE with each place and its line numbers; else one match with the L123: prefixes removed or
+  ignoring spacing -> made, new_string shifted to the file's indentation; else EDIT NOT MADE with the closest lines.
+  An edit identical to one made since the last reset, or to one that failed on unchanged file content, is not run
+  again; safe_reset clears that memory. Only an armed patcher can edit; edits do not count toward skill_calls (the
+  reserve gate), as edit_file did not; the harness counts both kinds of call alike. Patcher prompt: rule 3 and the
+  file_path note name edit.py (EDIT MADE / EDIT NOT MADE; the words avoid the report's APPLIED mark); the packet line
+  and eval_candidate's empty-diff FIX name edit.py; SKILL.md lists it. (2) Report counter: eval_candidate.py repeats
+  count as a loop only after 3 checks with no edit made between them; the registered rule is reported beside it
+  (runaway_preregistered); PASS uses the corrected count. On the real outputs: run 4 10 -> 8, run 3 8 -> 7. Info
+  fields: text_end_next_started, builtin_edit_file_calls (run 4: 117; run 5 should show 0). (3) nav.py read_symbol
+  answers every lookup with code or exact choices: a name or text in a file that is no def/class -> up to 3 places
+  with +-10 lines and the enclosing function, or a plain NOT FOUND and the outline; a file alone -> its outline as
+  copyable path::Name lines; a bare name -> its code if one def/class has it, the choices if several, else where
+  the word appears; path:/path:: prefixes dropped; no args -> what to send; dotted module names, 'Name in path.py'
+  and a def/class keyword rewritten to path::Name (write_packet accepts these too; bare names stay reading-only); a
+  line range with no file -> ask for it with Target A's file as the example. Checks: skill test 113/113 (51 new);
+  replay of runs 3-4 on the 6 tasks with local snapshots: 76 reader calls that worked give identical answers, 36 of
+  66 that failed now get code or choices (the rest: a file absent from the repo, 14, or names that do not exist);
+  all 67 edit_file calls that were ok are exact matches in edit.py, the one forgiving match lands on the right lines
+  (mpmath, L123: prefixes), 54 refusals now show places or closest lines. validate_bundle GO and official compile
+  OK for both bundles; cells 3 and 5 differ from v6. Not included (not decided): a "did you mean" file hint for
+  wrong paths (10 of 42 checkable refusals in run 4). Next: Step 1 run 5 on the same 9 tasks.

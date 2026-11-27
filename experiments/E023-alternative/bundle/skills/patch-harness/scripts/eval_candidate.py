@@ -215,7 +215,7 @@ def main() -> int:
     if not diff.strip():
         S.event(st, "fix", stage=stage, why="empty diff")
         S.save(st)
-        print("FIX: empty diff — make your edits with edit_file first, then call eval_candidate.py once.")
+        print("FIX: empty diff — make your edits with edit.py first, then call eval_candidate.py once.")
         return 0
     files = S.git("diff", "--name-only", "HEAD").stdout.split()
     prot = [f for f in files if S.PROTECTED.search(f)]

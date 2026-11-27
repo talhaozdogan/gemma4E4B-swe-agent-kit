@@ -313,7 +313,169 @@ def main():
     out = run(repo6, "code-nav", "nav.py", mode="write_packet", sites="calc/compat.py::Dialect.Generator.least_sql")
     check("packet for a nested-class method", out.startswith("PACKET WRITTEN (Target A)"), out)
     d6, _ = state(repo6)
-    for p in (repo.parent, repo2.parent, repo3.parent, repo4.parent, repo5.parent, repo6.parent, d, d2, d3, d4, d5, d6):
+
+    # Step 1 run 4 (2026-11-27, user): patchers edit through patch-harness edit.py (built-in edit_file dropped)
+    repo7 = make_repo()
+    ops = lambda: (repo7 / "calc" / "ops.py").read_text()
+    E = lambda **kw: run(repo7, "patch-harness", "edit.py", **kw)
+    run(repo7, "patch-harness", "enter_locator_a.py")
+    out = E(filepath="calc/ops.py", old_string="LIMIT = 10", new_string="LIMIT = 11")
+    check("edit.py refused outside a patcher stage", out.startswith("ERROR: edit.py is for the patcher stages only")
+          and "LIMIT = 10" in ops(), out)
+    run(repo7, "code-nav", "nav.py", mode="search", query=issue)
+    run(repo7, "code-nav", "nav.py", mode="write_packet", sites="calc/ops.py::safe_div")
+    out = run(repo7, "patch-harness", "enter_patcher_1.py")
+    check("patcher packet names edit.py", "scripts/edit.py (args filepath, old_string, new_string" in out, out)
+    d7, st7 = state(repo7)
+    calls0 = st7["skill_calls"]
+    fix1 = dict(filepath="calc/ops.py", old_string="    return a / b\n", new_string="    if b == 0:\n        return None\n    return a / b\n")
+    out = E(**fix1)
+    check("exact unique match -> EDIT MADE", out.startswith("EDIT MADE: calc/ops.py lines 8-10") and "if b == 0:" in ops(), out)
+    _, st7 = state(repo7)
+    check("edits do not count toward skill_calls (as edit_file did not)", st7["skill_calls"] == calls0 and
+          any(e["kind"] == "edit" and e.get("how") == "exact" for e in st7["events"]), str(st7["skill_calls"]))
+    out = E(**fix1)  # steputils-3 patcher_6: new_string contains old_string, so a resend applied it twice
+    check("identical edit after EDIT MADE -> not run again, no doubled code", out.startswith(
+        "EDIT NOT MADE: this exact edit was already made") and ops().count("if b == 0:") == 1, out)
+    out = E(filepath="calc/ops.py", old_string="self.n", new_string="self.m")
+    check("2+ places -> EDIT NOT MADE with each place", out.startswith("EDIT NOT MADE: old_string occurs 2 times") and
+          "at lines 21, 24" in out and "L21:" in out and "self.m" not in ops(), out)
+    out = E(filepath="calc/ops.py", old_string="L13: def scale(values, factor):\nL14:     return [v * factor for v in values]",
+            new_string="L13: def scale(values, factor):\nL14:     return [v * factor for v in list(values)]")
+    check("L123: prefixes copied -> made without them", out.startswith("EDIT MADE") and "without the L123: prefixes" in out
+          and "for v in list(values)]" in ops() and "L14:" not in ops(), out)
+    out = E(filepath="calc/ops.py", old_string="def to_km(self):\nreturn self.n / 1000",
+            new_string="def to_km(self):\n    return self.n / 1000.0")
+    check("wrong indentation -> one match ignoring spacing, new_string shifted to the file's indent",
+          out.startswith("EDIT MADE") and "ignoring spacing" in out and
+          "    def to_km(self):\n        return self.n / 1000.0\n" in ops(), out + ops()[-120:])
+    nf = dict(filepath="calc/ops.py", old_string="    return a // b", new_string="    return a / b if b else None")
+    out = E(**nf)
+    check("not found -> EDIT NOT MADE with the closest lines", out.startswith("EDIT NOT MADE: old_string is not in "
+          "calc/ops.py") and "L10:     return a / b" in out, out)
+    out = E(**nf)
+    check("identical failed edit, file unchanged -> 'already failed', closest lines again",
+          out.startswith("EDIT NOT MADE: this exact edit already failed") and "L10:     return a / b" in out, out)
+    later = dict(filepath="calc/ops.py", old_string="LIMIT = 12", new_string="LIMIT = 13")
+    out = E(**later)
+    E(filepath="calc/ops.py", old_string="LIMIT = 10", new_string="LIMIT = 12")
+    out = E(**later)
+    check("a failed edit runs again once its file changed", out.startswith("EDIT MADE") and "LIMIT = 13" in ops(), out)
+    out = E(filepath="calc/nope.py", old_string="x", new_string="y")
+    check("missing file -> EDIT NOT MADE, no file", out.startswith("EDIT NOT MADE: there is no file calc/nope.py"), out)
+    out = E(filepath="calc/ops.py", old_string="LIMIT = 13")
+    check("missing args -> which ones", "missing: new_string" in out, out)
+    out = E(filepath=str(repo7 / "calc" / "fmt.py"), old_string="    r = safe_div(a, b)\n", new_string="-- placeholder\n")
+    check("absolute path and a value starting with '-'", out.startswith("EDIT MADE: calc/fmt.py") and
+          "-- placeholder" in (repo7 / "calc" / "fmt.py").read_text(), out)
+    out = E(filepath="calc/ops.py", old_string="import math\n", new_string="")
+    check("empty new_string deletes", "removed at line 1" in out and "import math" not in ops(), out)
+    out = run(repo7, "patch-harness", "eval_candidate.py")
+    check("eval FIX undoes the edits (fmt.py broken)", out.startswith("FIX:") and "calc/fmt.py" in out and
+          "LIMIT = 10" in ops(), out)
+    out = E(**fix1)
+    check("the reset clears the memory: the same edit can be made again", out.startswith("EDIT MADE") and
+          ops().count("if b == 0:") == 1, out)
+    out = run(repo7, "patch-harness", "eval_candidate.py")
+    check("eval_candidate records the edit.py edit", out.startswith("RECORDED cand_1") and "tests 2/2" in out, out)
+    out = E(filepath="calc/ops.py", old_string="LIMIT = 10", new_string="LIMIT = 11")
+    check("edit after RECORDED -> STAGE_COMPLETE", out.startswith("STAGE_COMPLETE"), out)
+    run(repo7, "patch-harness", "enter_finalizer.py")
+    out = E(filepath="calc/ops.py", old_string="LIMIT = 10", new_string="LIMIT = 11")
+    check("finalizer cannot edit", out.startswith("ERROR: edit.py is for the patcher stages only") and "LIMIT = 10" in ops(), out)
+    run(repo7, "patch-harness", "select_best.py")
+    out = E(filepath="calc/ops.py", old_string="LIMIT = 10", new_string="LIMIT = 11")
+    check("edit after the FINAL lock -> FINAL_LOCKED", out.startswith("FINAL_LOCKED") and "LIMIT = 10" in ops(), out)
+
+    # Step 1 run 4 (2026-11-27, user): read_symbol answers every lookup with code or exact choices
+    repo8 = make_repo()
+    (repo8 / "calc" / "long.py").write_text(
+        "def combine(items, chunk=2):\n    total = 0\n    for jslice in range(0, len(items), chunk):\n"
+        "        part = items[jslice:jslice + chunk]\n        if len(part) > 1:\n            total += sum(part)\n"
+        "    return total\n")
+    (repo8 / "calc" / "more.py").write_text("def scale(values):\n    return values\n")
+    subprocess.run(["git", "add", "-A"], cwd=repo8)
+    subprocess.run(["git", "-c", "user.email=t@t", "-c", "user.name=t", "commit", "-qm", "long"], cwd=repo8)
+    R = lambda **kw: run(repo8, "code-nav", "nav.py", **kw)
+    run(repo8, "patch-harness", "enter_locator_a.py")
+    R(mode="search", query=issue)
+    out = R(mode="write_packet", sites="def safe_div in calc/ops.py")
+    check("write_packet takes 'def Name in path' and stores path::Name", out.startswith(
+        "PACKET WRITTEN (Target A): calc/ops.py::safe_div"), out)
+    run(repo8, "patch-harness", "enter_locator_b.py")
+    out = R(mode="write_packet", sites="calc.fmt.ratio_text")
+    check("write_packet takes a dotted module name", out.startswith("PACKET WRITTEN (Target B): calc/fmt.py::ratio_text"), out)
+    run(repo8, "patch-harness", "enter_patcher_1.py")
+    out = R(mode="read_symbol", symbol="calc/long.py:jslice")
+    check("row 1: a local name -> its places with the enclosing function", out.startswith(
+        "'jslice' is not a function or class in calc/long.py; it appears on lines 3, 4") and
+        "inside calc/long.py::combine [1:7]" in out and "L4:         part = items[jslice:jslice + chunk]" in out, out)
+    out = R(mode="read_symbol", symbol="calc/long.py:if len(part) > 1")
+    check("row 1: code text -> its place", "appears on line 5" in out and "L5:" in out, out)
+    out = R(mode="read_symbol", symbol="calc/long.py:dim")
+    check("row 1: absent word -> plain NOT FOUND and the outline", out.startswith(
+        "NOT FOUND: 'dim' does not appear in calc/long.py") and "calc/long.py::combine [1:7]" in out, out)
+    out = R(mode="read_symbol", symbol="calc/ops.py:def")
+    check("a lone keyword after the path -> the outline", out.startswith("calc/ops.py is a file (22 lines)"), out)
+    out = R(mode="read_symbol", symbol="calc/ops.py")
+    check("row 2: file only -> outline with copyable sites and a range example", "calc/ops.py::safe_div [6:8]" in out and
+          "calc/ops.py::Meter.to_km [21:22]" in out and "For example: symbol calc/ops.py::safe_div, or calc/ops.py:6:8" in out, out)
+    out = R(mode="read_symbol", symbol="ratio_text")
+    check("row 3: bare name, one match -> its code", out.startswith("ratio_text is calc/fmt.py::ratio_text") and
+          "def ratio_text" in out, out)
+    out = R(mode="read_symbol", symbol="to_km")
+    check("row 3: bare method name -> Class.method", out.startswith("to_km is calc/ops.py::Meter.to_km"), out)
+    out = R(mode="read_symbol", symbol="Meter.to_km")
+    check("row 3: Class.method without a file", out.startswith("Meter.to_km is calc/ops.py::Meter.to_km"), out)
+    out = R(mode="read_symbol", symbol="scale")
+    check("row 3: several matches -> the choices", out.startswith("SEVERAL: scale names 2") and
+          "calc/more.py::scale" in out and "calc/ops.py::scale" in out, out)
+    out = R(mode="read_symbol", symbol="LIMIT")
+    check("row 3: a word, no function -> where it appears", out.startswith("LIMIT is not a function or class name") and
+          "L3: LIMIT = 10" in out, out)
+    out = R(mode="read_symbol", symbol="zzz_nothing")
+    check("row 3: nothing at all -> NOT FOUND", out.startswith("NOT FOUND: zzz_nothing"), out)
+    for sym in ("path::calc/ops.py::safe_div", "path:calc/ops.py:safe_div", "PATH: calc/ops.py::safe_div"):
+        out = R(mode="read_symbol", symbol=sym)
+        check(f"row 4: literal path prefix ({sym})", "calc/ops.py lines 6-8" in out, out)
+    out = R(mode="read_symbol", symbol="path::ratio_text")
+    check("row 4: path:: before a bare name", out.startswith("ratio_text is calc/fmt.py::ratio_text"), out)
+    out = R()
+    check("row 5: no args -> what to send, not 'No match'", out.startswith("NO USABLE ARGS") and
+          "calc/ops.py::safe_div" in out and "No match" not in out, out)
+    out = R(mode="read_symbol", symbol="calc.ops.safe_div")
+    check("row 6: dotted module.name", "calc/ops.py lines 6-8" in out, out)
+    out = R(mode="read_symbol", symbol="calc.ops.Meter.to_km")
+    check("row 6: dotted module.Class.method", "calc/ops.py lines 21-22" in out, out)
+    out = R(mode="read_symbol", symbol="calc.ops")
+    check("row 6: dotted module alone -> outline", out.startswith("calc/ops.py is a file"), out)
+    out = R(mode="read_symbol", symbol="safe_div in calc/ops.py")
+    check("row 7: 'Name in path.py'", "calc/ops.py lines 6-8" in out, out)
+    out = R(mode="read_symbol", symbol="def to_km in calc/ops.py")
+    check("row 7: 'def Name in path.py'", "calc/ops.py lines 21-22" in out, out)
+    out = R(mode="read_symbol", symbol="100:110")
+    check("row 8: a line range without a file -> ask for it, Target A's file as the example",
+          out.startswith("NOT FOUND: the line range 100:110 needs its file") and "calc/ops.py:100:110" in out, out)
+    out = R(start="100:110")
+    check("row 8: the range sent as start", out.startswith("NOT FOUND: the line range 100:110 needs its file"), out)
+    out = R(symbol="calc/ops.py", start="6", end="8")
+    check("row 8: start and end with a file -> those lines", "calc/ops.py lines 6-8" in out, out)
+    out = R(mode="read_symbol", symbol="calc/ops.py:def safe_div")
+    check("row 9: def keyword after the path", "calc/ops.py lines 6-8" in out, out)
+    out = R(mode="read_symbol", symbol="def ratio_text")
+    check("row 9: def keyword, no file", out.startswith("ratio_text is calc/fmt.py::ratio_text"), out)
+    d8, _ = state(repo8)
+    repo9 = make_repo()  # write_packet: bare names stay reading-only; the rewritten forms are accepted
+    run(repo9, "patch-harness", "enter_locator_a.py")
+    out = run(repo9, "code-nav", "nav.py", mode="write_packet", sites="safe_div")
+    _, st9 = state(repo9)
+    check("write_packet with a bare name -> still NOT FOUND, no packet", out.startswith("NOT FOUND") and
+          not st9["targets"].get("a"), out)
+    out = run(repo9, "code-nav", "nav.py", mode="write_packet", sites="path::calc/ops.py::def safe_div")
+    check("write_packet with path:: and def -> path::Name", out.startswith("PACKET WRITTEN (Target A): calc/ops.py::safe_div"), out)
+    d9, _ = state(repo9)
+    for p in (repo.parent, repo2.parent, repo3.parent, repo4.parent, repo5.parent, repo6.parent, repo7.parent, repo8.parent,
+              repo9.parent, d, d2, d3, d4, d5, d6, d7, d8, d9):
         shutil.rmtree(p, ignore_errors=True)
     print("ALL OK" if not FAILED else f"{len(FAILED)} FAILED: {FAILED}")
     return 1 if FAILED else 0

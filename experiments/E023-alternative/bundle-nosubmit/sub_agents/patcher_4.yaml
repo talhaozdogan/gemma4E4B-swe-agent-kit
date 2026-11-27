@@ -3,8 +3,6 @@ model: gemma-4-e4b-it-qat-w4a16-ct
 description: Records one candidate fix (Target B, repair or explore).
 instruction: !include ../prompts/patcher_4.md
 include_contents: none
-tools:
-  - edit_file
 skills:
   - skills/patch-harness
   - skills/code-nav

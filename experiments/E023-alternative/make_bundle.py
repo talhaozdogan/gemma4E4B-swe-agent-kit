@@ -32,7 +32,8 @@ FOCUS = {
     "patcher_5": "Target A, a fresh independent attempt: earlier candidates are not shown; solve it your own way.",
     "patcher_6": "Target B, a fresh independent attempt: earlier candidates are not shown; solve it your own way.",
 }
-TOOLS = {"locator_a": [], "locator_b": [], "finalizer": ["submit_patch"]} | {f"patcher_{i}": ["edit_file"] for i in range(1, 7)}
+# patchers edit through patch-harness scripts/edit.py, not the built-in edit_file (user, 2026-11-27, after Step 1 run 4)
+TOOLS = {"locator_a": [], "locator_b": [], "finalizer": ["submit_patch"]} | {f"patcher_{i}": [] for i in range(1, 7)}
 SKILLS = {"locator_a": ["patch-harness", "code-nav"], "locator_b": ["patch-harness", "code-nav"],
           "finalizer": ["patch-harness"]} | {f"patcher_{i}": ["patch-harness", "code-nav"] for i in range(1, 7)}
 DESC = {"locator_a": "Finds the code to change and writes the Target A packet.",
@@ -105,8 +106,8 @@ def build(out: Path, nosubmit: bool) -> None:
     ph = out / "skills" / "patch-harness" / "scripts"
     ph.mkdir(parents=True)
     shutil.copy(SRC / "alt_state.py", ph / "alt_state.py")
-    for f in ("eval_candidate.py", "select_best.py", "nav.py"):  # nav.py here too: Step 1 patchers called it under
-        shutil.copy(SRC / f, ph / f)                          # skill_name patch-harness 35 times (SCRIPT_NOT_FOUND)
+    for f in ("eval_candidate.py", "select_best.py", "nav.py", "edit.py"):  # nav.py here too: Step 1 patchers called
+        shutil.copy(SRC / f, ph / f)                     # it under skill_name patch-harness 35 times (SCRIPT_NOT_FOUND)
     shutil.copy(ROOT / "agent/skills/localize/scripts/localize.py", ph / "localize.py")
     stub = ("#!/usr/bin/env python3\nimport os\nimport sys\n\nsys.path.insert(0, os.path.join(os.getcwd(), \"scripts\"))\n"
             "sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))\nimport alt_state  # noqa: E402\n\n")
@@ -115,10 +116,13 @@ def build(out: Path, nosubmit: bool) -> None:
     for letter in "abcdef":
         (ph / f"choose_{letter}.py").write_text(stub + f'alt_state.choose("{letter.upper()}")\n')
     (out / "skills" / "patch-harness" / "SKILL.md").write_text(skill_md(
-        "patch-harness", "Stage entry, candidate recording and final selection for the staged pipeline. Every "
-        "script takes no args.",
-        "Call run_skill_script with skill_name patch-harness and one of these file_path values, with no args:\n"
+        "patch-harness", "Stage entry, code edits, candidate recording and final selection for the staged pipeline. "
+        "Only edit.py and nav.py take args.",
+        "Call run_skill_script with skill_name patch-harness and one of these file_path values (no args unless "
+        "listed):\n"
         "- scripts/enter_<stage>.py: the first call of every stage (prints its packet).\n"
+        "- scripts/edit.py: patchers, one code edit, args filepath (path from the repository root), old_string (copied "
+        "from the code without the L123: prefixes) and new_string -> EDIT MADE, or EDIT NOT MADE and why.\n"
         "- scripts/eval_candidate.py: patchers, once after all edits (prints RECORDED or FIX).\n"
         "- scripts/select_best.py: the finalizer (prints APPLIED or TIE with options).\n"
         "- scripts/choose_a.py to scripts/choose_f.py: the finalizer, to pick a tied option.\n"
