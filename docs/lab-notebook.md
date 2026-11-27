@@ -1236,3 +1236,22 @@ scorer-like env differs). Decision: no change to the screening plan; keep public
   write_packet and find_tests, so test selection can change for affected files; Step 2's numbers were measured with
   the old index (the ranking itself is unchanged). Only cell 3 differs from v5. Skill test 62/62 (the 7 new checks
   fail on v5); validate_bundle GO and official compile OK for both bundles. Next: Step 1 run 4 on the same 9 tasks.
+- 2026-11-27 E023 Step 1 run 4 (same 9 tasks, alt-step1 v6, Colab 1xL4, scale 2.5): STOP RULE FAIL as
+  pre-registered (10 runaway stages by the whole-arguments signature, run 3: 8; 3 unclean ends, run 3: 4). Mechanics
+  pass as in run 3: restart and FINAL lock 3/3, graded patch == winner 6/6, 0 empty patches with candidates, 0
+  corruption, isolation and memory 132/132, all 6 main tasks submitted, no stage over 15 calls; 1/6 main resolved
+  (sqlglot-4563) and 1/3 no-submit (add-trailing-comma-178), not a score. The runaways (runaway-classes.txt): an
+  identical failing edit_file resent 3-4 times (7 stages), an identical edit_file resent after ok (1, steputils-3
+  patcher_6: new_string contains old_string, so it applies twice), eval_candidate 3-4 times with different edits
+  between, the designed FIX repair path (2); identical code-nav calls 3 -> 0. Over all stages, identical edit_file
+  resends after an error 13 -> 19 (117 edit calls, 65 errors), so (c) did not reduce them. Unclean ends: 2 are the
+  stage running when the cap stopped a no-submit probe task; 1 real, einsumt-2 patcher_3 ended with "I am unable to
+  locate..." text (as in run 3). (a) never fired (no bare-path write_packet this run). (b): SCRIPT_NOT_FOUND 18 -> 7
+  (5 in dspy-8053 patcher_6, which put the repo file in file_path; 2 in locator_b, whose prompt (b) did not touch);
+  11 of 140 code-nav calls now put a literal "path:" prefix in the symbol (run 3: 0), e.g. path::einsumt. v6 index:
+  search sites named only as line ranges 6 -> 0; match.py sites now path::Name. Tool calls after a stop signal
+  47 -> 28, main arm 5 -> 0 (all 28 are FINAL_LOCKED restarts in the probe build). Found, not changed: einsumt-2
+  patcher_4 and patcher_6 never called their enter script, so they ran under the previous stage's arm (patcher_4's
+  edit was recorded as cand_3, the final winner); einsumt-2 patchers asked read_symbol for names inside the one big
+  function (jslice, chunk), which are not symbols (23 NOT FOUND). Per the manifest the line stops until the user
+  decides. Outputs eval/results/E023-alternative/step1-run4/.
