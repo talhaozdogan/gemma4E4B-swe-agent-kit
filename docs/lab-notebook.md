@@ -1280,3 +1280,21 @@ scorer-like env differs). Decision: no change to the screening plan; keep public
   (mpmath, L123: prefixes), 54 refusals now show places or closest lines. validate_bundle GO and official compile
   OK for both bundles; cells 3 and 5 differ from v6. Not included (not decided): a "did you mean" file hint for
   wrong paths (10 of 42 checkable refusals in run 4). Next: Step 1 run 5 on the same 9 tasks.
+- 2026-11-27 E023 Step 1 run 5 (same 9 tasks, alt-step1 v7, Colab 1xL4, scale 2.5): STOP RULE FAIL: runaway 8
+  (registered rule also 8; run 4 10/8), unclean ends 5 (run 4 3). Mechanics all pass: restart and FINAL lock 3/3,
+  patch kept 3/3, main patch = winner 6/6, isolation and memory 132/132, no corruption, built-in edit_file calls 0.
+  Resolved 2/6 main (einsumt-2, sqlglot-4563) and 0/3 no-submit, not a score. Runaways (runaway-classes.txt): live
+  stages 5: edit text occurs twice and Gemma resends the same one-line old_string instead of adding a line (2:
+  mpmath-785 patcher_2 with 16 calls; add-trailing-comma-178 patcher_1, which recovered and recorded); enter script
+  misspelled enter_patcher6.py 3x (einsumt-2 patcher_6); write_packet given a bare file path 4x at temperature 0, no
+  Target A (sqlglot-4563 locator_a); own enter script 3x then edit calls in a shape the harness rejects
+  (add-trailing-comma-178 patcher_5). Probe-only 3: two restart stages after FINAL_LOCKED repeating a garbled edit
+  call 4x, and the probe finalizer re-calling enter after TIE. Unclean: 3 real (einsumt-2 patcher_4 gave up after
+  its code-nav args were sent as one text string; sqlglot-4563 locator_a and locator_b text replies), 2 cap cuts in
+  the probe arm. Edits, edit_file (run 4) -> edit.py: made 52 -> 52, refused 65 -> 32, identical resends 21 -> 14
+  (12 blocked), runaway stages from edit repeats 8 -> 2; 4 forgiving matches, all on the intended lines (one gave
+  einsumt-2's winning cand_4). New cost: 19 of 105 live edit attempts (18%) never reached edit.py because the
+  harness rejected the call shape (skill_name/file_path inside args, or args as one text string), edit_file 0; all
+  calls rejected by the harness in live stages 7 -> 36. Reader: nav NOT FOUND 42 -> 15. Found, not changed:
+  einsumt-2 patcher_5 again skipped its enter script and recorded under patcher_4's arm (that cand_4 won). Per the
+  manifest the line stops until the user decides. Outputs eval/results/E023-alternative/step1-run5/.
