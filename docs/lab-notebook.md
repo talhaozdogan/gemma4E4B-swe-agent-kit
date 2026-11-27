@@ -1358,3 +1358,12 @@ scorer-like env differs). Decision: no change to the screening plan; keep public
 - 2026-11-27 E023 decision (user): Step 1 is closed for now at alt-step1 v9 (run 7: runaway 2, unclean 5, mechanics
   pass), accepted as is despite the strict stop rule. Step 4 (A/B against E019) is NOT started; the line waits for
   the user's next decision.
+- 2026-11-27 E023 Step 3 input check (no runs): old graded E4B patches on disk, pool and dev only (eval runs keep
+  no patches): 1,267 distinct (pool 865: 193 solved / 672 failed, 332 tasks; dev 402: 34 solved, 31 tasks); 3 touch
+  test files. The choice between patches matters only in 123 tasks (117 pool, 6 dev) that have both a solved and a
+  failed patch, 3.6 patches each on average; in 113 of them every solved patch comes from a teacher-hint run. On
+  those 123, picking the smallest change solves 49 (40%), a random pick 45.4 (37%), a perfect pick 123. Known
+  correct fix and its tests exist for every pool and dev task (patch, test_patch). Not built: a way for locator_a
+  to write the test file (it has no file-writing tool), validate_tests.py, the calibration notebook. Earlier sign:
+  E009 asked single-agent E4B to write a reproduction script first; it did so in 2 of 31 dev tasks.
+  Scripts: scratchpad patch_inventory.py, smallest_diff.py (not kept in the repo).
