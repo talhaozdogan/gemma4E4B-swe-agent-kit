@@ -1311,3 +1311,19 @@ scorer-like env differs). Decision: no change to the screening plan; keep public
   bodies (loaded once per run), script replies. Checks: skill test 113/113, validate_bundle GO and official compile
   OK for both bundles; only cell 3 differs from v7. Next: Step 1 run 6 on the same 9 tasks; watch rejected calls
   in live stages (run 5: 36, of them 19 of 105 edit attempts).
+- 2026-11-27 E023 Step 1 run 6 (same 9 tasks, alt-step1 v8, Colab 1xL4, scale 2.5): STOP RULE FAIL: runaway 11
+  (registered rule 13; run 5 8/8), unclean ends 58 (21 in live stages, 37 in probe restart stages; run 5 5, 3
+  real). Mechanics pass: restart and FINAL lock 3/3, main patch = winner 4/4, isolation and memory 177/177, no
+  corruption, edit_file 0. Resolved 1/6 main (sqlglot-4563; einsumt-2 lost) and 0/3 no-submit, not a score;
+  candidates recorded 45 -> 24. What v8 fixed: args sent as one text 23 -> 0, reader calls rejected 16 -> 0. New,
+  caused by the written-out layout (run 5: 0): 15 of 56 live patcher stages wrote their FIRST call (the enter
+  script, no args) as plain text in the instructions' indented layout (14 start Gemma's own call marker, then the
+  indented field lines; 1 without the marker); the server cannot read that as a call, so the stage ended at once
+  with nothing: mpmath-785 patcher_2-6, billiard-372 all six, einsumt-2 patcher_5-6, sqlglot-4941 patcher_6,
+  add-trailing-comma-178 patcher_4; same in most billiard probe restarts. Edit attempts rejected for shape 19/105 ->
+  33/97: 25 with the end mark of old_string replaced by a backtick, so the rest of the call fell inside
+  old_string (two tasks: dspy-8053 four stages 20, add-trailing-comma-178 patcher_1 5; run 5 1 live), 8 with
+  skill_name/file_path inside args or skill_name missing. Runaways (all live): broken-end edit repeated 5, the same
+  edit re-sent after FIX 2 (traitlets-724 patcher_3, einsumt-2 patcher_3), repository file as file_path 4x 1
+  (einsumt-2 patcher_2), failing or blocked edit repeats 3. Nothing changed; the line stops until the user
+  decides. Outputs eval/results/E023-alternative/step1-run6/ (stage-calls.txt, shape-classes.txt).
