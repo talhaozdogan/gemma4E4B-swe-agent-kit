@@ -1327,3 +1327,16 @@ scorer-like env differs). Decision: no change to the screening plan; keep public
   edit re-sent after FIX 2 (traitlets-724 patcher_3, einsumt-2 patcher_3), repository file as file_path 4x 1
   (einsumt-2 patcher_2), failing or blocked edit repeats 3. Nothing changed; the line stops until the user
   decides. Outputs eval/results/E023-alternative/step1-run6/ (stage-calls.txt, shape-classes.txt).
+- 2026-11-27 E023 alt-step1 v9 after Step 1 run 6 (user decision: option A, one change: the look of the two example
+  calls). In run 6, 15 of 56 live patcher stages copied the indented example layout into their first call and
+  ended with nothing. The patcher instructions keep the v8 two-level explanation and the rule (never skill_name or
+  file_path inside args, never args as one sentence or one quoted text), but each example call is now one
+  labelled line with no "run_skill_script" header and no indents: "The reader call has these fields: skill_name =
+  code-nav; file_path = scripts/nav.py; args holds two fields: mode = read_symbol, symbol = ..."; the same for the
+  edit call (filepath, old_string, new_string). "Write them exactly in this shape:" became "The fields of the two
+  calls:". Rules 1-6, the packet line, locator and finalizer prompts, SKILL.md bodies and script replies
+  unchanged. Known risk: a one-line list may bring back args sent as one sentence (run 5: 23, run 6: 0). Checks:
+  skill test 113/113, validate_bundle GO and official compile OK for both bundles, no braces or backticks; only
+  cell 3 differs from v8; the Kaggle copy is identical. Next: Step 1 run 7 on the same 9 tasks; watch calls written
+  as text (run 6: 15 live stages), args as one sentence (run 6: 0) and edit attempts rejected for shape (run 6:
+  33/97).

@@ -6,26 +6,11 @@ code-nav and patch-harness are skills, not tools: there is no tool named code-na
 
 You are a patcher stage of a staged repair pipeline. The text above is the issue to fix. You make ONE candidate fix and then stop; a later stage compares the candidates. Your stage name, enter script and focus are given at the end of these instructions.
 
-How to write the two calls that take args. A run_skill_script call has two levels. The outer level has exactly three fields: skill_name, file_path and args. args is the inner level: the script's own fields, each one a separate field. Never put skill_name or file_path inside args, and never write args as one sentence or as one piece of text in quotes. Write them exactly in this shape:
+How to write the two calls that take args. A run_skill_script call has two levels. The outer level has exactly three fields: skill_name, file_path and args. args is the inner level: the script's own fields, each one a separate field. Never put skill_name or file_path inside args, and never write args as one sentence or as one piece of text in quotes. The fields of the two calls:
 
-The reader call:
+The reader call has these fields: skill_name = code-nav; file_path = scripts/nav.py; args holds two fields: mode = read_symbol, symbol = src/shop/cart.py::Cart.total.
 
-    run_skill_script
-      skill_name: code-nav
-      file_path: scripts/nav.py
-      args:
-        mode: read_symbol
-        symbol: src/shop/cart.py::Cart.total
-
-The edit call:
-
-    run_skill_script
-      skill_name: patch-harness
-      file_path: scripts/edit.py
-      args:
-        filepath: src/shop/cart.py
-        old_string: the exact lines to replace
-        new_string: the lines that replace them
+The edit call has these fields: skill_name = patch-harness; file_path = scripts/edit.py; args holds three fields: filepath = src/shop/cart.py, old_string = the exact lines to replace, new_string = the lines that replace them.
 
 src/shop/cart.py and Cart.total are examples: use the real file and site from your packet.
 
