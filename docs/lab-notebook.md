@@ -1340,3 +1340,18 @@ scorer-like env differs). Decision: no change to the screening plan; keep public
   cell 3 differs from v8; the Kaggle copy is identical. Next: Step 1 run 7 on the same 9 tasks; watch calls written
   as text (run 6: 15 live stages), args as one sentence (run 6: 0) and edit attempts rejected for shape (run 6:
   33/97).
+- 2026-11-27 E023 Step 1 run 7 (same 9 tasks, alt-step1 v9, Colab 1xL4, scale 2.5): STOP RULE FAIL by the letter:
+  runaway 2 (registered rule 5; run 6 11/13, run 5 8/8), unclean ends 5 (run 6 58, run 5 5). Mechanics pass:
+  restart and FINAL lock 3/3, patch kept 3/3, main patch = winner 6/6, isolation and memory 130/130, no
+  corruption, edit_file 0. Candidates recorded 46 (run 5 45, run 6 24); edits made 58 (52, 33); resolved 1/6 main
+  (sqlglot-4563) and 0/3 no-submit, not a score. v9 effect: calls written as text in the example layout 15 -> 0;
+  args sent as one sentence stays 0 (run 5 23); all calls rejected for shape in live stages 36 (run 5) / 34 (run 6)
+  -> 16; edit attempts rejected 19/105 / 33/97 -> 13/86; broken string end 25 -> 0 (not targeted). Left: the
+  two-level habit (skill_name and file_path inside args) in 13 edit attempts, 3 stages of 2 tasks; both runaways
+  are this (add-trailing-comma-178 patcher_6, steputils-3 patcher_4). Unclean: 2 real (dspy-8053 patcher_5 replied
+  with an empty code fence right after its packet; steputils-3 locator_b re-called its enter script with an
+  invented arg, then wrote the site as text, so no Target B), 2 stages cut by the harness's conversation summary
+  step (the scorer's ADK compaction, token_threshold 14,336, docs/facts.md; both had already recorded their
+  candidate, nothing lost; runs 5 and 6 had 1 and 2 such cuts), 1 cap cut in the probe arm. The 3 extra registered
+  runaways are FIX loops with edits between. Nothing changed; the line stops until the user decides. Outputs
+  eval/results/E023-alternative/step1-run7/.
