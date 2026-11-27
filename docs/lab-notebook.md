@@ -1355,3 +1355,6 @@ scorer-like env differs). Decision: no change to the screening plan; keep public
   candidate, nothing lost; runs 5 and 6 had 1 and 2 such cuts), 1 cap cut in the probe arm. The 3 extra registered
   runaways are FIX loops with edits between. Nothing changed; the line stops until the user decides. Outputs
   eval/results/E023-alternative/step1-run7/.
+- 2026-11-27 E023 decision (user): Step 1 is closed for now at alt-step1 v9 (run 7: runaway 2, unclean 5, mechanics
+  pass), accepted as is despite the strict stop rule. Step 4 (A/B against E019) is NOT started; the line waits for
+  the user's next decision.
