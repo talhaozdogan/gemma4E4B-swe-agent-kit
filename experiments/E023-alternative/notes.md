@@ -42,3 +42,28 @@ penalty counts edits outside the localized symbols, the 72-call reserve counts s
 - Step 1 (mechanics probe, base E4B): Colab notebook alt-step1 (main bundle + bundle-nosubmit).
 - Steps 3 and 4 are built only after Step 1 passes (the spec's own order).
 - Model-free regression test of the skills: `experiments/E023-alternative/test_skills.py` (31 checks).
+
+## Step 3a: can E4B write a useful test? (user, 2026-11-27; replaces the spec's Step 3 on old patches)
+
+The user does not trust the old graded patches (in 113 of the 123 tasks where the choice matters, every solved patch
+came from a teacher-hint run), so the test oracle is checked in two stages instead:
+
+1. Step 3a (this probe, no patchers): bundle-testprobe runs locator_a then the finalizer on N = 80 pool tasks (packs
+   y-s1..s3, z-s1..s3; seeded pick; not the 9 Step 1 tasks; unique fingerprints). locator_a writes its packet, then
+   a test file with the built-in write_file (filepath issue_test.py: write_file only writes inside the project) and
+   calls save_test.py, which moves it to the state dir, checks it parses and has test functions (2 tries), and
+   restores the project. Probe only: probe_check.py then runs the test on the original code and with the task's
+   official fix, inside the task's own sandbox, and keeps the outcomes; the model never sees them.
+   A test catches the bug when it fails on the original code and passes with the official fix.
+   Pass marks, written before the run (proposed by Claude, the user may change them before reading results):
+   coverage (tasks with at least one catching test, over all probe tasks) >= 25%, and pickiness (tests that fail on
+   the original code and still fail with the official fix, over all tests that fail on the original code) <= 20%.
+   Fail -> the test-writing feature is dropped here, before any patcher GPU time.
+2. Only if 3a passes: Step 4 keeps the test (locator_a writes it, nothing uses it during the run); after the run the
+   notebook applies each saved candidate and runs the test outside the 5-minute clock, and compares "pick by the
+   test" with "smallest change" on pool and dev tasks (not eval). The "clear difference" rule is fixed before Step 4.
+
+Code: src/save_test.py, src/probe_check.py, src/prompts/locator_a_test.md (replaces locator_a step 6 in the probe),
+alt_state.TEST_WRITE (False in bundle/ and bundle-nosubmit/, behaviour unchanged), nav.py write_packet keeps
+locator_a open for the test when TEST_WRITE is on. Notebook: kaggle/colab/alt_step3a_build.py -> alt-step3a cells,
+output dataset ozdogant/alt-step3a-out. Skill test 125/125 (12 new probe checks).

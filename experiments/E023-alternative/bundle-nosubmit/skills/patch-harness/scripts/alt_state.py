@@ -29,6 +29,10 @@ OUT_CAP = 4500  # harness output limit is 5,000 characters
 # Where the per-task state dirs live. Empty (the scorer bundle): the sandbox temp dir. The Colab probe writes a fixed
 # folder into its copy, because the subprocess sandbox deletes its tmp dir when the task ends (Step 1 run 1 lost them).
 STATE_ROOT = ""
+# Test writing (E023 Step 3a, user 2026-11-27): locator_a also writes issue_test.py with the built-in write_file and
+# calls save_test.py, which moves it into the state dir. Off in the pipeline bundles; make_bundle turns it on in the
+# test probe build (bundle-testprobe).
+TEST_WRITE = False
 PROTECTED = re.compile(r"(^|/)(tests?|testing)/|(^|/)test_[^/]*\.py$|_test\.py$|(^|/)conftest\.py$|(^|/)pytest\.ini$")
 
 

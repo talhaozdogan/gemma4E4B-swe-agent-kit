@@ -5,6 +5,10 @@ scripts and the option scripts). `python experiments/E023-alternative/make_bundl
   bundle/            the spec as written (Steps 1-4: base E4B, no adapters; test-oracle off until Step 3 passes)
   bundle-nosubmit/   Step 1 probe only: the finalizer has no submit_patch and is told to stop after select_best, so
                      the harness's continuation nudges restart the SequentialAgent (tests the FINAL lock)
+  bundle-testprobe/  Step 3a probe only (user, 2026-11-27): locator_a then the finalizer; locator_a also writes a
+                     test for the issue with the built-in write_file and saves it with save_test.py (TEST_WRITE on);
+                     the notebook adds probe_gold.json, so probe_check.py runs the test on the original code and with
+                     the official fix. Never submitted.
 """
 import shutil
 from pathlib import Path
@@ -56,7 +60,23 @@ def skill_md(name, desc, body):
     return f"---\nname: {name}\ndescription: \"{desc}\"\n---\n\n{body}\n"  # quoted: descriptions contain colons
 
 
-def build(out: Path, nosubmit: bool) -> None:
+LOCATOR_A_INTRO = ("Your only job is to find the code that must change and write the Target A packet. You do not edit "
+                   "code. Use only run_skill_script, in this order:")
+LOCATOR_A_INTRO_TEST = ("Your job is to find the code that must change, write the Target A packet, then write one test "
+                        "file for the bug. You do not edit the project's code. Use run_skill_script, and write_file only "
+                        "for the test file, in this order:")
+LOCATOR_A_STEP6 = ("6. When it prints PACKET WRITTEN, reply with the text DONE. Do not call more tools.\n")
+
+
+def locator_a_test_prompt() -> str:
+    p = (SRC / "prompts" / "locator_a.md").read_text()
+    assert p.count(LOCATOR_A_INTRO) == 1 and p.endswith(LOCATOR_A_STEP6), "locator_a.md changed"
+    return p.replace(LOCATOR_A_INTRO, LOCATOR_A_INTRO_TEST)[: -len(LOCATOR_A_STEP6)] + \
+        (SRC / "prompts" / "locator_a_test.md").read_text()
+
+
+def build(out: Path, nosubmit: bool, testprobe: bool = False) -> None:
+    stages = ["locator_a", "finalizer"] if testprobe else STAGES
     if out.exists():
         shutil.rmtree(out)
     (out / "configs").mkdir(parents=True)
@@ -64,8 +84,9 @@ def build(out: Path, nosubmit: bool) -> None:
     (out / "prompts").mkdir()
     (out / "agent.yaml").write_text(
         "agent_class: SequentialAgent\nname: alternative_pipeline\n"
-        "description: Staged repair pipeline (locators, six patchers, finalizer) for one issue.\nsub_agents:\n"
-        + "".join(f"  - config_path: sub_agents/{s}.yaml\n" for s in STAGES))
+        + ("description: Test-writing probe (locator_a, finalizer) for one issue.\nsub_agents:\n" if testprobe else
+           "description: Staged repair pipeline (locators, six patchers, finalizer) for one issue.\nsub_agents:\n")
+        + "".join(f"  - config_path: sub_agents/{s}.yaml\n" for s in stages))
     (out / "eval_config.yaml").write_text("evaluation:\n  timeout_seconds: 45\n  max_tool_calls: 90\n"
                                           "  max_time_minutes: 5\n  max_turns: 100\n")
     for name, (t, p, mx, th) in SAMPLING.items():
@@ -73,15 +94,18 @@ def build(out: Path, nosubmit: bool) -> None:
             f"temperature: {t}\ntop_p: {p}\nmax_output_tokens: {mx}\nthinking_config:\n  thinking_budget: {th}\n"
             "  include_thoughts: true\n")
     common = (SRC / "prompts" / "patcher_common.md").read_text()
-    for s in STAGES:
+    for s in stages:
         if s.startswith("patcher"):
             prompt = common + (f"Your stage: {s}. Your enter script: scripts/enter_{s}.py. Your focus: {FOCUS[s]}\n")
         elif s == "finalizer" and nosubmit:
             prompt = NOSUBMIT_FINALIZER
+        elif s == "locator_a" and testprobe:
+            prompt = locator_a_test_prompt()
         else:
             prompt = (SRC / "prompts" / f"{s}.md").read_text()
         (out / "prompts" / f"{s}.md").write_text(prompt)
-        tools = [x for x in TOOLS[s] if not (nosubmit and x == "submit_patch")]
+        tools = [x for x in TOOLS[s] if not (nosubmit and x == "submit_patch")] + \
+            (["write_file"] if testprobe and s == "locator_a" else [])
         y = [f"name: {s}", f"model: {MODEL}", f"description: {DESC[s]}", f"instruction: !include ../prompts/{s}.md",
              "include_contents: none"]
         if tools:
@@ -93,7 +117,11 @@ def build(out: Path, nosubmit: bool) -> None:
     nav = out / "skills" / "code-nav" / "scripts"
     nav.mkdir(parents=True)
     shutil.copy(SRC / "nav.py", nav / "nav.py")
-    shutil.copy(SRC / "alt_state.py", nav / "alt_state.py")
+    state_src = (SRC / "alt_state.py").read_text()
+    if testprobe:
+        assert state_src.count("\nTEST_WRITE = False\n") == 1
+        state_src = state_src.replace("\nTEST_WRITE = False\n", "\nTEST_WRITE = True  # bundle-testprobe\n")
+    (nav / "alt_state.py").write_text(state_src)
     shutil.copy(ROOT / "agent/skills/localize/scripts/localize.py", nav / "localize.py")  # the ranker search uses
     (out / "skills" / "code-nav" / "SKILL.md").write_text(skill_md(
         "code-nav", "Find, read and package the code to change: AST symbol search, line-numbered reading, test "
@@ -105,13 +133,13 @@ def build(out: Path, nosubmit: bool) -> None:
         "- mode write_packet, sites: one to three path::Name separated by commas (locator stages only)."))
     ph = out / "skills" / "patch-harness" / "scripts"
     ph.mkdir(parents=True)
-    shutil.copy(SRC / "alt_state.py", ph / "alt_state.py")
-    for f in ("eval_candidate.py", "select_best.py", "nav.py", "edit.py"):  # nav.py here too: Step 1 patchers called
+    (ph / "alt_state.py").write_text(state_src)
+    for f in ("eval_candidate.py", "select_best.py", "nav.py", "edit.py") + (("save_test.py", "probe_check.py") if testprobe else ()):  # nav.py here too: Step 1 patchers called
         shutil.copy(SRC / f, ph / f)                     # it under skill_name patch-harness 35 times (SCRIPT_NOT_FOUND)
     shutil.copy(ROOT / "agent/skills/localize/scripts/localize.py", ph / "localize.py")
     stub = ("#!/usr/bin/env python3\nimport os\nimport sys\n\nsys.path.insert(0, os.path.join(os.getcwd(), \"scripts\"))\n"
             "sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))\nimport alt_state  # noqa: E402\n\n")
-    for s in STAGES:
+    for s in stages:
         (ph / f"enter_{s}.py").write_text(stub + f'alt_state.enter("{s}")\n')
     for letter in "abcdef":
         (ph / f"choose_{letter}.py").write_text(stub + f'alt_state.choose("{letter.upper()}")\n')
@@ -126,10 +154,13 @@ def build(out: Path, nosubmit: bool) -> None:
         "- scripts/eval_candidate.py: patchers, once after all edits (prints RECORDED or FIX).\n"
         "- scripts/select_best.py: the finalizer (prints APPLIED or TIE with options).\n"
         "- scripts/choose_a.py to scripts/choose_f.py: the finalizer, to pick a tied option.\n"
-        "- scripts/nav.py: the same code reader as code-nav (args mode read_symbol and symbol path::Name)."))
+        "- scripts/nav.py: the same code reader as code-nav (args mode read_symbol and symbol path::Name)." +
+        ("\n- scripts/save_test.py: locator_a, after it wrote issue_test.py with write_file (prints TEST SAVED or "
+         "TEST NOT SAVED and why)." if testprobe else "")))
 
 
 if __name__ == "__main__":
     build(HERE / "bundle", nosubmit=False)
     build(HERE / "bundle-nosubmit", nosubmit=True)
-    print("wrote", HERE / "bundle", "and", HERE / "bundle-nosubmit")
+    build(HERE / "bundle-testprobe", nosubmit=False, testprobe=True)
+    print("wrote", HERE / "bundle", HERE / "bundle-nosubmit", "and", HERE / "bundle-testprobe")

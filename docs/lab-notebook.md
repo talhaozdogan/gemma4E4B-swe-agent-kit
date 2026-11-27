@@ -1367,3 +1367,14 @@ scorer-like env differs). Decision: no change to the screening plan; keep public
   to write the test file (it has no file-writing tool), validate_tests.py, the calibration notebook. Earlier sign:
   E009 asked single-agent E4B to write a reproduction script first; it did so in 2 of 31 dev tasks.
   Scripts: scratchpad patch_inventory.py, smallest_diff.py (not kept in the repo).
+- 2026-11-27 E023 Step 3a built (user: test Gemma's tests against the official fixes first; save method option 1,
+  the built-in write_file plus a script of ours). bundle-testprobe = locator_a + finalizer; locator_a writes its
+  packet, then issue_test.py with write_file, then calls save_test.py (moves it out of the project into the state
+  dir, parse check, 2 tries, restores the project). Probe only: probe_check.py runs the saved test on the original
+  code and with the official fix in the task's own sandbox (task found by a fingerprint of the files the fix
+  changes; the model never sees the outcomes). 80 pool tasks from packs y/z (seeded, not the Step 1 tasks). Pass
+  marks written before the run (proposed, user may change): coverage >= 25% of tasks with a test that fails before
+  and passes after the official fix; pickiness <= 20% of tests failing on the original that still fail with the
+  fix. Pipeline bundles unchanged in behaviour (TEST_WRITE False). Checks: skill test 125/125, validate_bundle GO
+  and official compile OK for all three bundles, report cell dry-run on synthetic data. Cells alt-step3a published
+  to ozdogant/b-r2-colab-cells (Kaggle copy identical); output dataset ozdogant/alt-step3a-out. Not run yet.

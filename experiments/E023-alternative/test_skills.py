@@ -21,17 +21,18 @@ def check(name, cond, detail=""):
         FAILED.append(name)
 
 
-def run(repo, skill, script, **args):
+def run(repo, skill, script, bundle=None, **args):
     """One run_skill_script call, as ADK's wrapper does it."""
+    bundle = bundle or BUNDLE
     td = tempfile.mkdtemp()
-    shutil.copytree(BUNDLE / "skills" / skill / "scripts", Path(td) / "scripts")
+    shutil.copytree(bundle / "skills" / skill / "scripts", Path(td) / "scripts")
     argv = [f"scripts/{script}"] + [x for k, v in args.items() for x in (f"--{k}", str(v))]
     code = (f"import os, runpy, sys\nos.chdir({td!r})\nsys.argv = {argv!r}\n"
             f"runpy.run_path({argv[0]!r}, run_name='__main__')\n")
     env = dict(os.environ, PWD=str(repo))
     # ADK's code executor writes the call as .adk_exec_<hash>.py in the repo while it runs (seen in Step 1): the
     # skill's script sources plus sys.argv with the query, inside def _materialize_and_run()
-    files = {f"scripts/{f.name}": f.read_text() for f in (BUNDLE / "skills" / skill / "scripts").glob("*.py")}
+    files = {f"scripts/{f.name}": f.read_text() for f in (bundle / "skills" / skill / "scripts").glob("*.py")}
     wrapper = repo / ".adk_exec_0123abcd.py"
     wrapper.write_text(f"_files = {files!r}\ndef _materialize_and_run():\n    sys_argv = {argv!r}\n")
     r = subprocess.run([sys.executable, "-c", code], cwd=repo, env=env, capture_output=True, text=True, timeout=60)
@@ -477,8 +478,79 @@ def main():
     for p in (repo.parent, repo2.parent, repo3.parent, repo4.parent, repo5.parent, repo6.parent, repo7.parent, repo8.parent,
               repo9.parent, d, d2, d3, d4, d5, d6, d7, d8, d9):
         shutil.rmtree(p, ignore_errors=True)
+    test_probe()
     print("ALL OK" if not FAILED else f"{len(FAILED)} FAILED: {FAILED}")
     return 1 if FAILED else 0
+
+
+def test_probe():
+    """Step 3a (bundle-testprobe): locator_a writes issue_test.py with write_file, save_test.py moves it out of the
+    project, and (probe_gold.json present) probe_check.py runs it on the original code and with the official fix."""
+    tp = HERE / "bundle-testprobe"
+    sys.path.insert(0, str(HERE / "src"))
+    import probe_check
+    # 1. order and refusals: packet first, then a missing file, then a syntax error (second try: gives up)
+    r1 = make_repo()
+    run(r1, "patch-harness", "enter_locator_a.py", bundle=tp)
+    out = run(r1, "code-nav", "nav.py", bundle=tp, mode="write_packet", sites="calc/ops.py::safe_div")
+    _, st = state(r1)
+    check("probe: write_packet asks for the test next and keeps locator_a open",
+          "next: write the test file issue_test.py" in out and not st["stage_done"], out)
+    out = run(r1, "patch-harness", "save_test.py", bundle=tp)
+    check("probe: save_test without the file -> TEST NOT SAVED, try again", out.startswith("TEST NOT SAVED: there is no file")
+          and "call save_test.py again" in out, out)
+    (r1 / "issue_test.py").write_text("def test_x(:\n    pass\n")
+    out = run(r1, "patch-harness", "save_test.py", bundle=tp)
+    d1, st = state(r1)
+    check("probe: syntax error on the 2nd try -> gives up, locator_a ends", out.startswith("TEST NOT SAVED: issue_test.py line 1")
+          and "No more tries — output DONE" in out and st["stage_done"] and st.get("test_gave_up"), out)
+    # 2. a saved test: moved out of the project (from tests/), an overwritten source file restored; the probe check
+    gold = ("diff --git a/calc/ops.py b/calc/ops.py\n--- a/calc/ops.py\n+++ b/calc/ops.py\n@@ -5,4 +5,6 @@ LIMIT = 10\n \n"
+            " def safe_div(a, b):\n     \"\"\"Divide a by b; return None when b is zero.\"\"\"\n+    if b == 0:\n+        return None\n"
+            "     return a / b\n")
+    r2 = make_repo()
+    tp2 = Path(tempfile.mkdtemp()) / "bundle-testprobe"
+    shutil.copytree(tp, tp2)
+    fp = probe_check.fingerprint(str(r2), ["calc/ops.py"])
+    (tp2 / "skills/patch-harness/scripts/probe_gold.json").write_text(json.dumps([
+        {"id": "decoy-1", "files": ["calc/ops.py"], "fp": "0" * 40, "patch": "x"},
+        {"id": "calc-1", "files": ["calc/ops.py"], "fp": fp, "patch": gold}]))
+    run(r2, "patch-harness", "enter_locator_a.py", bundle=tp2)
+    run(r2, "code-nav", "nav.py", bundle=tp2, mode="write_packet", sites="calc/ops.py::safe_div")
+    orig = (r2 / "calc/ops.py").read_text()
+    (r2 / "calc/ops.py").write_text("# overwritten by write_file\n")
+    (r2 / "tests" / "issue_test.py").write_text(
+        "from calc.ops import safe_div\n\n\ndef test_zero():\n    assert safe_div(1, 0) is None\n\n\n"
+        "def test_picky():\n    assert safe_div(1, 0) == 'none'\n\n\ndef test_guard():\n    assert safe_div(4, 2) == 2\n")
+    out = run(r2, "patch-harness", "save_test.py", bundle=tp2)
+    d2, st = state(r2)
+    check("probe: TEST SAVED from tests/issue_test.py -> output DONE, locator_a ends",
+          out.startswith("TEST SAVED: 3 test function(s) (test_zero, test_picky, test_guard) — output DONE") and st["stage_done"], out)
+    check("probe: the test left the project, the overwritten file is restored, nothing untracked is left",
+          (d2 / "issue_tests.py").exists() and not (r2 / "tests" / "issue_test.py").exists()
+          and (r2 / "calc/ops.py").read_text() == orig and
+          subprocess.run(["git", "status", "--porcelain"], cwd=r2, capture_output=True, text=True).stdout.strip() == "", out)
+    tc = json.loads((d2 / "test_check.json").read_text()) if (d2 / "test_check.json").exists() else {}
+    o = {k.split("::")[-1]: v["outcome"] for k, v in (tc.get("original") or {}).get("tests", {}).items()}
+    f = {k.split("::")[-1]: v["outcome"] for k, v in (tc.get("official_fix") or {}).get("tests", {}).items()}
+    check("probe check: matched the task by fingerprint and applied the official fix",
+          tc.get("id") == "calc-1" and tc.get("official_fix_applied"), json.dumps(tc)[:400])
+    check("probe check: original code fails zero and picky, passes guard",
+          o == {"test_zero": "failed", "test_picky": "failed", "test_guard": "passed"}, json.dumps(o))
+    check("probe check: with the official fix zero and guard pass, picky still fails",
+          f == {"test_zero": "passed", "test_picky": "failed", "test_guard": "passed"}, json.dumps(f))
+    check("probe check: the original code is back afterwards", (r2 / "calc/ops.py").read_text() == orig)
+    check("probe check: nothing about the check is printed to the model", "official" not in out and "passed" not in out, out)
+    out = run(r2, "patch-harness", "save_test.py", bundle=tp2)
+    check("probe: after STAGE done, save_test -> STAGE_COMPLETE", out.startswith("STAGE_COMPLETE"), out)
+    # 3. the pipeline bundle is unchanged: write_packet still ends locator_a
+    r3 = make_repo()
+    run(r3, "patch-harness", "enter_locator_a.py")
+    out = run(r3, "code-nav", "nav.py", mode="write_packet", sites="calc/ops.py::safe_div")
+    d3, st = state(r3)
+    check("pipeline bundle: write_packet still says output DONE and ends locator_a", out.endswith("— output DONE") and st["stage_done"], out)
+    for p in (r1.parent, r2.parent, r3.parent, tp2.parent, d1, d2, d3):
+        shutil.rmtree(p, ignore_errors=True)
 
 
 if __name__ == "__main__":
