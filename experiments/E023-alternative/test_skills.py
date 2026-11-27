@@ -325,7 +325,7 @@ def main():
     run(repo7, "code-nav", "nav.py", mode="search", query=issue)
     run(repo7, "code-nav", "nav.py", mode="write_packet", sites="calc/ops.py::safe_div")
     out = run(repo7, "patch-harness", "enter_patcher_1.py")
-    check("patcher packet names edit.py", "scripts/edit.py (args filepath, old_string, new_string" in out, out)
+    check("patcher packet names edit.py", "the edit call written out in your instructions (file_path scripts/edit.py" in out, out)
     d7, st7 = state(repo7)
     calls0 = st7["skill_calls"]
     fix1 = dict(filepath="calc/ops.py", old_string="    return a / b\n", new_string="    if b == 0:\n        return None\n    return a / b\n")

@@ -327,8 +327,8 @@ def enter(stage: str) -> None:
         out.append(packet or "(no packet was written: use code-nav search and read_symbol to find the code)")
         ts = test_set(st)
         out.append("Tests run for every candidate (Target A and Target B): " + (", ".join(ts) if ts else "none found"))
-        out.append("Make all edits with patch-harness scripts/edit.py (args filepath, old_string, new_string; strip the "
-                   "L123: prefixes), then call eval_candidate.py once.")
+        out.append("Make all edits with the edit call written out in your instructions (file_path scripts/edit.py; strip "
+                   "the L123: prefixes), then call eval_candidate.py once.")
     elif stage == "finalizer":
         st["armed_stage"] = None
         apply_best()  # even if select_best is never called, the workspace holds the best candidate

@@ -1298,3 +1298,16 @@ scorer-like env differs). Decision: no change to the screening plan; keep public
   calls rejected by the harness in live stages 7 -> 36. Reader: nav NOT FOUND 42 -> 15. Found, not changed:
   einsumt-2 patcher_5 again skipped its enter script and recorded under patcher_4's arm (that cand_4 won). Per the
   manifest the line stops until the user decides. Outputs eval/results/E023-alternative/step1-run5/.
+- 2026-11-27 E023 alt-step1 v8 after Step 1 run 5 (user decision: problem 2, calls the competition system rejects for
+  their shape before any script runs; one change, a full example call in the instructions). All rejected calls in
+  runs 3-5 were in patcher stages (run 5: 18 edit, 18 reader; locators 0 of 195 reader calls), so only the patcher
+  instructions change: a new block says a run_skill_script call has two levels (outer exactly skill_name,
+  file_path, args; args holds the script's own fields, each a separate field; never skill_name or file_path inside
+  args, never args as one sentence or one quoted text) and shows the reader call and the edit call written out
+  field by field, with example values (src/shop/cart.py, Cart.total) to replace with the packet's; rule 2 and rule
+  3 now point to those calls instead of the sentence wording ("with args mode read_symbol and symbol ...", "args
+  filepath, old_string and new_string"); the patcher packet's last line points to the written-out edit call. No
+  braces, no backticks. Unchanged: the file_path note, rules 1 and 4-6, locator and finalizer prompts, SKILL.md
+  bodies (loaded once per run), script replies. Checks: skill test 113/113, validate_bundle GO and official compile
+  OK for both bundles; only cell 3 differs from v7. Next: Step 1 run 6 on the same 9 tasks; watch rejected calls
+  in live stages (run 5: 36, of them 19 of 105 edit attempts).
