@@ -1414,3 +1414,16 @@ scorer-like env differs). Decision: no change to the screening plan; keep public
   eval scores only). Embedded bundles: E019 identical to experiments/, E023 differs only in those lines; both GO and
   official compile OK; pool summary/archive cells dry-run on synthetic rows. Estimate ~16 quota h for both sessions.
   Sandbox Python is 3.13 on pool and competition tasks alike. Both pushed 17:45 UTC.
+- 2026-11-28 E023 Step 4 pool A/B (ozdogant/e023-step4-pool, Kaggle 4x L4, 3.07 h session, 75 held-out s1+s2
+  tasks, c4 x1.6): FAIL on stop rule (a). E023-alternative 20/75 (26.7%) vs E019-verify-tests 22/75 (29.3%); both 11,
+  neither 44, only E023 9, only E019 11; 20 discordant, E023 share 45% (needs >= 75%); McNemar exact p = 0.824;
+  stats-referee: NOISE (also NOISE leaving out E019's 3 context-overflow endings, 8 vs 11 on 72). Endings: E023
+  submitted 68, time cap 7, patch on 73/75; E019 submitted 71, time cap 1, 3 "sandbox_error" which are E019's own
+  prompt reaching the 32k limit (counted as E019 failures; the scorer would fail them too). Time per task (raw at
+  c4 x1.6): E023 mean 6.72 / p95 8.18 min vs E019 2.20 / 5.11; tool calls 36.9 vs 13.8, model calls 52.4 vs 16.1.
+  Scorer estimate (agent time / 1.6 + setup): E023 4.09 min mean, 120 tasks 8.19 h measured, budget_model cap 5
+  x1.2 median 9.26 h / p99 9.50 h (P(>11 h) 0%, SAFE); E019 2.55 h. Rule (b) < 9.5 h holds on measured times, on
+  the line with the x1.2 allowance. E023 selection: final pick clear 50, finalizer chose among ties 17 (of 67 state
+  dirs linked to tasks); 4.0 candidates recorded per task on average. In 9 of the 11 E019-only tasks at least one
+  E023 candidate edited the file E019 fixed (right place, wrong fix or wrong pick; not tested which candidate would
+  have passed). Line stops here until the user decides (manifest). Outputs eval/results/E023-alternative/step4-pool/.
