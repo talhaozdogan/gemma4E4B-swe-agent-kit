@@ -71,6 +71,17 @@ heads = ["TOOLS = ", "FILES = ", "ADAPTER = ", "FALLBACK_FILES = ", "PROBE_DATA 
          "PROVENANCE = "]
 for i, p in enumerate(heads):
     assert h[i].startswith(p), (i, h[i][:40])
+# This probe never makes a patch (no patchers run; the finalizer submits an empty one, status ok), so agent_eval's stop
+# "none of the first 8 tasks produced a patch" must be off here: step3a run 1 stopped after 8 of 80 tasks on it.
+# Only this probe's copy changes; tools/agent_eval.py and the other notebooks keep the stop.
+import ast
+TOOLS = ast.literal_eval(h[0][len("TOOLS = "):])
+_stop = '        if len(done) == 8 and not any(r["patch_chars"] for r in done):\n'
+assert TOOLS["agent_eval.py"].count(_stop) == 1, "the no-patch stop line changed"
+TOOLS["agent_eval.py"] = TOOLS["agent_eval.py"].replace(
+    _stop, '        if False and len(done) == 8 and not any(r["patch_chars"] for r in done):  # off: the Step 3a probe never makes a patch\n')
+compile(TOOLS["agent_eval.py"], "agent_eval.py", "exec")
+h[0] = "TOOLS = " + repr(TOOLS)
 body = "\n".join(h[len(heads):])
 old_ids = "RUN_IDS = [i for i in IDS if i in valid and i in tasks]"
 assert old_ids in body
@@ -218,9 +229,23 @@ def cls(o, f):
     if o == 'passed' and f in bad:
         return 'breaks_on_fix'
     return 'other'
-def why_kind(w):
-    k = (w or '').split(':')[0].strip()
-    return k.split('.')[-1] or 'unknown'
+def why_kind(w, tail=''):
+    # pytest's junit file leaves the error type empty and starts the message with the error name ("ValueError: ...");
+    # a plain assert gives "assert ..."; a file that does not load gives "collection failure" (the error is in the
+    # pytest output); a fixture error gives 'failed on setup with "Error: ..."'.
+    w = (w or '').strip()
+    if w.startswith(':'):
+        w = w[1:].strip()
+    if w.startswith('collection failure'):
+        m = re.search(r'^E\s+([A-Za-z_][\w.]*):', tail or '', re.M)
+        return 'file does not load: ' + (m.group(1).split('.')[-1] if m else 'unknown')
+    if w.startswith('failed on setup') or w.startswith('failed on teardown'):
+        m = re.search(r'with "([A-Za-z_][\w.]*):', w)
+        return 'setup: ' + (m.group(1).split('.')[-1] if m else 'unknown')
+    if w.startswith('assert'):
+        return 'AssertionError'
+    m = re.match(r'([A-Za-z_][\w.]*)(?::|$)', w)
+    return m.group(1).split('.')[-1] if m else 'unknown'
 TASKS = {}
 for iid in ids:
     lg = OUT / 'requests' / f'{iid}.jsonl'
@@ -245,7 +270,8 @@ for iid in ids:
     o_t = ((tc.get('original') or {}).get('tests')) or {}
     f_t = ((tc.get('official_fix') or {}).get('tests')) or {}
     tests = {n: {'original': (o_t.get(n) or {}).get('outcome'), 'official_fix': (f_t.get(n) or {}).get('outcome'),
-                 'why_original': why_kind((o_t.get(n) or {}).get('why')) if (o_t.get(n) or {}).get('outcome') in ('failed', 'error') else '',
+                 'why_original': why_kind((o_t.get(n) or {}).get('why'), (tc.get('original') or {}).get('tail'))
+                                 if (o_t.get(n) or {}).get('outcome') in ('failed', 'error') else '',
                  'why_fix': ((f_t.get(n) or {}).get('why') or '')[:160]}
              for n in sorted(set(o_t) | set(f_t))}
     for n, t in tests.items():
