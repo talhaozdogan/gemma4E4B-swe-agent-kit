@@ -1404,3 +1404,13 @@ scorer-like env differs). Decision: no change to the screening plan; keep public
   make_bundle.py and test_skills.py back to 1f45823; bundle/ and bundle-nosubmit/ rebuilt byte-identical to before
   Step 3a (the Step 1 v9 bundles); skill test 113/113, validate_bundle GO and official compile OK for both. No
   test-oracle skill was ever in the pipeline bundle. The Step 3a notebook builder is kept as a record.
+- 2026-11-28 E023 Step 4 pushed (user: 75 held-out pool tasks from packs s1+s2, 4 at a time with time scale 1.6,
+  everything now). Pool A/B: kaggle/e023-step4/build.py -> ozdogant/e023-step4-pool (E023-alternative then
+  E019-verify-tests, both base E4B, same 75 tasks = Step 2's held-out half valid in s1+s2; b-r3c's setup, unpacking,
+  health tick and restart verbatim; E023's copy: alt_state TIME_SCALE default 1.6 + ALT_TIME_SCALE env, state dirs
+  kept in /kaggle/working/alt_live; --keep-text --log-requests --skip-canaries; --hours 8). Dev + eval:
+  kaggle/ab-run/build.py E023-alternative E019-verify-tests --concurrency 4 --time-scale 1.6 -> ozdogant/e023-step4-deveval
+  (ab-run now gives bundles that read ALT_TIME_SCALE the same scale, this notebook's copy only; dev keeps traces,
+  eval scores only). Embedded bundles: E019 identical to experiments/, E023 differs only in those lines; both GO and
+  official compile OK; pool summary/archive cells dry-run on synthetic rows. Estimate ~16 quota h for both sessions.
+  Sandbox Python is 3.13 on pool and competition tasks alike. Both pushed 17:45 UTC.

@@ -44,6 +44,15 @@ ARMS = {arm: {str(p.relative_to(ROOT / "experiments" / arm / "bundle")): p.read_
                for p in sorted((ROOT / "experiments" / arm / "bundle").rglob("*"))
                if p.is_file() and "adapters" not in p.relative_to(ROOT / "experiments" / arm / "bundle").parts
                and "__pycache__" not in p.parts} for arm in A.arms}
+# Bundles whose skills keep their own wall-clock gates (E023's alt_state.py reads ALT_TIME_SCALE, 1.0 as shipped):
+# at a time scale they get the same scale as the harness cap, in this notebook's copy only (the env is set too).
+_ALT = 'TIME_SCALE = float(os.environ.get("ALT_TIME_SCALE", "1.0"))'
+for arm, files in ARMS.items():
+    for rel in [r for r in files if r.endswith("scripts/alt_state.py")]:
+        assert files[rel].count(_ALT) == 1, (arm, rel)
+        if A.time_scale != 1.0:
+            files[rel] = files[rel].replace(_ALT, f'TIME_SCALE = float(os.environ.get("ALT_TIME_SCALE", "{A.time_scale}"))')
+            print(f"{arm}: {rel} TIME_SCALE default -> {A.time_scale}")
 ADAPTERS = {arm: json.loads((ROOT / "experiments" / arm / "adapter-source.json").read_text())
             for arm in A.arms if (ROOT / "experiments" / arm / "adapter-source.json").exists()}
 for arm, src in ADAPTERS.items():
@@ -203,7 +212,7 @@ def run_split(arm, split, ids_file, keep_text):
             '--deadline', str(DEADLINE), '--server-info', str(W / f'server_info-{arm}.json'),
             '--concurrency', str(CONCURRENCY), '--time-scale', str(TIME_SCALE)] + (['--keep-text'] if keep_text else [])
     p = subprocess.Popen(argv, stdout=open(log, 'w'), stderr=subprocess.STDOUT, cwd=str(W),
-                         env={**os.environ, 'CUDA_VISIBLE_DEVICES': ''})
+                         env={**os.environ, 'CUDA_VISIBLE_DEVICES': '', 'ALT_TIME_SCALE': str(TIME_SCALE)})
     t = time.time()
     while p.poll() is None:
         time.sleep(300)
