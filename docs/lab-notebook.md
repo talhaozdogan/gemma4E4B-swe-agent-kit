@@ -1378,3 +1378,23 @@ scorer-like env differs). Decision: no change to the screening plan; keep public
   fix. Pipeline bundles unchanged in behaviour (TEST_WRITE False). Checks: skill test 125/125, validate_bundle GO
   and official compile OK for all three bundles, report cell dry-run on synthetic data. Cells alt-step3a published
   to ozdogant/b-r2-colab-cells (Kaggle copy identical); output dataset ozdogant/alt-step3a-out. Not run yet.
+- 2026-11-28 E023 Step 3a run 1 (Colab, alt-step3a): stopped after 8 of 80 tasks by agent_eval's "none of the
+  first 8 tasks produced a patch" stop, which this probe always trips (no patchers; the finalizer submits an empty
+  patch, status ok). Script bug in the probe build; also the report's failure-reason column read the empty junit
+  type field ("unknown" for all). Both fixed (user): the stop is off in the probe's copy of agent_eval only; the
+  reason comes from the message, or for a file that does not load from the pytest output. Partial outputs
+  eval/results/E023-alternative/step3a-run1/ (2 of 8 tasks with a catching test).
+- 2026-11-28 E023 Step 3a run 2: FAIL (user moved it to Kaggle 4x L4: kaggle/e023-step3a, ozdogant/e023-step3a-testprobe,
+  built from the Kaggle b-r3c cells with the same Step 3a changes; concurrency 4, time scale 1.6; 0.69 h session).
+  All 80 tasks ran, clean ends 80/80, test written and saved 80/80 (first try, 0 write errors), packet 76/80,
+  locator 61 s mean / 119 s p95, test check 1.4 s, 0 timeouts, every submit empty (one task wrote two project files
+  with write_file; save_test restored them). Coverage 9/80 = 11.3% (pass mark >= 25%); pickiness 40+33 of 86 tests
+  failing on the original still fail with the official fix = 84.9% (mark <= 20%). Breakdown of the 73 checked
+  tasks: 33 test files do not load at all (20 of them import a name that does not exist, "Magic" from unittest.mock,
+  mostly unused; others invent modules or names), 40 load; among those, 9 tasks have a catching test (22.5%) and
+  pickiness is 40/53 = 75%; 15 tests pass on both versions. 8 of the 9 useful files pass whole with the fix.
+  7 tasks not checked: a bug in the task match (same-project tasks with identical files, so the fingerprint was not
+  unique inside the workspace); even if all 7 caught the bug, coverage would be 16/80 = 20%, so the verdict holds.
+  No failure traced to running the test outside the project folder (the 2 fixture errors ask for pytest-mock's
+  mocker, not installed). Stop rule: the test-writing feature is dropped here unless the user decides otherwise;
+  the line waits for the user. Outputs eval/results/E023-alternative/step3a/.

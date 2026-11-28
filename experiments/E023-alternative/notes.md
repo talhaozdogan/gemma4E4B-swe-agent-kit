@@ -67,3 +67,9 @@ Code: src/save_test.py, src/probe_check.py, src/prompts/locator_a_test.md (repla
 alt_state.TEST_WRITE (False in bundle/ and bundle-nosubmit/, behaviour unchanged), nav.py write_packet keeps
 locator_a open for the test when TEST_WRITE is on. Notebook: kaggle/colab/alt_step3a_build.py -> alt-step3a cells,
 output dataset ozdogant/alt-step3a-out. Skill test 125/125 (12 new probe checks).
+
+Step 3a result (2026-11-28, Kaggle 4x L4, ozdogant/e023-step3a-testprobe): FAIL. Coverage 9/80 = 11.3% (>= 25%
+needed), pickiness 84.9% (<= 20% needed). Mechanics fine (80/80 tests written and saved, clean ends). 33 of the 73
+checked files do not load (20 import "Magic" from unittest.mock); among the 40 that load, 9 tasks catch the bug and
+75% of failing tests still fail with the official fix. 7 tasks unchecked (task-match bug, same-project tasks with
+identical files); cannot change the verdict (best case 20%). Details in docs/lab-notebook.md.
