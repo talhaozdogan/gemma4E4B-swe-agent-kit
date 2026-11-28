@@ -1427,3 +1427,19 @@ scorer-like env differs). Decision: no change to the screening plan; keep public
   dirs linked to tasks); 4.0 candidates recorded per task on average. In 9 of the 11 E019-only tasks at least one
   E023 candidate edited the file E019 fixed (right place, wrong fix or wrong pick; not tested which candidate would
   have passed). Line stops here until the user decides (manifest). Outputs eval/results/E023-alternative/step4-pool/.
+- 2026-11-29 E023 Step 4 dev + eval (ozdogant/e023-step4-deveval, Kaggle 4x L4, 5.21 h session: dev 98 min, eval
+  215 min; c4 x1.6; E023 bundle sha 6049916f (time-scale line only), E019 010b872f; canaries 2/2 in all four runs;
+  no failed health checks, no lost server processes, no hangs). EVAL (aggregate only): E023 10/87 (11.5%) vs E019
+  14/87 (16.1%); both 9, neither 72, only E023 1, only E019 5; 6 discordant, E023 share 17%, McNemar p 0.219;
+  stats-referee NOISE (below 8 discordant; 2 more for E019 would make it a regression). E019's 14 is in its usual
+  range (notes: 13 per run; E022, same prompt on E014 caps, 12/87). Eval endings: E023 submitted 80, time cap 6,
+  turn cap 1, patch on 78; E019 submitted 79, context overflow 4, time cap 2, call cap 1, turn cap 1, patch on 79.
+  DEV: E023 5/31 vs E019 2/31; both 2, only E023 3 (requests_7315, rich_2725, rich_3521), only E019 0; p 0.25,
+  NOISE. Time (agent / 1.6 + setup): E023 4.03 min/task eval, 120 tasks 8.06 h measured, 9.20 h median / 9.50 h p99
+  with x1.2 (SAFE); E019 3.27 h. Dev traces (E023): Target A right file 19/31, A or B 22/31; final patch right file
+  16, wrong 12, none 3 (E019: 18 / 8 / 5); edit.py 336 calls, 149 made (56% not made: old text not found 96, found
+  several times 56, missing args 18, malformed call 15); 55 tool calls after a stage was already complete; picked
+  attempts patcher_1 13 (3 solved), patcher_2 8 (1), patcher_3 2 (1), patcher_5 3, none 5 (4 time caps, 1 no valid).
+  The two arms use their own bundle eval_configs (E023 45 s / 90 calls / 100 turns, E019 60 s / 60 calls / 70 turns),
+  as in the pool run. Step 4 result: rule (a) fails (pool NOISE 9-11, eval NOISE leaning E019 1-5, dev NOISE 3-0);
+  rule (b) holds on measured times. Line waits for the user. Outputs eval/results/E023-alternative/step4-deveval/.
