@@ -13,6 +13,17 @@ Report (step3a-report.json, printed): per task and per test the outcome on the o
 fix; coverage (tasks with at least one test that fails before the fix and passes after it) and pickiness (tests that
 fail on the original code and still fail with the official fix), against the pass marks written in PASS_MARKS.
 Output: private dataset ozdogant/alt-step3a-out (step3a.tgz with student/ + alt_state/, step3a-report.json).
+
+Kaggle 4x L4 instead (user, 2026-11-28), the same cells built from the Kaggle notebook b-r3c (the Colab cells are
+that notebook with Colab paths and installs):
+
+    .venv/bin/python -I kaggle/colab/alt_step3a_build.py --target kaggle --from kaggle/b-r3c
+    .venv/bin/kaggle kernels push -p kaggle/e023-step3a
+
+Kaggle notebook ozdogant/e023-step3a-testprobe (offline, 4x L4, the 6 packs attached): concurrency 4 and time scale
+1.6 by default (the 4x L4 pool screens), state dirs in /kaggle/working/alt_live, no upload cell (no internet): the
+last cell packs step3a.tgz, removes the raw folders it holds, and step3a.tgz + step3a-report.json are the notebook's
+output (kaggle kernels output).
 """
 import argparse
 import json
@@ -20,14 +31,31 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 ap = argparse.ArgumentParser()
-ap.add_argument("--from", dest="src", type=Path, required=True)
-ap.add_argument("--scale", type=float, default=2.5)
+ap.add_argument("--from", dest="src", type=Path, required=True,
+                help="colab: kaggle/colab/b-r3c/cells.json; kaggle: kaggle/b-r3c (notebook.ipynb + kernel-metadata.json)")
+ap.add_argument("--target", choices=("colab", "kaggle"), default="colab")
+ap.add_argument("--scale", type=float, default=None, help="default 2.5 on colab (one L4), 1.6 on kaggle (4x L4)")
 ap.add_argument("--n", type=int, default=80)
-ap.add_argument("--concurrency", type=int, default=2)
+ap.add_argument("--concurrency", type=int, default=None, help="default 2 on colab, 4 on kaggle")
 ap.add_argument("--hours", type=float, default=3.5)
 a = ap.parse_args()
-c = json.loads(a.src.read_text())
-assert len(c) == 7 and c[1].startswith("SOURCES = ") and "WHEELHOUSE_DIR" in c[2]
+KAGGLE = a.target == "kaggle"
+if a.scale is None:
+    a.scale = 1.6 if KAGGLE else 2.5
+if a.concurrency is None:
+    a.concurrency = 4 if KAGGLE else 2
+if KAGGLE:  # the Kaggle notebook's code cells, at the indices of their Colab versions (no guard, prelude or upload)
+    _nb = json.loads((a.src / "notebook.ipynb").read_text())
+    _k = ["".join(x["source"]) for x in _nb["cells"]]
+    assert [x["cell_type"] for x in _nb["cells"]] == ["markdown", "code", "code", "code", "code"]
+    assert "WHEELHOUSE_DIR" in _k[1] and "gpus.count('L4') == 4" in _k[1] and _k[2].startswith("TOOLS = ")
+    assert "/content" not in "".join(_k), "a Colab path in the Kaggle notebook"
+    c = [None, None, _k[1], _k[2], _k[3], _k[4], None]
+    WORKDIR = "/kaggle/working"
+else:
+    c = json.loads(a.src.read_text())
+    assert len(c) == 7 and c[1].startswith("SOURCES = ") and "WHEELHOUSE_DIR" in c[2]
+    WORKDIR = "/content/kaggle/working"
 PACKS = [f"ozdogant/pool-env-pack-{x}-s{i}" for x in "yz" for i in (1, 2, 3)]
 STEP1_IDS = ["ipython__traitlets-724", "mpmath__mpmath-785", "mrkwjc__einsumt-2", "stanfordnlp__dspy-8053",
              "tobymao__sqlglot-4563", "tobymao__sqlglot-4941", "asottile__add-trailing-comma-178",
@@ -46,7 +74,8 @@ def bundle_files(d: Path) -> dict:
                 assert old in t and "\nTEST_WRITE = True" in t
                 t = t.replace(old, f'TIME_SCALE = float(os.environ.get("ALT_TIME_SCALE", "{a.scale}"))')
                 assert t.count('STATE_ROOT = ""\n') == 1
-                t = t.replace('STATE_ROOT = ""\n', 'STATE_ROOT = "/content/kaggle/working/alt_live"  # Colab probe: outside the sandbox tmp\n')
+                t = t.replace('STATE_ROOT = ""\n', f'STATE_ROOT = "{WORKDIR}/alt_live"  # '
+                              f'{"Kaggle" if KAGGLE else "Colab"} probe: outside the sandbox tmp\n')
             out[str(p.relative_to(d))] = t
     return out
 
@@ -55,13 +84,14 @@ E = ROOT / "experiments/E023-alternative"
 FILES = bundle_files(E / "bundle-testprobe")
 assert "skills/patch-harness/scripts/probe_check.py" in FILES and "skills/patch-harness/scripts/save_test.py" in FILES
 
-_pat_old = "    pat = r'(pool-env\\.tar\\.gz|pool-data\\.tar|pack\\.json)$' if 'pool-env-pack' in k else r'.*(adapter_model\\.safetensors|adapter_config\\.json|training_meta\\.json|\\.json|\\.tgz)$'"
-assert _pat_old in c[1], "download pattern line changed"
-c1 = c[1].replace(_pat_old, "    pat = r'(pool-env\\.tar\\.gz|pool-data\\.tar|pack\\.json)$'  # pool packs only")
-lines = c1.split("\n")
-cell1 = "\n".join([f"SOURCES = {{'datasets': ['metric/gemma-4-developer-agent-wheelhouse'], 'kernels': {PACKS!r}, "
-                   "'models': ['google/gemma-4/Other/gemma-4-e4b-it-qat-w4a16-ct/2'], 'competition': True}",
-                   "DATASET = 'alt-step3a-out'", "OUTPUTS = ['step3a.tgz', 'step3a-report.json']"] + lines[3:])
+if not KAGGLE:  # the Colab prelude: what to download (Kaggle attaches the same inputs through kernel-metadata.json)
+    _pat_old = "    pat = r'(pool-env\\.tar\\.gz|pool-data\\.tar|pack\\.json)$' if 'pool-env-pack' in k else r'.*(adapter_model\\.safetensors|adapter_config\\.json|training_meta\\.json|\\.json|\\.tgz)$'"
+    assert _pat_old in c[1], "download pattern line changed"
+    c1 = c[1].replace(_pat_old, "    pat = r'(pool-env\\.tar\\.gz|pool-data\\.tar|pack\\.json)$'  # pool packs only")
+    lines = c1.split("\n")
+    cell1 = "\n".join([f"SOURCES = {{'datasets': ['metric/gemma-4-developer-agent-wheelhouse'], 'kernels': {PACKS!r}, "
+                       "'models': ['google/gemma-4/Other/gemma-4-e4b-it-qat-w4a16-ct/2'], 'competition': True}",
+                       "DATASET = 'alt-step3a-out'", "OUTPUTS = ['step3a.tgz', 'step3a-report.json']"] + lines[3:])
 c2 = c[2].split("\n")
 assert c2[0].startswith("HOURS") and c2[1].startswith("CONCURRENCY") and c2[2].startswith("TIME_SCALE")
 cell2 = "\n".join([f"HOURS = {a.hours}", f"CONCURRENCY = {a.concurrency}", f"TIME_SCALE = {a.scale}"] + c2[3:])
@@ -124,7 +154,8 @@ body = body[:_a] + body[_b:]  # no adapter, no hinted re-runs in E023 Steps 1-4
 cell3 = "\n".join([h[0], "FILES = " + repr(FILES), "ADAPTER = None", "FALLBACK_FILES = None", "PROBE_DATA = ''",
                    "IDS = None", "ARMS = ['probe']",
                    "PROVENANCE = {'kind': 'E023 Step 3a test-writing probe', 'student_arm': 'E023-alternative bundle-testprobe', "
-                   f"'time_scale': {a.scale}, 'arms': ['probe'], 'pass_marks': {PASS_MARKS!r}}}", body,
+                   f"'time_scale': {a.scale}, 'arms': ['probe'], 'pass_marks': {PASS_MARKS!r}"
+                   + (f", 'machine': 'Kaggle 4x L4', 'concurrency': {a.concurrency}" if KAGGLE else "") + "}", body,
                    "print('bundle written:', B, flush=True)"])
 
 c4 = c[4]
@@ -331,17 +362,61 @@ cell5 = ("import traceback\ntry:\n" + textwrap.indent(cell5, "    ") +
          "\nexcept Exception:  # the upload cell must still run: the raw logs and state dirs are in the tgz\n"
          "    traceback.print_exc()\n"
          "    (W / 'step3a-report.json').write_text(json.dumps({'error': traceback.format_exc()[-3000:]}))\n")
-cell6 = r'''import tarfile
+if not KAGGLE:
+    cell6 = r'''import tarfile
 with tarfile.open(W / 'step3a.tgz', 'w:gz') as tf:
     for n in ('student', 'alt_state', 'provenance.json', 'server_info.json', 'vllm.log', 'run-probe.log', 'ids-probe.txt'):
         if (W / n).exists():
             tf.add(W / n, arcname=n)
 ''' + c[6]
+else:  # no internet: step3a.tgz and step3a-report.json stay in /kaggle/working as the notebook's output
+    cell6 = r'''import tarfile
+names = [n for n in ('student', 'alt_state', 'provenance.json', 'server_info.json', 'vllm.log', 'run-probe.log', 'ids-probe.txt')
+         if (W / n).exists()]
+files = [p for n in names for p in ([W / n] if (W / n).is_file() else (W / n).rglob('*')) if p.is_file() and not p.is_symlink()]
+with tarfile.open(W / 'step3a.tgz', 'w:gz') as tf:  # one archive: the Kaggle output listing is paged
+    for n in names:
+        tf.add(W / n, arcname=n)
+with tarfile.open(W / 'step3a.tgz') as tf:
+    n_in = sum(1 for m in tf.getmembers() if m.isfile())
+if n_in == len(files):  # the archive holds every file: the raw folders (and the unpacked pool data) can go
+    for d in ('student', 'alt_state', 'alt_live', 'pool'):
+        shutil.rmtree(W / d, ignore_errors=True)
+else:
+    print(f'archive has {n_in} files, the folders {len(files)}: raw folders kept in the output', flush=True)
+print(f'step3a.tgz {n_in} files, {(W / "step3a.tgz").stat().st_size / 1e6:.1f} MB | step3a-report.json '
+      f'{(W / "step3a-report.json").exists()} | session {(time.time() - T0) / 3600:.2f} h', flush=True)'''
 
-cells = [c[0], cell1, cell2, cell3, cell4, cell5, cell6]
+cells = [c[0], cell1, cell2, cell3, cell4, cell5, cell6] if not KAGGLE else [cell2, cell3, cell4, cell5, cell6]
 for s in cells:
     compile(s, "<cell>", "exec")
-out = ROOT / "kaggle/colab/alt-step3a"
-out.mkdir(parents=True, exist_ok=True)
-(out / "cells.json").write_text(json.dumps(cells))
-print(f"wrote {out / 'cells.json'}: {len(cells)} cells, {sum(map(len, cells)) // 1000} kB | scale {a.scale} | n {a.n}")
+if not KAGGLE:
+    out = ROOT / "kaggle/colab/alt-step3a"
+    out.mkdir(parents=True, exist_ok=True)
+    (out / "cells.json").write_text(json.dumps(cells))
+    print(f"wrote {out / 'cells.json'}: {len(cells)} cells, {sum(map(len, cells)) // 1000} kB | scale {a.scale} | n {a.n}")
+else:
+    assert not any("/content" in s for s in cells), "a Colab path in a Kaggle cell"
+    _meta = json.loads((a.src / "kernel-metadata.json").read_text())
+    md = (f"# e023-step3a-testprobe: E023 Step 3a, can E4B write a useful test for a bug\n"
+          f"bundle-testprobe (locator_a writes the packet and a test; probe_check runs it on the original code and with "
+          f"the official fix), {a.n} pool tasks from the y and z packs, concurrency {a.concurrency}, time scale {a.scale}, "
+          f"no new task after {a.hours} h. Built by `kaggle/colab/alt_step3a_build.py --target kaggle`. "
+          "Output: step3a.tgz, step3a-report.json.")
+    nb = {"nbformat": 4, "nbformat_minor": 5,
+          "metadata": {"kernelspec": {"name": "python3", "display_name": "Python 3", "language": "python"},
+                       "language_info": {"name": "python"}},
+          "cells": [{"cell_type": "markdown", "metadata": {}, "source": md}] +
+                   [{"cell_type": "code", "metadata": {}, "source": s, "outputs": [], "execution_count": None} for s in cells]}
+    out = ROOT / "kaggle/e023-step3a"
+    out.mkdir(parents=True, exist_ok=True)
+    (out / "notebook.ipynb").write_text(json.dumps(nb, indent=1))
+    (out / "kernel-metadata.json").write_text(json.dumps({
+        "id": "ozdogant/e023-step3a-testprobe", "title": "e023 step3a testprobe", "code_file": "notebook.ipynb",
+        "language": "python", "kernel_type": "notebook", "is_private": True, "enable_gpu": True, "enable_tpu": False,
+        "enable_internet": False, "dataset_sources": ["metric/gemma-4-developer-agent-wheelhouse"],
+        "competition_sources": ["gemma-4-developer-agent"], "kernel_sources": PACKS,
+        "model_sources": ["google/gemma-4/Other/gemma-4-e4b-it-qat-w4a16-ct/2"],
+        "docker_image": _meta["docker_image"], "machine_shape": "NvidiaL4"}, indent=2))
+    print(f"wrote {out}: {len(cells)} code cells, {sum(map(len, cells)) // 1000} kB | scale {a.scale} | "
+          f"concurrency {a.concurrency} | n {a.n}")
