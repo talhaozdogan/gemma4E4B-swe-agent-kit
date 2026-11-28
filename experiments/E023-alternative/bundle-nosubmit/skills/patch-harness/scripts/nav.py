@@ -733,13 +733,10 @@ def cli() -> int:
             return 0
         (S.sdir() / f"target_{which}.md").write_text(text)
         st["targets"][which] = {"sites": sites, "tests": tests, "spans": spans}
-        test_next = S.TEST_WRITE and stage == "locator_a" and not st.get("test_saved") and not st.get("test_gave_up")
-        st["stage_done"] = not test_next  # with test writing on, save_test.py ends locator_a
+        st["stage_done"] = True
         S.event(st, "packet", stage=stage, which=which, sites=sites, tests=tests, chars=len(text))
         S.save(st)
-        print(f"PACKET WRITTEN (Target {which.upper()}): {', '.join(sites)} | tests: {tests or 'none'} — " +
-              ("next: write the test file issue_test.py with write_file, then call save_test.py" if test_next
-               else "output DONE"))
+        print(f"PACKET WRITTEN (Target {which.upper()}): {', '.join(sites)} | tests: {tests or 'none'} — output DONE")
     else:
         S.save(st)
         print("ERROR: give args mode (search, read_symbol, find_tests or write_packet) and its key: query, symbol, file or "

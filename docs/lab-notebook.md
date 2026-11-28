@@ -1398,3 +1398,9 @@ scorer-like env differs). Decision: no change to the screening plan; keep public
   No failure traced to running the test outside the project folder (the 2 fixture errors ask for pytest-mock's
   mocker, not installed). Stop rule: the test-writing feature is dropped here unless the user decides otherwise;
   the line waits for the user. Outputs eval/results/E023-alternative/step3a/.
+- 2026-11-28 E023 decision (user): test-oracle dropped completely; move straight to Step 4. Removed the Step 3a
+  test-writing code (src/save_test.py, src/probe_check.py, src/prompts/locator_a_test.md, alt_state.TEST_WRITE, the
+  write_packet branch in nav.py, make_bundle's testprobe build, the 12 probe checks, bundle-testprobe/): src/,
+  make_bundle.py and test_skills.py back to 1f45823; bundle/ and bundle-nosubmit/ rebuilt byte-identical to before
+  Step 3a (the Step 1 v9 bundles); skill test 113/113, validate_bundle GO and official compile OK for both. No
+  test-oracle skill was ever in the pipeline bundle. The Step 3a notebook builder is kept as a record.

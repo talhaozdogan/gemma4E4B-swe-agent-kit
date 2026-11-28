@@ -28,7 +28,7 @@ no graph tools, no adapters (Steps 1-4 are untrained base E4B).
 3. Tie handling: select_best applies the top-ranked option as the default and writes FINAL at once; zero-arg
    `choose_a.py`..`choose_f.py` switch options (the spec's zero-arg rule rules out passing a letter). A finalizer
    that never chooses still leaves a graded patch, and a nudge restart cannot wipe it.
-4. test-oracle is not in the bundle until Step 3 passes its stop rule (the spec enables it only then).
+4. test-oracle is not in the bundle: dropped completely after Step 3a failed (user, 2026-11-28).
 5. Probe runs on one Colab L4: the wall-clock gates and the 255 s tail scale with agent_eval's --time-scale
    (TIME_SCALE in alt_state, 1.0 as shipped). Test budgets are CPU time and stay unscaled.
 
@@ -73,3 +73,7 @@ needed), pickiness 84.9% (<= 20% needed). Mechanics fine (80/80 tests written an
 checked files do not load (20 import "Magic" from unittest.mock); among the 40 that load, 9 tasks catch the bug and
 75% of failing tests still fail with the official fix. 7 tasks unchecked (task-match bug, same-project tasks with
 identical files); cannot change the verdict (best case 20%). Details in docs/lab-notebook.md.
+
+Decision (user, 2026-11-28): test-oracle dropped completely; the Step 3a test-writing code is removed (save_test.py,
+probe_check.py, locator_a_test.md, TEST_WRITE, bundle-testprobe; sources back to 1f45823, the bundles byte-identical
+to before Step 3a). Next: Step 4.

@@ -1,6 +1,0 @@
-agent_class: SequentialAgent
-name: alternative_pipeline
-description: Test-writing probe (locator_a, finalizer) for one issue.
-sub_agents:
-  - config_path: sub_agents/locator_a.yaml
-  - config_path: sub_agents/finalizer.yaml

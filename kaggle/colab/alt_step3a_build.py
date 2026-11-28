@@ -1,5 +1,7 @@
 #!/usr/bin/env python3
 """E023 Step 3a (user, 2026-11-27): can E4B write a useful test for a bug? Colab, one L4, base E4B, no LoRA.
+Historical: Step 3a failed and the test-writing code was removed on 2026-11-28 (user: drop test-oracle); this
+builder needs experiments/E023-alternative/bundle-testprobe and src/ as of commit 3a4505c.
 
     .venv/bin/python -I kaggle/colab/alt_step3a_build.py --from kaggle/colab/b-r3c/cells.json
 
