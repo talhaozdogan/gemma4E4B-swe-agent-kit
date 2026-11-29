@@ -1497,3 +1497,17 @@ scorer-like env differs). Decision: no change to the screening plan; keep public
   38, time guard 18, ran without saving 12 (patching stop time 6, FIX limit 4, no eval call 2), early lock 4 (4
   solved), not run 3; patcher_6 saved 26, time guard 31, ran without saving 12 (stop time 9, FIX 3), lock 4 (4
   solved), not run 2. Outputs eval/results/E024-alt-pairs/pool/postmortem/.
+
+## 2026-11-29 E025-fresh-views (user spec, second): six fresh tries, alternating views, consensus-first; pool A/B pushed
+
+- From E024: repairs removed; patcher_1/3/5 the full Target A packet, patcher_2/4/6 the unanchored view (file path,
+  imports and class outline blocks, existing test file paths; no TARGET code, no -k, no test text); temperatures
+  0.25 / 0.35 / 0.40 / 0.50 / 0.55 / 0.55; early lock on 3 valid candidates with the same normalized diff (no test
+  requirement); ranking: group size, all passed, share passed, smallest diff, earliest. locator_a, gates, budgets,
+  eval_config and logging unchanged. Checks: test_skills.py 137/137; validate_bundle GO; official compile OK.
+- Offline re-rank (no GPU) of saved attempts with E025's lock and ranking: E024 pool 16 -> 18 confirmed (6 picks
+  change: auth0-500 and python-storage-1275 gained, 1 known wrong, 3 unknown; range 18-21, 0 confirmed losses);
+  E023 pool 20 -> 23 confirmed (range 21-31). Selector effect only: E025's own attempts will differ.
+- Pool A/B: kaggle/e023-step4/build.py --arm E025-fresh-views --name e025-pool --tag e025-pool -> ozdogant/e025-pool
+  (E025 then E019, same 75 held-out s1+s2 tasks, c4 x1.6, --hours 8). Embedded bundles: E019 identical, E025 only the
+  TIME_SCALE default and STATE_ROOT lines. Estimate ~3 h session.
