@@ -24,6 +24,8 @@ environment:
   sampling: {locator_a: 0.0, patcher_1: 0.25, patcher_2: 0.35, patcher_3: 0.4, patcher_4: 0.5, patcher_5: 0.55, patcher_6: 0.55, finalizer: 0.0}
   hardware: kaggle-L4x4
 
-results: {offline_rerank: "2026-11-29, no GPU: E025's lock and ranking on E024's saved attempts: 6 picks change, 16 -> 18 confirmed (range 18-21), 0 confirmed losses; on E023's: 20 -> 23 confirmed (range 21-31); eval/results/E025-fresh-views/offline-rank/"}
-verdict: ""
-decision: ""
+results:
+  offline_rerank: "2026-11-29, no GPU: E025's lock and ranking on E024's saved attempts: 6 picks change, 16 -> 18 confirmed (range 18-21), 0 confirmed losses; on E023's: 20 -> 23 confirmed (range 21-31); eval/results/E025-fresh-views/offline-rank/"
+  pool: "2026-11-29 ozdogant/e025-pool (Kaggle 4x L4, c4 x1.6, 75 held-out s1+s2 tasks): E025 17/75 vs E019 22/75 in the same session; discordant 15, E025 won 5 (33%), exact p 0.302; scorer estimate 3.76 min/task, budget model median 8.58 h, p99 9.00 h (SAFE); eval/results/E025-fresh-views/pool/"
+verdict: "NOISE (stats-referee, pool A/B vs E019; E019 ahead 10-5 on discordant tasks)"
+decision: "stop rule not met (not REAL); the line waits for the user"

@@ -1,0 +1,30 @@
+id: E026-longer-cap
+created: 2026-11-29
+parent: E025-fresh-views
+variable: "per-task time limit 5 -> 5.75 min (user 2026-11-29: extend E025's time limit, aim at ~10 h for 120 tasks): eval_config max_time_minutes 5.75, and alt_state's stage gates and patching tail stretched by the same x1.15 (gates 220/145/175/200/215/230 -> 253/167/201/230/247/265 s, TAIL 255 -> 293 s) so the stages can use the extra time. Everything else as E025 (views, temperatures, lock, ranking, call caps 90 tool calls / 100 turns, test budgets)."
+hypothesis: "More attempts reach the late slots: in E025's pool run patcher_5 ran on 44/75 tasks and patcher_6 on 30/75 (16 and 26 skipped by the time gates), and 5 tasks hit the cap. With 15% more time per task, more tasks get 5-6 attempts, more reach a 3-way early lock (15 locks solved 11 in E025). Expected effect small (0 to +2 tasks over E025's 17/75); cost about +1.3 h for 120 tasks."
+stop_rule: "Time: the budget model on measured durations (cap 5.75, x1.2, 120 tasks) must stay SAFE (P(>11 h) < 2%). Score: not below E025 by the referee rule; the decision on the line stays with the user."
+target: kaggle
+splits: [pool-sample]
+seeds: [0]
+
+environment:
+  git_sha: ""
+  bundle_sha256: ""
+  model: gemma-4-e4b-it-qat-w4a16-ct
+  model_revision: ""
+  adapter_sha256: ""
+  wheelhouse_version: ""
+  sandbox_python: ""
+  scorer_env_sha: ""
+  deps_envs: []
+  canaries_passed: false
+  vllm_version: ""
+  eval_config: {timeout_seconds: 45, max_tool_calls: 90, max_time_minutes: 5.75, max_turns: 100}
+  sampling: {locator_a: 0.0, patcher_1: 0.25, patcher_2: 0.35, patcher_3: 0.4, patcher_4: 0.5, patcher_5: 0.55, patcher_6: 0.55, finalizer: 0.0}
+  hardware: kaggle-L4x4
+
+results:
+  budget_estimate: "2026-11-29, not measured: E025's pool durations (scorer estimate) x1.15 through tools/budget_model.py --cap 5.75 --inflate 1.2 --tasks 120: median 9.86 h, p99 10.34 h, P(>11 h) 0% (cap 6.0 / x1.2 would give median 10.28 h, p99 10.78 h). validate_bundle worst case 12.5 h (warning: only safe if most tasks finish early)."
+verdict: ""
+decision: ""

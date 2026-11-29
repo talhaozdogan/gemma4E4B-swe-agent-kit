@@ -1511,3 +1511,24 @@ scorer-like env differs). Decision: no change to the screening plan; keep public
 - Pool A/B: kaggle/e023-step4/build.py --arm E025-fresh-views --name e025-pool --tag e025-pool -> ozdogant/e025-pool
   (E025 then E019, same 75 held-out s1+s2 tasks, c4 x1.6, --hours 8). Embedded bundles: E019 identical, E025 only the
   TIME_SCALE default and STATE_ROOT lines. Estimate ~3 h session.
+
+## 2026-11-29 E025-fresh-views pool A/B (ozdogant/e025-pool): E025 17/75 vs E019 22/75, NOISE; stop rule not met
+
+- Same session, same 75 held-out s1+s2 tasks, Kaggle 4x L4, c4 x1.6. E025 17/75, E019 22/75; discordant 15, E025 won
+  5 (33%), exact p 0.302, stats-referee NOISE. The stop rule (REAL and < 9.5 h) is not met: the line waits for the user.
+- Six runs on these 75 tasks: E023 20 / E019 22 (Step 4), E024 16 / E019 18, E025 17 / E019 22. E019 mean 20.7,
+  staged line mean 17.7. E019 swaps 18-22 tasks between its own runs; solved by any E019 run 35, by any staged run 26.
+- Time: scorer estimate mean 3.76 min/task (p95 5.04); budget model (cap 5, x1.2, 120 tasks) median 8.58 h, p99
+  9.00 h, P(>11 h) 0%: SAFE. 5 tasks hit the cap before the finalizer: 3 were graded on the top-ranked attempt anyway
+  (the time gate applies it), 2 had no patch (one with no attempt; one with 3 attempts, none known right, and no run
+  has ever solved that task).
+- Stages: Target A 71/75 (right file 65). Attempts per task mean 3.5 of 6; patcher_5 entered 44 (16 skipped for
+  time), patcher_6 30 (26 skipped). Attempts matching a known fix: full packet 30/147, unanchored view 16/118; by slot
+  p1 14/60, p2 9/52, p3 12/54, p4 7/47, p5 4/33, p6 0/19. Reader calls per patcher: median 0 (full), 2 (unanchored).
+- Picks: early lock 15 tasks / 11 solved; ranked 55 / 6 (group of 2: 15 / 3; singles decided by all passed 7 / 2,
+  earliest 9 / 1, share passed 1 / 0, smaller diff 14 / 0; one valid attempt 9 / 0); no FINAL 5 / 0. Known fix in the
+  pool but not picked: 2 (auth0-500: smaller diff beat patcher_1's known fix; kedro-4570: a group of 2 beat three
+  different known-fix attempts). Pass@1 (patcher_1) >= 14, Pass@6 >= 17, final 17 (the known-fix check recognises
+  14/17 graded solves, so these are lower bounds).
+- Failures by final patch: E025 right file 49, wrong files only 7, no patch 2; E019 41 / 9 / 3.
+- Outputs eval/results/E025-fresh-views/pool/ (gitignored); analysis/ holds the report, scripts and budget check.
