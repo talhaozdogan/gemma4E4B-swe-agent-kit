@@ -1624,3 +1624,22 @@ scorer-like env differs). Decision: no change to the screening plan; keep public
 - Time: scorer estimate per task mean 3.73 min, p95 7.93, max 10.06; budget (cap 10, x1.2, 120 tasks) median 8.81 h,
   p99 9.96 h, SAFE; on the 60 tasks without a crash median 9.37 h, p99 10.50 h, SAFE.
 - Report: eval/results/E028-e019x3-fix/pool/analysis/e028-report.txt. Decision: pending the user.
+
+## 2026-11-29 E028 follow-up checks (user): compaction inside the runs, threshold, damage on the 60 tasks
+
+- Only the two fixes differ between E027 and E028 (bundle diff; notebook names only; server info identical; request
+  params and tools identical to E019's minus submit_patch). The runs miss the rest of the harness's first message
+  (budget, output and read_file limits, instructions 0-5); only the layout was restored.
+- Compaction (scorer-fixed, HARNESS_README 7.2: 14,336 tokens, 5 events kept; not settable from a bundle):
+  (1) ADK stores the summary as a user-authored event appended after the 5 kept events; include_contents none starts
+  a run's view at the latest user/other-agent event, so a run sees only its instruction + summary (2 messages; E019
+  8). (2) The events to summarize are all shared-session events since the last summary, seeded with that summary, so
+  69 compactions in run_2/run_3 on 33 tasks covered earlier runs (e.g. Rapptz run_2: 18 run_1 events + run_1's
+  summary). Bundle options: include_contents default/none only, no callbacks registered; an AgentTool child runner
+  has no compaction at all.
+- The threshold is a fixed 14,336, not derived from the output limit: with 8,192 output tokens all 138 compactions
+  still fire; the crash limit becomes 24,576 input tokens and the 15 crashed requests are estimated at 16.4k-19.4k.
+- On the 60 tasks without a crash (only the picked change graded): run_1 solved 11-30, run_2 12-34, run_3 5-31;
+  pass@3 18-49. No compaction 9/22, compacted 9/38 (leaked 8/30); E019's runs on the same groups 11/8/9 of 22 and
+  7/9/10 of 38: no measurable damage from compaction in this data; E028 18 vs E019 18/17/19 on these 60.
+  eval/results/E028-e019x3-fix/pool/analysis/e028-damage.txt. Decision: pending the user.
