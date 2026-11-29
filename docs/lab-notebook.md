@@ -1643,3 +1643,19 @@ scorer-like env differs). Decision: no change to the screening plan; keep public
   pass@3 18-49. No compaction 9/22, compacted 9/38 (leaked 8/30); E019's runs on the same groups 11/8/9 of 22 and
   7/9/10 of 38: no measurable damage from compaction in this data; E028 18 vs E019 18/17/19 on these 60.
   eval/results/E028-e019x3-fix/pool/analysis/e028-damage.txt. Decision: pending the user.
+
+## 2026-11-29 E028 zero-GPU checks 1-4 (user; no grading run)
+
+- Known-fix matcher (E024/E025: reference fix + graded solving patches, non-test .py lines, spacing ignored) recognises
+  59-72% of graded solves from other sources. On the 60 tasks without a crash, other sources only: E028 run_1 8,
+  run_2 11, run_3 7 vs E019 runs 13 / 10 / 12; pass@3 14 vs 17 (E019 x3 graded 30); final E028 18 vs offline pick 22.
+  Agreement: E028 3-agree 8 (3 solved), 2-agree 12 (4), all different 24 (8); E019 x3 6 (4), 17 (9), 33 (9).
+  Leaked summaries show no copying: later-run pairs with a leak agree 11/44, without 25/92.
+- Selector signals were real: pytest cache read in 176/176 recorded runs, flags match the last pytest summary the
+  run saw (failures 18/18 flagged, passed 31/31 clean), 111 runs never ran pytest; checker counts match the traces
+  176/176 (OK 143, FIX 26). Known fix present but not picked: 2 (quantecon-769, reframe-3339).
+- run_1 vs plain E019 (75 tasks): tool calls median 10 vs 11-13; right file 73% vs 81-85%; targeted test 27% vs
+  65-69%; no test at all 61% vs 20-27%; check-patch 91% vs 89-92%; valid change 89% vs 95-96%.
+- Nested runs: E019 runs without compaction stay under 24,576 tokens in 191/225 (85%, estimate). In the harness a
+  nested agent's overflow is raised inside the tool call and ToolErrorPlugin returns it as an error result; seen in
+  E028 (xgi-517, unyt-551 analyzer overflows, the run went on). eval/results/E028-e019x3-fix/pool/analysis/e028-checks.txt
