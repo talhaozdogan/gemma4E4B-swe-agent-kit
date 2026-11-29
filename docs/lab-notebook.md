@@ -1574,3 +1574,21 @@ scorer-like env differs). Decision: no change to the screening plan; keep public
   one step removed -> 25). Budget estimate from the saved runs: median 9.41 h, p99 10.35 h for 120 tasks, SAFE.
 - Pool run: kaggle/e027-pool/build.py (new single-arm builder derived from kaggle/e023-step4/build.py) ->
   ozdogant/e027-pool, E027 alone on the same 75 held-out s1+s2 tasks, c4 x1.6.
+
+## 2026-11-29 E027-e019x3 pool run (ozdogant/e027-pool): 23/75, NOISE vs E019; two runner bugs found
+
+- 23/75 (bundle ac571b8c8f9f, session 1.77 h). Ended submitted 71, sandbox_error 4 (context overflow; the whole task and
+  its saved candidates are lost). Empty final patch on 12 tasks (11 with all three runs empty; E019 has 3-4 per run).
+- Paired vs E019's three saved runs (22 / 18 / 22): discordant 23 / 19 / 17, E027 won 52% / 63% / 53%, exact p
+  1.00 / 0.36 / 1.00: NOISE. vs the offline pick (26): only E027 9, only offline 12. E027 solved 5 tasks E019 never did.
+- Bug 1: 91 of 220 runs ended right after the code analyzer replied (87 with no change). The analyzer is attached with
+  skip_summarization, so its reply is the run's final answer; E019 gets a harness continuation nudge right after it
+  (15-16 per run of 75), but inside the chain the nudge never comes and the next gate starts.
+- Bug 2: runs never see the harness's first message, so they miss the workspace directory tree. 137 of 220 runs open
+  with search_similar_code (E019: 8-14 of 75); the code graph is missing in the pool for 68 of 75 tasks, so the runs
+  turn to the analyzer and then end (bug 1). Runs that finished with a summary left a change in 120 of 123.
+- Helper steps worked: get_status values passed 221/221, START replies 220/220, no ERROR / repeat / late baseline;
+  run_3 skipped once (time). Picks: cand_1 33 (16 solved), cand_2 18 (6), cand_3 9 (1), none 15.
+- Time: scorer estimate per task mean 2.86 min, p95 6.09, max 8.13; budget (cap 10, x1.2, 120 tasks) median 6.84 h,
+  p99 7.71 h, SAFE (low because runs end early). Report: eval/results/E027-e019x3/pool/analysis/e027-report.txt.
+- Decision: pending the user (fix options reported).
