@@ -1479,3 +1479,21 @@ scorer-like env differs). Decision: no change to the screening plan; keep public
   fresh tries run when the first attempt already passed (passing 20/31, 18/28, 7/10). Skipped for time: patcher_5
   18, patcher_6 31. Failures: right file 50, wrong files 7, no patch 2 (E019: 43 / 11 / 3). Line waits for the user.
   Outputs eval/results/E024-alt-pairs/pool/.
+- 2026-11-29 E024 post-mortem (no GPU; saved attempts, stage logs and traces of ozdogant/e024-pool; known-correct
+  fixes = the reference fix + every graded solving patch for these tasks in data/ and the four pool runs, matched on
+  .py source lines with spacing ignored; this recognises 12 of E024's 16 graded solves from other sources, so the
+  counts below are lower bounds). Repairs: 70 repair runs, 51 saved; patcher_2 repairs 0/20 pass all tests. The
+  packet showed the failed diff in 70/70 and an error or failing test name in 59/70, but in 21 runs the model aimed
+  50 edits at lines that exist only in the failed attempt (the workspace is reset before a repair), edits made 71 of
+  171, and 21 of 51 saved repairs resubmitted the same change. Of the 20 patcher_2-repair tasks: 6 had another attempt
+  pass all tests; 9 fail the same existing tests in every attempt whatever the change (2 of them graded solved with
+  those tests still failing: unrelated to the fix); 1 tests always time out; 4 different failures. Pass@1 (cand_1) >=
+  10, Pass@6 >= 19, final 16; missed: auth0-500 (patcher_3+5, lost to a sole all-passing wrong fix),
+  python-storage-1275 (patcher_2+3+5, a group of 3 failing the old tests, lost to a 2-group passing them),
+  reframe-3339 (patcher_5+6, lost on smallest diff). Selector (70 picks): early lock 6 / 5 solved; agreement of 3+
+  attempts without the lock 5 / 4; only change passing all tests 7 / 1; group of 2 19 / 4; smallest diff or earliest
+  24 / 2; single attempt 9 / 0; all picks where tests passed 36 / 4 vs nothing passed 28 / 7. No confirmed case of a
+  later stage beating a correct cand_1 (10 tasks with cand_1 known-correct, all 10 solved). Drop-off: patcher_5 saved
+  38, time guard 18, ran without saving 12 (patching stop time 6, FIX limit 4, no eval call 2), early lock 4 (4
+  solved), not run 3; patcher_6 saved 26, time guard 31, ran without saving 12 (stop time 9, FIX 3), lock 4 (4
+  solved), not run 2. Outputs eval/results/E024-alt-pairs/pool/postmortem/.
