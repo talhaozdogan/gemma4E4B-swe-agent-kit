@@ -1,0 +1,31 @@
+id: E027-e019x3
+created: 2026-11-29
+parent: E019-verify-tests
+variable: "agent architecture (user spec 2026-11-29; new Step 4 baseline, the staged locator+patcher line retired): three independent rollouts of the E019 agent per task (same tools minus submit_patch, code analyzer, check-patch, temperature 0.2, 4,096 thinking / 16,384 output tokens), each from a clean reset of the workspace, then a deterministic select_best: (1) valid non-empty diff touching only non-test source files, (2) drop candidates with failed/errored tests in pytest's last-failed cache (passed and no test run alike; all kept if all failed), (3) largest exact normalized-diff group (code files, whitespace collapsed), (4) clean normal exit + last patch checker OK on the final code, then the earliest run. 2-of-2 early lock behind EARLY_LOCK_2OF2 = False. Limits (user): 10 min per task, run_2 starts only before 5.5 min, run_3 only before 6.5 min, and only with >= 45 tool calls left; 180 tool calls, 210 turns, 60 s per command."
+hypothesis: "Offline on the three saved E019 pool runs (same 75 tasks), the bundle's own ranking picks 26/75 (single runs 22 / 18 / 22, mean 20.7; perfect pick 35). Expected on a fresh pool run: about +3 to +5 over a single E019 run, with run-to-run spread of about +-5 tasks."
+stop_rule: "Not set by the user yet (Step 4 baseline). Budget: the 120-task estimate on measured durations (cap 10, x1.2) must stay SAFE (P(>11 h) < 2%)."
+target: kaggle
+splits: [pool-sample]
+seeds: [0]
+
+environment:
+  git_sha: ""
+  bundle_sha256: ""
+  model: gemma-4-e4b-it-qat-w4a16-ct
+  model_revision: ""
+  adapter_sha256: ""
+  wheelhouse_version: ""
+  sandbox_python: ""
+  scorer_env_sha: ""
+  deps_envs: []
+  canaries_passed: false
+  vllm_version: ""
+  eval_config: {timeout_seconds: 60, max_tool_calls: 180, max_time_minutes: 10, max_turns: 210}
+  sampling: {run_1: 0.2, run_2: 0.2, run_3: 0.2, gates_and_finalizer: 0.0}
+  hardware: kaggle-L4x4
+
+results:
+  offline_select: "2026-11-29, no GPU: the bundle's x3_state.rank on the three saved E019 pool runs (E019 arms of ozdogant/e023-step4-pool, e024-pool, e025-pool): 26/75 with the pytest-cache test signal and 26/75 with each run's own last test; any one step removed -> 25; eval/results/E027-e019x3/offline-select/"
+  budget_estimate: "not measured: sum of the three saved runs per task + 0.25 min helpers, cap 10, x1.2: median 9.41 h, p99 10.35 h, SAFE; gate simulation: run_3 skipped on ~0.7/75 tasks, no cap hit"
+verdict: ""
+decision: ""

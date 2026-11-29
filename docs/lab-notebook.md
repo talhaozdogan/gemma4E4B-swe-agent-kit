@@ -1544,3 +1544,33 @@ scorer-like env differs). Decision: no change to the screening plan; keep public
   measured-durations rule) instead of a pool run first.
 - Submitted 13:55 UTC, sha256 ff9837fb8de7, kernel ozdogant/e026-longer-cap-submission v1 (zip sha matches).
   Public score pending. No pool A/B of E026 yet.
+
+## 2026-11-29 E019 across its three pool runs; selector simulations (no GPU)
+
+- E019 on the same 75 pool tasks: 22 / 18 / 22 (Step 4, E024 and E025 sessions; same bundle 010b872f, same packs and
+  settings). Solved in 0/1/2/3 runs: 40 / 15 / 13 / 7; at least once 35; spread of one run about +-5 tasks. Between any
+  two runs 18-20 tasks change result; only 7 tasks get the same change in all three runs (a run with no patch counted).
+- Picking among the three saved runs (exact, every pick is a graded run): majority vote is right on 15 of 26 tasks with
+  a majority (wrong twice: geopandas-3240, cartography-1087). Majority + run1 24, + normal exit and checker OK 25,
+  + smallest diff 27 (likely luck: 11 rules tried, inconsistent across run pairs, the opposite of E025). Looser
+  agreement (same files / lines / function) neither helps nor hurts. Cross-testing: only 4 of the 42 three-way
+  splits have a self-written repro to replay; existing tests pass for wrong candidates too.
+- Outputs eval/results/E025-fresh-views/pool/analysis/ (e019-3runs.txt, e019-selector-sim.txt).
+
+## 2026-11-29 E027-e019x3 (user spec): three independent E019 runs per task + select_best; E026 skipped
+
+- The user skipped E026 (no pool run) and retired the staged locator+patcher pipeline (E023-E026).
+- E027: SequentialAgent gate_1, run_1, gate_2, run_2, gate_3, run_3, finalizer. Runs are E019 (tools minus
+  submit_patch, same analyzer, check-patch, sampling); gates record the previous run, reset the workspace (baseline
+  commit, scratch files and every .pytest_cache removed, venvs kept) and start the next run only before 5.5 / 6.5 min
+  and with >= 45 tool calls left, else apply the best so far and submit. select_best: valid, drop candidates with
+  pytest last-failed entries (all kept if all failed), largest same-change group, clean exit + fresh checker OK,
+  earliest. 2-of-2 lock off. eval_config 60 s / 180 calls / 10 min / 210 turns.
+- Forced by the harness (explained before building): no submit in a run (submit + text reply ends the task); runs see
+  the issue only through {problem_description} (no hints, layout or environment notes; 0/75 pool tasks have hints);
+  a run cannot be stopped mid-way; test results come from pytest's cache, checker verdicts from a logging hook.
+- Checks: test_skills.py 44/44 ALL OK; validate_bundle GO (worst case 21 h warning); official compile OK. Offline with
+  the bundle's own ranking on the three saved E019 runs: 26/75 (pytest-cache signal and last-test signal alike; any
+  one step removed -> 25). Budget estimate from the saved runs: median 9.41 h, p99 10.35 h for 120 tasks, SAFE.
+- Pool run: kaggle/e027-pool/build.py (new single-arm builder derived from kaggle/e023-step4/build.py) ->
+  ozdogant/e027-pool, E027 alone on the same 75 held-out s1+s2 tasks, c4 x1.6.

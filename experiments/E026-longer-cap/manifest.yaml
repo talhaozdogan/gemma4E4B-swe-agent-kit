@@ -27,4 +27,4 @@ environment:
 results:
   budget_estimate: "2026-11-29, not measured: E025's pool durations (scorer estimate) x1.15 through tools/budget_model.py --cap 5.75 --inflate 1.2 --tasks 120: median 9.86 h, p99 10.34 h, P(>11 h) 0% (cap 6.0 / x1.2 would give median 10.28 h, p99 10.78 h). validate_bundle worst case 12.5 h (warning: only safe if most tasks finish early)."
 verdict: ""
-decision: "submitted as a probe on 2026-11-29 (ref 59106606, user override: no measured E026 durations); public score pending"
+decision: "submitted as a probe on 2026-11-29 (ref 59106606, user override: no measured E026 durations); public score pending. Then skipped by the user (2026-11-29): no pool run; the staged locator+patcher pipeline is retired for E027-e019x3"
