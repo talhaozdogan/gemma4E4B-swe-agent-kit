@@ -1,0 +1,29 @@
+id: E024-alt-pairs
+created: 2026-11-29
+parent: E023-alternative
+variable: "staged-pipeline layout, user spec of 2026-11-29 implemented as written (one package, specified by the user): locator_b removed (locator_a unchanged writes Target A); patcher_1..6 all on Target A in three pairs from two prompt templates (try: patcher_1 full packet, patcher_3 Target A file path only, patcher_5 file path + existing test file paths; repair: patcher_2/4/6 repair cand_1/3/5 when its existing tests failed, patcher_6 the failing candidate with the highest share passed when cand_5 was never recorded, otherwise a fresh try with the pair's view; patcher_2's fresh try gets the packet without the TARGET code: file path, imports, class outline, test list); patcher_2/4/6 temperature 0.55 (user: one stage per slot, repair and fresh try alike); per-stage time gates kept (E023 values); consensus lock after any patcher once 3 candidates pass all existing tests with the same normalized diff; select_best ranks valid candidates by all existing tests passed, normalized-diff group size, smallest diff, earliest (no passed-count ranking, no model tie choice; choose_<x>.py removed). Everything else as E023 (eval_config 45 s / 90 calls / 5 min / 100 turns, base E4B, no adapters)."
+hypothesis: "On the same 75 held-out pool tasks, more solves than E023's 20/75 (run e023-step4-pool), because Target B attempts landed in a right file about 54% of the time against 95% for Target A, and E023 picked a wrong-file attempt over a right-file one in 6 tasks and let the stop-after-3-failures count decide narwhals-2395. Compared with E019 in the same session by the referee rule. Risks: path-only patchers spend calls finding the code; the 0.55 temperature on repairs; the 5-minute and 12-hour budgets."
+stop_rule: "Carried from E023 Step 4 (user to confirm): the pool A/B against E019 must be REAL by the referee rule (>= 8 discordant pairs, >= 75% won) and the projected 120-task runtime < 9.5 h; otherwise the line stops until the user decides."
+target: kaggle
+splits: [pool-sample]
+seeds: [0]
+
+environment:
+  git_sha: ""
+  bundle_sha256: ""
+  model: gemma-4-e4b-it-qat-w4a16-ct
+  model_revision: ""
+  adapter_sha256: ""
+  wheelhouse_version: ""
+  sandbox_python: ""
+  scorer_env_sha: ""
+  deps_envs: []
+  canaries_passed: false
+  vllm_version: ""
+  eval_config: {timeout_seconds: 45, max_tool_calls: 90, max_time_minutes: 5, max_turns: 100}
+  sampling: {locator_a: 0.0, patcher_1: 0.0, patcher_2: 0.55, patcher_3: 0.3, patcher_4: 0.55, patcher_5: 0.8, patcher_6: 0.55, finalizer: 0.0}
+  hardware: kaggle-L4x4
+
+results: {}
+verdict: ""
+decision: ""

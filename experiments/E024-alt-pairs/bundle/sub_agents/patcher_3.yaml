@@ -1,0 +1,9 @@
+name: patcher_3
+model: gemma-4-e4b-it-qat-w4a16-ct
+description: Records one candidate fix (pair 2, first try).
+instruction: !include ../prompts/patcher_3.md
+include_contents: none
+skills:
+  - skills/patch-harness
+  - skills/code-nav
+generate_content_config: !include ../configs/repair.yaml

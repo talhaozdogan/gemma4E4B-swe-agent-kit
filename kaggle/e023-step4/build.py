@@ -14,6 +14,12 @@ the analysis and Step 5); nothing else in either bundle changes. Both arms: --ke
 --skip-canaries (training-pool tasks only; no dev or eval task here). Output: step4-pool.tgz (student/<arm>/,
 alt_state/, logs) and step4-pool-summary.json (per arm, paired counts, durations raw and / time scale).
 The dev (31) + eval (87) part is kaggle/ab-run (E023-alternative E019-verify-tests --concurrency 4 --time-scale 1.6).
+
+The same A/B for another staged-pipeline experiment (user, 2026-11-29: E024 vs E019 like the first E023 vs E019 run):
+    .venv/bin/python -I kaggle/e023-step4/build.py --arm E024-alt-pairs --name e024-pool --tag e024-pool
+writes kaggle/e024-pool/ (kernel ozdogant/e024-pool). Its summary cell also files each state dir under its task id
+(alt_state/<arm>/<instance_id>/, linked through the code sites its trace names) and writes
+alt_state/<arm>/stage_timings.jsonl (one row per task and stage: start, duration, mode, view, candidate, tests).
 """
 import argparse
 import ast
@@ -26,8 +32,11 @@ ap = argparse.ArgumentParser()
 ap.add_argument("--concurrency", type=int, default=4)
 ap.add_argument("--scale", type=float, default=1.6)
 ap.add_argument("--hours", type=float, default=8.0, help="no new task after this many hours (the second arm too)")
+ap.add_argument("--arm", default="E023-alternative", help="the staged-pipeline experiment run against E019")
+ap.add_argument("--name", default="e023-step4-pool", help="kernel slug (ozdogant/<name>)")
+ap.add_argument("--tag", default="step4-pool", help="output names: <tag>-summary.json, <tag>.tgz")
 a = ap.parse_args()
-ARM_ORDER = ["E023-alternative", "E019-verify-tests"]
+ARM_ORDER = [a.arm, "E019-verify-tests"]
 PACKS = ["ozdogant/pool-env-pack-s1", "ozdogant/pool-env-pack-s2"]
 
 # --- the task list: held-out half of Step 2, valid in packs s1 + s2, never a dev/eval/invalid task
@@ -83,15 +92,17 @@ def bundle(exp: str, alt: bool) -> dict:
     return out
 
 
-ARMS = {"E023-alternative": bundle("E023-alternative", True), "E019-verify-tests": bundle("E019-verify-tests", False)}
-assert sum(r.endswith("alt_state.py") for r in ARMS["E023-alternative"]) == 2
-PROVENANCE = {"kind": "E023 Step 4 pool A/B", "arms": ARM_ORDER, "packs": PACKS, "tasks": len(IDS),
+ARMS = {a.arm: bundle(a.arm, True), "E019-verify-tests": bundle("E019-verify-tests", False)}
+assert sum(r.endswith("alt_state.py") for r in ARMS[a.arm]) == 2
+PROVENANCE = {"kind": ("E023 Step 4 pool A/B" if a.arm == "E023-alternative" else f"{a.arm} pool A/B vs E019"),
+              "arms": ARM_ORDER, "packs": PACKS, "tasks": len(IDS),
               "task_source": "Step 2 held-out half, valid in packs s1+s2", "concurrency": a.concurrency,
               "time_scale": a.scale, "hours": a.hours, "machine": "Kaggle 4x L4",
               "e023_changes_in_this_copy": "alt_state TIME_SCALE default = time scale; STATE_ROOT /kaggle/working/alt_live"}
+TAG = a.tag
 
 write = "\n".join(["TOOLS = " + repr(TOOLS), "ARMS = " + repr(ARMS), "ARM_ORDER = " + repr(ARM_ORDER),
-                   "IDS = " + repr(IDS), "PROVENANCE = " + repr(PROVENANCE), r'''import tarfile
+                   "IDS = " + repr(IDS), "PROVENANCE = " + repr(PROVENANCE), "TAG = " + repr(TAG), r'''import tarfile
 for n, src in TOOLS.items(): (W / n).write_text(src)
 BUNDLES = {}
 for arm, files in ARMS.items():
@@ -203,46 +214,90 @@ try:
 except Exception:
     traceback.print_exc()
     S = {'error': traceback.format_exc()[-3000:]}
-(W / 'step4-pool-summary.json').write_text(json.dumps(S, indent=1, default=str))
+try:  # the staged arm's state dirs: filed under their task id (linked through the code sites the trace names)
+    arm = ARM_ORDER[0]
+    A, T = W / 'alt_state' / arm, W / 'student' / arm / 'traces'
+    tr = {i: (T / f'trace_{i}.json').read_text(errors='replace') if (T / f'trace_{i}.json').exists() else '' for i in RUN_IDS}
+    link, rows = {}, []
+    for d in sorted(A.glob('alt_*')):
+        st = json.loads((d / 'stage_state.json').read_text()) if (d / 'stage_state.json').exists() else {}
+        keys = sorted({x for t in (st.get('targets') or {}).values() for x in t.get('sites', [])} |
+                      {x for e in st.get('events', []) if e.get('kind') in ('packet', 'packet_rejected') for x in e.get('sites', [])})
+        if not keys:
+            keys = [r['site'] for r in (st.get('search_a') or {}).get('top', [])]
+        hit = [i for i in RUN_IDS if keys and all(k in tr[i] for k in keys)]
+        if len(hit) != 1:
+            extra = [l[1:].strip() for c in (d / 'pool').glob('cand_*.diff') for l in c.read_text(errors='replace').splitlines()
+                     if l.startswith('+') and not l.startswith('+++') and len(l.strip()) > 12][:6]
+            hit2 = [i for i in (hit or RUN_IDS) if all(k in tr[i] for k in keys) and extra and sum(e in tr[i] for e in extra) >= max(1, len(extra) // 2)]
+            hit = hit2 if len(hit2) == 1 else hit
+        link[d.name] = hit[0] if len(hit) == 1 else None
+    owners = Counter(v for v in link.values() if v)
+    for dn, iid in list(link.items()):
+        if iid and owners[iid] > 1:
+            link[dn] = None  # two dirs claim one task: keep both under their hash name
+    for dn, iid in link.items():
+        d = A / dn
+        st = json.loads((d / 'stage_state.json').read_text()) if (d / 'stage_state.json').exists() else {}
+        ev = st.get('events', [])
+        marks = [e for e in ev if e.get('kind') in ('enter', 'time_gate_skip', 'final_locked', 'reserve_skip')]
+        end = ev[-1]['t'] if ev else 0
+        for j, e in enumerate(marks):
+            nxt = marks[j + 1]['t'] if j + 1 < len(marks) else end
+            rec = next((x for x in ev if x.get('kind') == 'recorded' and x.get('stage') == e.get('stage') and x['t'] >= e['t']), None)
+            rows.append({'instance_id': iid, 'state_dir': dn, 'stage': e.get('stage'), 'kind': e['kind'], 'start_s': e['t'],
+                         'dur_s': round(nxt - e['t'], 1), 'mode': e.get('mode'), 'view': e.get('view'), 'repair_of': e.get('repair_of'),
+                         'recorded_k': rec and rec.get('k'), 'tests': rec and rec.get('tests')})
+        if iid:
+            d.rename(A / iid)
+    (A / 'stage_timings.jsonl').write_text(''.join(json.dumps(r) + '\n' for r in rows))
+    (A / 'state_dir_by_task.json').write_text(json.dumps(link, indent=1))
+    fins = Counter(json.loads((p / 'FINAL').read_text()).get('how') for p in A.iterdir() if (p / 'FINAL').exists())
+    S.setdefault('state', {})[arm] = {'dirs': len(link), 'linked_to_task': sum(1 for v in link.values() if v),
+                                      'final_how': dict(fins), 'stage_rows': len(rows)}
+except Exception:
+    traceback.print_exc()
+    S.setdefault('state', {})['error'] = traceback.format_exc()[-2000:]
+(W / f'{TAG}-summary.json').write_text(json.dumps(S, indent=1, default=str))
 print(json.dumps(S, indent=1, default=str)[:6000])'''
 
 finish = r'''import tarfile
-names = [n for n in ('student', 'alt_state', 'provenance.json', 'pool-ids.txt', 'step4-pool-summary.json') if (W / n).exists()]
+names = [n for n in ('student', 'alt_state', 'provenance.json', 'pool-ids.txt', f'{TAG}-summary.json') if (W / n).exists()]
 names += sorted(p.name for p in W.glob('server_info-*.json')) + sorted(p.name for p in W.glob('run-*.log')) + sorted(p.name for p in W.glob('vllm*.log'))
 files = [p for n in names for p in ([W / n] if (W / n).is_file() else (W / n).rglob('*')) if p.is_file() and not p.is_symlink()]
-with tarfile.open(W / 'step4-pool.tgz', 'w:gz') as tf:  # one archive: the Kaggle output listing is paged
+with tarfile.open(W / f'{TAG}.tgz', 'w:gz') as tf:  # one archive: the Kaggle output listing is paged
     for n in names:
         tf.add(W / n, arcname=n)
-with tarfile.open(W / 'step4-pool.tgz') as tf:
+with tarfile.open(W / f'{TAG}.tgz') as tf:
     n_in = sum(1 for m in tf.getmembers() if m.isfile())
 if n_in == len(files):  # the archive holds every file: the raw folders (and the unpacked pool data) can go
     for d in ('student', 'alt_state', 'alt_live', 'pool'):
         shutil.rmtree(W / d, ignore_errors=True)
 else:
     print(f'archive has {n_in} files, the folders {len(files)}: raw folders kept in the output', flush=True)
-print(f'step4-pool.tgz {n_in} files, {(W / "step4-pool.tgz").stat().st_size / 1e6:.1f} MB | session {(time.time() - T0) / 3600:.2f} h', flush=True)'''
+print(f'{TAG}.tgz {n_in} files, {(W / f"{TAG}.tgz").stat().st_size / 1e6:.1f} MB | session {(time.time() - T0) / 3600:.2f} h', flush=True)'''
 
 cells = [setup, write, run, summary, finish]
 for s in cells:
     compile(s, "<cell>", "exec")
-md = (f"# e023-step4-pool: E023 Step 4 pool A/B, {' vs '.join(ARM_ORDER)} (base E4B), {len(IDS)} held-out pool "
+md = (f"# {a.name}: pool A/B, {' vs '.join(ARM_ORDER)} (base E4B), {len(IDS)} held-out pool "
       f"tasks (packs s1+s2), concurrency {a.concurrency}, time scale {a.scale}\nBuilt by `kaggle/e023-step4/build.py`. "
-      "Output: step4-pool.tgz, step4-pool-summary.json.")
+      f"Output: {TAG}.tgz, {TAG}-summary.json.")
 nb = {"nbformat": 4, "nbformat_minor": 5,
       "metadata": {"kernelspec": {"name": "python3", "display_name": "Python 3", "language": "python"},
                    "language_info": {"name": "python"}},
       "cells": [{"cell_type": "markdown", "metadata": {}, "source": md}] +
                [{"cell_type": "code", "metadata": {}, "source": s, "outputs": [], "execution_count": None} for s in cells]}
-out = ROOT / "kaggle/e023-step4/pool"
+out = ROOT / ("kaggle/e023-step4/pool" if a.name == "e023-step4-pool" else f"kaggle/{a.name}")
 out.mkdir(parents=True, exist_ok=True)
 (out / "notebook.ipynb").write_text(json.dumps(nb, indent=1))
 (out / "kernel-metadata.json").write_text(json.dumps({
-    "id": "ozdogant/e023-step4-pool", "title": "e023 step4 pool", "code_file": "notebook.ipynb", "language": "python",
+    "id": f"ozdogant/{a.name}", "title": a.name.replace("-", " "), "code_file": "notebook.ipynb", "language": "python",
     "kernel_type": "notebook", "is_private": True, "enable_gpu": True, "enable_tpu": False, "enable_internet": False,
     "dataset_sources": ["metric/gemma-4-developer-agent-wheelhouse"], "competition_sources": ["gemma-4-developer-agent"],
     "kernel_sources": PACKS, "model_sources": ["google/gemma-4/Other/gemma-4-e4b-it-qat-w4a16-ct/2"],
     "docker_image": json.loads((ROOT / "kaggle/b-r3c/kernel-metadata.json").read_text())["docker_image"],
     "machine_shape": "NvidiaL4"}, indent=2))
 print(f"wrote {out}: {len(cells)} code cells, {sum(map(len, cells)) // 1000} kB | tasks {len(IDS)} | "
-      f"concurrency {a.concurrency} | scale {a.scale} | hours {a.hours} | E023 sha1 of embedded files "
-      f"{hashlib.sha1(json.dumps(ARMS['E023-alternative'], sort_keys=True).encode()).hexdigest()[:10]}")
+      f"concurrency {a.concurrency} | scale {a.scale} | hours {a.hours} | {a.arm} sha1 of embedded files "
+      f"{hashlib.sha1(json.dumps(ARMS[a.arm], sort_keys=True).encode()).hexdigest()[:10]}")

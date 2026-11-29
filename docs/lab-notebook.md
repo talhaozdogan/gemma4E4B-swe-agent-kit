@@ -1443,3 +1443,24 @@ scorer-like env differs). Decision: no change to the screening plan; keep public
   The two arms use their own bundle eval_configs (E023 45 s / 90 calls / 100 turns, E019 60 s / 60 calls / 70 turns),
   as in the pool run. Step 4 result: rule (a) fails (pool NOISE 9-11, eval NOISE leaning E019 1-5, dev NOISE 3-0);
   rule (b) holds on measured times. Line waits for the user. Outputs eval/results/E023-alternative/step4-deveval/.
+
+## 2026-11-29 E024-alt-pairs (user spec): E023 with one locator and three patcher pairs; pool A/B vs E019 pushed
+
+- User spec (2026-11-29), implemented as written; the user's answers on four points the bundle cannot do literally:
+  patcher_2/4/6 one stage each at 0.55 for repair and fresh try (a stage's temperature is fixed in its config); no
+  locator notes and locator_a untouched, patcher_2's fresh try gets the packet without its TARGET blocks (file path,
+  imports, class outline, test list); fresh tries and repairs use their pair's view; patcher_6 repairs cand_5 first,
+  else the failing candidate with the highest share passed. New experiment id (E023's bundle stays as tested).
+- Changes (experiments/E024-alt-pairs/notes.md): locator_b removed; patcher_1 full packet, patcher_3 Target A file
+  path only, patcher_5 file path + test file paths; patcher_2/4/6 repair cand_1/3/5 when its existing tests failed,
+  else a fresh try; two prompt templates (try, repair) from E023's patcher_common; consensus lock when 3 candidates
+  pass all existing tests with the same normalized diff; select_best ranks by (all passed, normalized-diff group,
+  smallest diff, earliest), no TIE / choose; gates, budgets and eval_config as E023.
+- Checks: test_skills.py 141/141; validate_bundle GO; official compile OK. locator_a prompt/config and code-nav
+  SKILL.md byte-identical to E023's.
+- Pool A/B notebook: kaggle/e023-step4/build.py gained --arm/--name/--tag (default output unchanged in content for
+  E023 except the new summary step); kaggle/e024-pool -> ozdogant/e024-pool: E024-alt-pairs then E019-verify-tests on
+  the same 75 held-out s1+s2 tasks, c4 x1.6, --hours 8 (as e023-step4-pool). Embedded bundles: E019 identical to
+  experiments/, E024 differs only in the TIME_SCALE default and STATE_ROOT lines. New in the summary cell: state dirs
+  filed under their task id (linked through the code sites in the trace; dry run on the e023-step4-pool data: 75/75
+  linked, 75/75 equal to the offline link) and alt_state/<arm>/stage_timings.jsonl. Estimate ~3 h session.
