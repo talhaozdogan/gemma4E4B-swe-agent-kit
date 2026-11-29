@@ -24,6 +24,6 @@ environment:
   sampling: {locator_a: 0.0, patcher_1: 0.0, patcher_2: 0.55, patcher_3: 0.3, patcher_4: 0.55, patcher_5: 0.8, patcher_6: 0.55, finalizer: 0.0}
   hardware: kaggle-L4x4
 
-results: {}
-verdict: ""
+results: {pool: "2026-11-29 ozdogant/e024-pool (Kaggle 4x L4, c4 x1.6, 75 held-out s1+s2 tasks): E024 16/75 vs E019 18/75, discordant 16 (E024 won 7, 44%), McNemar p 0.804, stats-referee NOISE; 120-task estimate 7.97 h measured, 9.09 h median with x1.2; eval/results/E024-alt-pairs/pool/"}
+verdict: "NOISE (pool A/B vs E019); stop rule not met, line waits for the user"
 decision: ""

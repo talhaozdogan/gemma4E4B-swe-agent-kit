@@ -1464,3 +1464,18 @@ scorer-like env differs). Decision: no change to the screening plan; keep public
   experiments/, E024 differs only in the TIME_SCALE default and STATE_ROOT lines. New in the summary cell: state dirs
   filed under their task id (linked through the code sites in the trace; dry run on the e023-step4-pool data: 75/75
   linked, 75/75 equal to the offline link) and alt_state/<arm>/stage_timings.jsonl. Estimate ~3 h session.
+- 2026-11-29 E024 pool A/B (ozdogant/e024-pool, Kaggle 4x L4, ~3.0 h session, same 75 held-out s1+s2 tasks, c4 x1.6;
+  E024 bundle sha 5e264704 with the two Kaggle lines, E019 010b872f): FAIL on the stop rule. E024-alt-pairs 16/75 vs
+  E019-verify-tests 18/75; both 9, neither 50, only E024 7, only E019 9; 16 discordant, E024 share 44%, McNemar p
+  0.804; stats-referee NOISE (also NOISE without E019's context-overflow task that E024 solved: 6 vs 9). E019 had 7
+  context-overflow endings (3 in run 1); E024 4 time caps, 0 errors. No failed health checks, no lost server
+  processes, no hangs. Run-to-run spread on these 75 tasks: E019 22 (run 1) -> 18 (run 2), only 11 solved in both;
+  E023 20 (run 1) vs E024 16 (run 2): both 12, only E023 8, only E024 4. Time (agent / 1.6 + setup): E024 3.98
+  min/task, 120 tasks 7.97 h measured, 9.09 h median / 9.46 h p99 with x1.2 (SAFE); E019 2.54 h. E024 internals
+  (state dirs filed by task id 75/75): Target A right file 65/75; final pick ranked 64, consensus 6 (after patcher_3
+  2, _4 2, _6 2), no valid 1, time ran out 4; no wrong-file pick when a right-file attempt existed (E023: 6); picked
+  and solved: patcher_1 try 35 / 10, patcher_3 try 13 / 2, patcher_2 fresh 9 / 1, patcher_4 fresh 8 / 2, patcher_4
+  repair 2 / 0, patcher_5 try 3 / 1. Repairs rarely pass all tests (patcher_2 0/20, patcher_4 3/15, patcher_6 2/16);
+  fresh tries run when the first attempt already passed (passing 20/31, 18/28, 7/10). Skipped for time: patcher_5
+  18, patcher_6 31. Failures: right file 50, wrong files 7, no patch 2 (E019: 43 / 11 / 3). Line waits for the user.
+  Outputs eval/results/E024-alt-pairs/pool/.
