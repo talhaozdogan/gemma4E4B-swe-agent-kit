@@ -1603,3 +1603,24 @@ scorer-like env differs). Decision: no change to the screening plan; keep public
 - Checks: test_skills.py 54/54 ALL OK (tree identical to the harness's command, never in a diff); validate GO;
   official compile OK with the analyzer setting False in all three runs (True in E027 and E019).
 - Pool run: kaggle/e028-pool/build.py -> ozdogant/e028-pool, same 75 held-out s1+s2 tasks, c4 x1.6.
+
+## 2026-11-29 E028-e019x3-fix pool run (ozdogant/e028-pool v1): 19/75, NOISE vs E019 and E027; 15 context overflows
+
+- Bundle 6fd67131c211, 75 held-out s1+s2 tasks, c4 x1.6, session 2.23 h. Ended submitted 58 / sandbox_error 15 /
+  time_cap 2; empty final patch 6 (E027: 12).
+- Paired: vs E019's saved runs (22 / 18 / 22) discordant 17 / 15 / 23, E028 won 41% / 53% / 43%, p 0.63 / 1.00 /
+  0.68; vs E027 (23) discordant 16, E028 won 38%, p 0.45: NOISE. On the 60 tasks without a sandbox error: E028 18,
+  E027 21, E019 runs 18 / 17 / 19.
+- Both fixes worked: 175 of 193 runs finished with a summary (159 with a change), none ended right after the analyzer;
+  179 of 193 runs read /workspace/.git/x3_layout.txt as their first call; first call run_command 184, read_file 9,
+  search 0. Helper steps clean (args 198/198, START replies 193/193).
+- New loss: all 15 sandbox errors are ContextWindowExceeded (input > 16,385 with 16,384 output tokens requested): run_1
+  9 (of 75), run_2 4 (of 63), run_3 2 (of 55); 6 of them threw away saved non-empty candidates. Per run 7.8% (E019
+  single runs: 13 in 225, 5.8%); with up to three runs per task and any overflow ending the task, 15 tasks were lost.
+  The scorer's compaction starts at 14,336 prompt tokens (it does run inside the runs: 138 summary calls on 46 tasks),
+  but with 16,384 output tokens reserved the prompt cannot pass 16,384, so a run has about 2,000 tokens of room; 8-9%
+  of steps add more than 2,048 (max 5,397). The last logged prompts before the crashes were 11.3k-14.3k. Output per
+  call in 8,450 run requests (E019, E027, E028): median about 200, p99 about 2,900, max 5,001, never cut off.
+- Time: scorer estimate per task mean 3.73 min, p95 7.93, max 10.06; budget (cap 10, x1.2, 120 tasks) median 8.81 h,
+  p99 9.96 h, SAFE; on the 60 tasks without a crash median 9.37 h, p99 10.50 h, SAFE.
+- Report: eval/results/E028-e019x3-fix/pool/analysis/e028-report.txt. Decision: pending the user.
