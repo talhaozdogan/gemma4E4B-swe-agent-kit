@@ -1,0 +1,31 @@
+id: E029-x3-parity
+created: 2026-11-29
+parent: E028-e019x3-fix
+variable: "three changes to run_1..run_3 only, chosen together by the user on 2026-11-29 after the E028 checks (plain E019, gates, finalizer, x3_state, select_best, code analyzer and limits unchanged): (1) the runs' max_output_tokens 16,384 -> 8,192 (configs/sampling_run.yaml; thinking 4,096, temperature 0.2 kept), so a run's prompt can reach 24,576 tokens instead of 16,384 (E028: 15 context overflows, the crashed requests estimated at 16.4k-19.4k); (2) the harness's first message as E019 gets it (swegemma build_agent_prompt with E019's scorer budget 5.0 min / 60 calls / 70 turns, the 60 s timeout, the 5,000-char output and 150-line / 10,000-char read limits, instructions 0-5) appended to the run instructions with the issue in its Problem Statement slot; adapted lines: the repository line (no repo name available), instructions 4 and 5 (no submit_patch in a run); the layout stays in /workspace/.git/x3_layout.txt with the START cue; (3) the ending: run the targeted test first, only then check-patch until OK, then a short summary; check-patch is said to check only the patch format and cleanliness and not to replace the targeted test (E028 run_1 ran a targeted test in 27% of tasks vs E019 65-69%)."
+hypothesis: "No context-overflow endings (E028 15); run_1 behaves like a plain E019 run (targeted test about 65%, right file about 83%); score from E028's 19 toward the offline 26 (pick among three E019-like runs); spread of one pool run about +-5 tasks."
+stop_rule: "Not set by the user. Budget: the 120-task estimate on measured durations (cap 10, x1.2) must stay SAFE (P(>11 h) < 2%)."
+target: kaggle
+splits: [pool-sample]
+seeds: [0]
+
+environment:
+  git_sha: ""
+  bundle_sha256: ""
+  model: gemma-4-e4b-it-qat-w4a16-ct
+  model_revision: ""
+  adapter_sha256: ""
+  wheelhouse_version: ""
+  sandbox_python: ""
+  scorer_env_sha: ""
+  deps_envs: []
+  canaries_passed: false
+  vllm_version: ""
+  eval_config: {timeout_seconds: 60, max_tool_calls: 180, max_time_minutes: 10, max_turns: 210}
+  sampling: {run_1: 0.2, run_2: 0.2, run_3: 0.2, runs_max_output_tokens: 8192, gates_and_finalizer: 0.0}
+  hardware: kaggle-L4x4
+
+results:
+  checks: "2026-11-29: test_skills.py 75/75 ALL OK (E028's 54 + 21 E029 checks: sampling_run = E019's sampling with 8192 only, analyzer on 16384, run.md = edited system.md + first message, first message identical to build_agent_prompt except the 3 adapted lines, ending order, no new backticks, only {problem_description}, gates/finalizer/x3_state/select_best/check_patch byte-identical to E028); validate_bundle GO; official compile OK; turn-0 render (check_turn0.py, real compile, recorder instead of the model; the renderer reproduces E019's saved pool request exactly): turn0-diff.txt"
+  budget_estimate: "not measured: E019's three saved pool runs summed per task + helpers + layout read, cap 10, x1.2, 120 tasks: median 10.00 h, p99 10.93 h, P(>11 h) 0.66%, SAFE; E028 measured: median 8.81 h, p99 9.96 h"
+verdict: ""
+decision: ""

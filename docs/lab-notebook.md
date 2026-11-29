@@ -1659,3 +1659,14 @@ scorer-like env differs). Decision: no change to the screening plan; keep public
 - Nested runs: E019 runs without compaction stay under 24,576 tokens in 191/225 (85%, estimate). In the harness a
   nested agent's overflow is raised inside the tool call and ToolErrorPlugin returns it as an error result; seen in
   E028 (xgi-517, unyt-551 analyzer overflows, the run went on). eval/results/E028-e019x3-fix/pool/analysis/e028-checks.txt
+
+## 2026-11-29 E029-x3-parity (user): E028 with the runs made like plain E019; pool run pushed
+
+- Three changes to run_1..3 only (user): output limit 16,384 -> 8,192; the harness's first message as E019 gets it
+  (budget 5.0 min / 60 calls / 70 turns, limits, instructions 0-5; repository line and instructions 4-5 adapted) in
+  the run instructions; the ending runs the targeted test before check-patch. Gates, finalizer, x3_state,
+  select_best, analyzer and limits byte-identical to E028.
+- Checks: test_skills.py 75/75; validate GO; official compile OK; turn-0 render with the real compile
+  (experiments/E029-x3-parity/turn0-diff.txt; the renderer reproduces E019's saved pool request exactly); remaining
+  differences listed in notes.md. Budget estimate median 10.00 h, p99 10.93 h, SAFE.
+- Pool run: kaggle/e029-pool/build.py -> ozdogant/e029-pool, same 75 held-out s1+s2 tasks, c4 x1.6.
