@@ -10,7 +10,7 @@ seeds: [0]
 
 environment:
   git_sha: ""
-  bundle_sha256: ""
+  bundle_sha256: "ff9837fb8de7b24da09da1385ddcc843f31cf1e23efe44a739cce58b85f1c36c"
   model: gemma-4-e4b-it-qat-w4a16-ct
   model_revision: ""
   adapter_sha256: ""
@@ -27,4 +27,4 @@ environment:
 results:
   budget_estimate: "2026-11-29, not measured: E025's pool durations (scorer estimate) x1.15 through tools/budget_model.py --cap 5.75 --inflate 1.2 --tasks 120: median 9.86 h, p99 10.34 h, P(>11 h) 0% (cap 6.0 / x1.2 would give median 10.28 h, p99 10.78 h). validate_bundle worst case 12.5 h (warning: only safe if most tasks finish early)."
 verdict: ""
-decision: ""
+decision: "submitted as a probe on 2026-11-29 (ref 59106606, user override: no measured E026 durations); public score pending"

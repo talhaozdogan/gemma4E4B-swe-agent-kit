@@ -1532,3 +1532,15 @@ scorer-like env differs). Decision: no change to the screening plan; keep public
   14/17 graded solves, so these are lower bounds).
 - Failures by final patch: E025 right file 49, wrong files only 7, no patch 2; E019 41 / 9 / 3.
 - Outputs eval/results/E025-fresh-views/pool/ (gitignored); analysis/ holds the report, scripts and budget check.
+
+## 2026-11-29 E026-longer-cap (user): E025 with 5.75 min per task; submitted as a probe (ref 59106606)
+
+- One variable: the per-task time limit 5 -> 5.75 min (user: "aim 10h"). eval_config max_time_minutes 5.75 and
+  alt_state's gates and TAIL x1.15 (253/167/201/230/247/265 s, TAIL 293 s), so the stages can use the extra time.
+  Checks: test_skills.py 137/137, validate_bundle GO (worst case 12.5 h warning), official compile OK,
+  harness-validator GO (the scorer's own eval_config loader is not in our files; the wheel handles a decimal cap).
+- 12-hour check is an estimate, not measured: E025's pool durations x1.15 through budget_model (cap 5.75, x1.2, 120
+  tasks) median 9.86 h, p99 10.34 h, P(>11 h) 0%. The user chose to submit on the estimate (override of the
+  measured-durations rule) instead of a pool run first.
+- Submitted 13:55 UTC, sha256 ff9837fb8de7, kernel ozdogant/e026-longer-cap-submission v1 (zip sha matches).
+  Public score pending. No pool A/B of E026 yet.
