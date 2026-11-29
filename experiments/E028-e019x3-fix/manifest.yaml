@@ -1,0 +1,31 @@
+id: E028-e019x3-fix
+created: 2026-11-29
+parent: E027-e019x3
+variable: "two runner bug fixes to E027, chosen together by the user on 2026-11-29 after ozdogant/e027-pool: (1) in run_1..run_3 the code analyzer is attached with skip_summarization false, so its answer comes back as a tool result and the run goes on (E027: the answer ended the run, 91 of 220 runs; E019 itself is rescued by the harness's continuation nudge, which never comes inside the chain); (2) before each START the gate writes the harness's workspace layout block (its own 3-level tree command, 200 lines max) to /workspace/.git/x3_layout.txt (inside git's folder, never part of a patch) and the START line tells the run to read it first with cat (E027 runs never saw the tree; the user chose the file over having the gate copy the tree, which the budget estimate called unsafe). Everything else as E027 (selector, gates 5.5 / 6.5 min and >= 45 calls, 10 min / 180 calls / 210 turns / 60 s, 2-of-2 lock off)."
+hypothesis: "Runs behave like full E019 runs again: about 3 non-empty candidates per task instead of 1.8, and the score moves from E027's 23 toward the offline 26 (pick among three full E019 runs); spread of one pool run about +-5 tasks."
+stop_rule: "Not set by the user. Budget: the 120-task estimate on measured durations (cap 10, x1.2) must stay SAFE (P(>11 h) < 2%)."
+target: kaggle
+splits: [pool-sample]
+seeds: [0]
+
+environment:
+  git_sha: ""
+  bundle_sha256: ""
+  model: gemma-4-e4b-it-qat-w4a16-ct
+  model_revision: ""
+  adapter_sha256: ""
+  wheelhouse_version: ""
+  sandbox_python: ""
+  scorer_env_sha: ""
+  deps_envs: []
+  canaries_passed: false
+  vllm_version: ""
+  eval_config: {timeout_seconds: 60, max_tool_calls: 180, max_time_minutes: 10, max_turns: 210}
+  sampling: {run_1: 0.2, run_2: 0.2, run_3: 0.2, gates_and_finalizer: 0.0}
+  hardware: kaggle-L4x4
+
+results:
+  checks: "2026-11-29: test_skills.py 54/54 ALL OK (E027's 44 + the layout file: header and tree identical to the harness's own command, never in a diff, kept across resets, no file and a plain START line when the harness shows no tree; analyzer setting false in the runs, E019 untouched); validate_bundle GO (worst-case warning 21 h); official compile OK, compiled analyzer tools skip_summarization False in run_1..3 (E027 and E019: True)"
+  budget_estimate: "not measured: the three saved E019 runs summed per task + 0.25 min helpers + 0.25 min for reading the layout (3 calls), cap 10, x1.2, 120 tasks: median 10.00 h, p99 10.93 h, P(>11 h) 0.66%, SAFE. Gate copying the tree instead: median 10.26-10.86 h, P(>11 h) 3-36%, UNSAFE (not built)"
+verdict: ""
+decision: ""

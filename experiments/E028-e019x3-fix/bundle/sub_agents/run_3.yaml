@@ -1,0 +1,20 @@
+name: run_3
+model: gemma-4-e4b-it-qat-w4a16-ct
+description: One independent rollout of the E019 agent.
+instruction: !include ../prompts/run.md
+include_contents: none
+tools:
+  - run_command
+  - read_file
+  - edit_file
+  - write_file
+  - get_status
+  - get_code_neighbors
+  - search_similar_code
+  - get_code_subgraph
+  - agent_tool:
+      config_path: code_analyzer.yaml
+      skip_summarization: false
+skills:
+  - skills/check-patch
+generate_content_config: !include ../configs/sampling.yaml

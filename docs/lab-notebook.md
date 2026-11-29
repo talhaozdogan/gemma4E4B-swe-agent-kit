@@ -1592,3 +1592,14 @@ scorer-like env differs). Decision: no change to the screening plan; keep public
 - Time: scorer estimate per task mean 2.86 min, p95 6.09, max 8.13; budget (cap 10, x1.2, 120 tasks) median 6.84 h,
   p99 7.71 h, SAFE (low because runs end early). Report: eval/results/E027-e019x3/pool/analysis/e027-report.txt.
 - Decision: pending the user (fix options reported).
+
+## 2026-11-29 E028-e019x3-fix (user): E027 with both runner bugs fixed; pool run pushed
+
+- User chose to fix both E027 bugs before the next pool run. (1) In the runs the code analyzer is attached with
+  skip_summarization false, so its answer is a normal tool result and the run goes on (E019 untouched). (2) Each gate
+  writes the harness's own 3-level workspace tree to /workspace/.git/x3_layout.txt (never in a patch) and the START line
+  tells the run to read it first. The user picked the file over the gate copying the tree: the copy's budget estimate
+  was median 10.3-10.9 h, P(>11 h) 3-36%, unsafe; the file's estimate is median 10.00 h, p99 10.93 h, P(>11 h) 0.66%.
+- Checks: test_skills.py 54/54 ALL OK (tree identical to the harness's command, never in a diff); validate GO;
+  official compile OK with the analyzer setting False in all three runs (True in E027 and E019).
+- Pool run: kaggle/e028-pool/build.py -> ozdogant/e028-pool, same 75 held-out s1+s2 tasks, c4 x1.6.
