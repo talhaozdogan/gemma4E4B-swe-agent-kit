@@ -1869,3 +1869,55 @@ scorer-like env differs). Decision: no change to the screening plan; keep public
 - Verdict: the judge itself is better than a coin flip only with thinking (76% on decisive pairs with V2), but on
   tasks it nets +1 to +2 of 9-11 reachable, 12 or fewer discordant tasks at <= 62% won: NOISE by the referee rule.
   Not measured: in-agent time per tie (6 calls of up to 1,024 thinking tokens for a 3-way tie) and a larger budget.
+
+
+## 2026-11-30 Verifier suite Phase 1 (CPU): Stage 0 diagnostics, Notebook 1 built, NB2/NB3 data audit
+
+- Code: kaggle/colab/verifier-zs/ vmetrics.py (the four numbers for every experiment: decisive pairs x/42, order-swap
+  consistency x/160, whole-task +W -L with discrete answers and Stage 1 kept on any flip, sequential latency from a
+  fit of 4,355 E030 scorer requests: 0.31 s + 0.011 s/1k prompt + 17.33 s/1k generated, ~58 tok/s), exp0_diagnostics.py
+  (-> data/verifier/exp0/report.txt, h0c-cases.md), nb1_ablations.py + nb1_build.py + nb1_mock_check.py, nb23_audit.py
+  (-> data/verifier/nb23-audit.txt). vmetrics reproduces the first run's 25/29/26/32 of 42 and 96/125/95/121 of 160.
+- H0a, strict agreement on the saved zero-shot run (ties+2v1, E019x3 / E030 vs Stage 1 26 / 20): V2 thinking 1,024
+  27 (+2 -1) / 23 (+4 -1); V1 thinking 28 (+3 -1) / 22 (+3 -1); thinking off 24-25 / 20-21 (net -1 to 0). Losses
+  fall from 5-7 (averaged probabilities) to 2-3. Thoughts that finished were right on 82-95% of decisive-pair calls vs
+  63-68% when cut at 1,024 (only 72 / 102 of 320 finished). Latency (estimate): tie2 / 2v1 2 calls ~35 s, tie3 6 calls
+  ~104 s; +52 to +90 min per 120 tasks with thinking, against E031's estimated p99 of 11.0 h.
+- H0b: 5 solving changes out of reach. E030 python-storage-1275: both solving runs failed 2 existing tests
+  (test_list_blobs_w_defaults / _w_explicit, old behaviour) and the failed-test filter dropped them. E019x3:
+  apiflask-659 (filter); pyzx-150, dataclasses-json-426, cartography-1087: the runs wrote test files (test_bug.py,
+  test_qasmparser_reset.py, tests/.../test_iam.py) that submit_patch strips before grading
+  (tools/execution.py strip_protected_files_from_patch), but Stage 1 marks the whole change invalid. Rules: (A) invalid
+  only when every changed file is a test file; (B) failed-test filter off or as a tiebreak after group size. Stage 1 /
+  ceiling ties-only / ceiling ties+2v1: frozen E030 20/25/26, E019x3 26/30/31; A only 20/25/26, 26/32/34; B tiebreak
+  21/26/27 (+1 storage), 26/31/32; B off 21/26/27, 25/31/32 (-1 huggingface_hub-2683); A + B tiebreak 21/26/27,
+  26/33/35 (every E019 solve reachable; tie3 E030 13 -> 27, E019 24 -> 35, so more verifier calls). Tuned on the
+  same 75 tasks.
+- H0c (pool tasks; the zero-shot run kept no thought text, so read from the patches and scores):
+  dataclasses-json-426 (E030 tie2): picked a no-op (catch and re-raise) at the decoder call named in the traceback
+  over removing the broad except/fallback that swallowed the error. redis-py-3264 (E019 tie3): picked a special
+  branch for the single a=b case that returns the raw string (drops the int conversion) over a one-condition fix.
+  softlayer-python-2188 (E019 tie3): without thinking picked rewrites that break --types and swap the command class
+  (their own test run fails, exit 1); with thinking V2 named A in both orders (position), which the strict rule turns
+  into a flip. Pattern: symptom location over root cause, no tracing of other inputs, own failing tests ignored,
+  every thought cut at 1,024. Checklist for 1C written from this (nb1_ablations.RUBRIC); 1C is reported with and
+  without these 3 tasks.
+- Notebook 1 (not run): 1A pairwise V2 thinking 2,560 (320 calls); 1B listwise V2 2,560 (172 calls, 74 run: the
+  2-candidate listwise prompt is byte-identical to the pairwise one, so those come from 1A); 1C stronger format +
+  checklist (fixed rule: higher net ties+2v1 over both pools, then decisive accuracy, then listwise). Raw calls with
+  thought text, checkpoint upload after each experiment, RESUME switch. Mock check 46/46 ALL OK (prompts, perfect
+  judge = oracle and always-A = Stage 1 in every format/mode/pool, 1B reuse, resume, full path on a vLLM stand-in).
+  Published: ozdogant/verifier-nb1-in, ozdogant/b-r2-colab-cells (nb1-zeroshot-ablations.json), runner
+  ozdogant/nb1-zeroshot-ablations-colab; output ozdogant/verifier-nb1-out. Estimate ~1 h on one L4.
+- NB2/NB3 audit (holdout: the 75 pool ids and their 72 repos, eval 87 + dev 31 ids and their 4 repos, by repo name):
+  clean pairs (distinct normalised changes) E4B plain x E4B plain 4 (4 tasks); E4B plain+hinted+replay winners x E4B
+  plain losers 83 (66 tasks), x all E4B losers 131; teacher winners x E4B plain losers 57 (40 tasks), x all E4B 92
+  (41); everything 217 pairs on 86 tasks / 74 repos. 0 kept tasks touch the holdout. Snapshots for the prompts: 49 of
+  the 86 tasks in local packs. (data/verifier/nb23-audit-x-packs.txt is from a check of the local x packs, which turned
+  out unrelated to the 75: ignore it.)
+- Trainer (training/sft/train_lora.py via kaggle/colab/trainer_build.py) and adk_submission/server.py: rank 16 is
+  the default (--rank 8 works), all text attention + MLP layers, trained on the QAT weights decompressed to bf16;
+  the server reads r from adapter_config.json and sets --max-lora-rank to 8 or 16. Loss is on labelled tokens only,
+  so answer-letter-only loss needs only a verifier row builder (none exists). Not there yet: half-epoch adapters
+  (only per epoch; --save-every overwrites one folder and is not uploaded) and a temperature-0 repeat check in the
+  serving gate (it checks load, parity and an agent behaviour probe).
