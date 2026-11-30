@@ -366,10 +366,13 @@ def train(model, wrapped, rows, a, opt, out: Path, val_rows=None) -> dict:
         orders = [sorted(range(len(rows)), key=lambda i: rows[i]["n_tokens"])] * a.epochs
     else:  # a new shuffle every epoch, reproducible from the seed (a resumed run rebuilds the same windows)
         orders = [random.Random(a.seed + e).sample(range(len(rows)), len(rows)) for e in range(a.epochs)]
-    windows, epoch_end = [], {}
+    windows, epoch_end, half_end = [], {}, {}
     for e, order in enumerate(orders):  # windows never straddle an epoch: adapter-e<k> is exactly k epochs
+        first = len(windows)
         windows += [order[i:i + a.grad_accum] for i in range(0, len(order), a.grad_accum)]
         epoch_end[len(windows) - 1] = e + 1
+        if a.half_epochs and len(windows) - first >= 2:  # adapter-e<k-0.5>: after the first half of epoch k's windows
+            half_end[first + (len(windows) - first + 1) // 2 - 1] = e + 0.5
     if a.max_steps:
         windows = windows[: a.max_steps]
     warm = max(1, int(0.03 * len(windows)))
@@ -424,7 +427,17 @@ def train(model, wrapped, rows, a, opt, out: Path, val_rows=None) -> dict:
                 erec["val_loss"] = val_loss(model, val_rows)
             logf.write(json.dumps(erec) + "\n"); logf.flush()
             log(erec)
-        if a.ckpt_every and ((step + 1) % a.ckpt_every == 0 or step in epoch_end):
+        if step in half_end:
+            h = half_end[step]
+            seen = sum(len(windows[k]) for k in range(step + 1) if k > max([j for j in epoch_end if j < step], default=-1))
+            save_adapter(wrapped, out / f"adapter-e{h}", a.rank, a.alpha,
+                         {"epoch": h, "step": step + 1, "rows_into_epoch": seen, "args": vars(a)})
+            hrec = {"epoch": h, "step": step + 1, "rows_into_epoch": seen}
+            if val_rows:
+                hrec["val_loss"] = val_loss(model, val_rows)
+            logf.write(json.dumps(hrec) + "\n"); logf.flush()
+            log(hrec)
+        if a.ckpt_every and ((step + 1) % a.ckpt_every == 0 or step in epoch_end or step in half_end):
             save_ckpt(ckpt, wrapped, opt, sched, step + 1)
         if a.deadline and time.time() > a.deadline:
             log("deadline reached; stopping after step", step)
@@ -459,6 +472,8 @@ def main() -> int:
     ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--max-steps", type=int, default=0)
     ap.add_argument("--save-every", type=int, default=50)
+    ap.add_argument("--half-epochs", action="store_true",
+                    help="also save <out>/adapter-e<k-0.5>/ halfway through each epoch (by optimizer windows)")
     ap.add_argument("--init", choices=("zero", "random"), default="zero", help="lora_B init; random = serving tests")
     ap.add_argument("--init-from", type=Path, help="adapter dir to continue from (chained sessions)")
     ap.add_argument("--check-numerics", action="store_true")

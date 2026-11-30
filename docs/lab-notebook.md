@@ -1921,3 +1921,29 @@ scorer-like env differs). Decision: no change to the screening plan; keep public
   so answer-letter-only loss needs only a verifier row builder (none exists). Not there yet: half-epoch adapters
   (only per epoch; --save-every overwrites one folder and is not uploaded) and a temperature-0 repeat check in the
   serving gate (it checks load, parity and an agent behaviour probe).
+
+
+## 2026-12-01 Notebook 1 results (ozdogant/verifier-nb1-out); Notebooks 2/3 built (LoRA verifier)
+
+- Notebook 1 (Colab 1x L4, outputs data/verifier/nb1-out-1/verifier-nb1-out/): (1) decisive / (2) consistent / (3)
+  ties+2v1 E019x3, E030 vs Stage 1 26, 20 / (4) added min per 120 tasks E019x3 / E030 (estimate):
+  baseline pair 1,024: 32/42, 121/160, 27 (+2 -1), 23 (+4 -1), +88 / 57.
+  1A pair 2,560: 31/42, 117/160, 27 (+3 -2), 20 (+2 -2), +125 / 76; thoughts finished 310/320 (was 102/320).
+  1B list 2,560: 32/42, 105/160, 27 (+3 -2), 20 (+2 -2), +66 / 50.
+  1C list 2,560 + checklist (format by the fixed rule: net equal, decisive 31 vs 32 -> list): 29/42, 112/160,
+  27 (+3 -2), 22 (+3 -1), +77 / 56; without the 3 H0c tasks E019x3 +3 -2, E030 +3 -0.
+  None beats the 1,024 baseline on (3). Longer thinking finished almost every thought, but finished-thought accuracy fell
+  from 82% (18/22) to 74% (59/80): at 1,024 the thoughts that finished were the easy cases. Listwise costs ~40% less
+  time than pairwise at the same budget with the same (3).
+- Notebooks 2/3 (user spec: answer-letter-only loss, r <= 16, half-epoch checkpoints, every checkpoint scored in vLLM
+  0.19.1 on the QAT weights with a temperature-0 check). nb23_rows.py: pairwise V2 prompt, thinking off, both orders
+  per pair, label = the letter token only. nb2 = E4B winners (plain/hinted/replay) x E4B losers: 262 rows (131 pairs, 66
+  tasks, 61 repos; median 2,700 tokens, max 11,751). nb3 = teacher winners x the same E4B losers: 184 rows (92 pairs,
+  41 tasks); 21 tasks in both. Holdout 0. Snapshots: local packs, else GitHub at base_commit (19 + 37 tasks); 352/352
+  candidates applied. train_lora.py --half-epochs (adapter-e0.5, e1, e1.5, e2). nb23_eval.py: base + every adapter on
+  the 320 V2 pairwise calls (verifier_zs.Judge.p_a with a LoRARequest), four numbers, repeat check (32 prompts scored
+  twice; 4 greedy 256-token generations twice), adapter-used check vs base, base vs the saved zero-shot thinking-off run.
+  Settings: 2 epochs, lr 1e-4, r16, alpha 16, grad-accum 8 (LoRA v2's). Mock check 37/37 ALL OK (rows, trainer
+  half-epoch + kill/resume equality, the run cell end to end with stand-ins incl. device fallback and resume).
+  Published ozdogant/verifier-nb23-in and ozdogant/b-r2-colab-cells (nb23-verifier-lora.json); outputs
+  ozdogant/verifier-nb2-out / verifier-nb3-out. Paste cell: kaggle/colab/verifier-zs/nb23-paste.py (same runtime).
