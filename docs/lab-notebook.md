@@ -1760,3 +1760,28 @@ scorer-like env differs). Decision: no change to the screening plan; keep public
 - Files: eval/results/E030-x3-nested/pool/analysis (e030-report.txt, e030-gates.txt, e030-budget-check.txt).
   Decision pending the user.
 
+## 2026-11-30 E030 CPU checks: exact grading of every run change, right-file audit, LoRA per agent
+
+- Exact grading (ozdogant/e030-grade v2, Kaggle CPU, packs s1+s2, official Evaluator with the saved patch in place of
+  the agent, 2 passes): 176 unique non-empty changes; both passes agree on all 176; the 72 final patches reproduce
+  the pool labels 72/72. Each run alone: run_1 19, run_2 20, run_3 20 (E019's runs 22/18/22). Crashed runs: 0 of 25
+  solve. pass@3 27 (E019 x3 35; only E030 2, only E019 10, exact p 0.039). Picked 19 of the 27; missed 8: earliest-
+  run tiebreak among single changes 5, gate submit_patch 1, test filter 1, a wrong pair outvoted 1.
+- The three E030 runs solve the same tasks more often than E019's three: tasks solved by exactly 1/2/3 runs 5/12/10
+  (E019 15/13/7); run pairs where only one solves 34 (E019 56). With one solve rate per task and independent runs,
+  either would expect pass@3 29.7. E019's three runs used identical settings (vLLM 0.19.1, same limits, same
+  scorer_env), but separate sessions on different days; E030's runs share one session.
+- Novel solves (solved change equal to no other source), graded: E030 runs 2/5/5, E019 runs 6/5/5.
+- Right file (runs without overflow): 77% vs E019 85%; per task E030 lower on 19, higher on 7. About half is runs
+  that left no change (13/194 vs 6/212; 8 of E030's had every edit fail and still ended with a fix summary, E019 4);
+  the rest is the wrong file (never opened a right file 27 vs 19, opened it and edited elsewhere 8 vs 6). The first
+  call is the layout cat in 97% of E030 runs; the first file opened is a right file 60% vs 67%; searching before
+  the first edit 42% vs 42%; analyzer called 9% vs 14% (named a right file 9/18 vs 15/29). Graded per-run scores do
+  not show the gap (mean 19.7 vs 20.7). Logs cannot say which first-message difference causes it.
+- LoRA per agent (code): each agent's YAML takes `adapter:`; an agent without one gets the base model
+  (adk_submission/resolvers/models.py:46-79, swegemma/harness/agent_runner.py:64-86 and 625; vLLM gets
+  --enable-lora --max-loras N --lora-modules for every adapter, adk_submission/server.py:781-797). E018 (root on
+  main_lora, analyzer on base) was scored on Kaggle (0.05). Base-model speed with LoRA enabled not measured.
+- Files: eval/results/E030-x3-nested/grade (labels.jsonl, e030-grade.tgz), pool/analysis (e030-grade-report.txt,
+  e030-rightfile.txt).
+
