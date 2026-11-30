@@ -1734,3 +1734,29 @@ scorer-like env differs). Decision: no change to the screening plan; keep public
   are 10% longer than E019's.
 - Pool run: kaggle/e030-pool/build.py -> ozdogant/e030-pool, same 75 held-out s1+s2 tasks, c4 x1.6.
 
+## 2026-11-30 E030-x3-nested pool run (ozdogant/e030-pool v1): 19/75, runs at E019 parity, 12 h check SAFE
+
+- Score 19/75 (bundle 35088e1a3f1d). Discordant pairs won vs E019's saved runs 22/18/22: 6/15, 6/11, 9/21; vs E029
+  (23) 6/16; vs E028 (19) 9/18. NOISE (every exact p >= 0.45). Offline pick on E019's three runs: 26 (E030 won 3/13,
+  p 0.09).
+- No task lost to an overflow (0 sandbox errors), 0 time caps. Runs that overflowed and came back to their gate as a
+  tool error: run_1 9, run_2 9, run_3 7 (25 of 219, 11%). All 25 crash flags match a real overflow in the trace;
+  none was set on a normal result. Each gate called its run exactly once; no ALREADY_RAN.
+- Isolation held: each run's first request has only its fixed START text (75/72/72), all 3,044 run requests have
+  one user message, no compaction requests anywhere.
+- New failure: in 4 tasks a gate called submit_patch after its run returned a normal summary (gate_1 3, gate_3 1),
+  which ended the task with no pick (0 solved; E029 solved 2 of these).
+- Each run alone vs plain E019 (r1/r2/r3): median calls 12/13/12 vs 12/11/13; median scorer min 1.07/1.21/1.07 vs
+  1.02/0.99/1.07; non-empty fix 91/89/92% vs 95/96/96%; right file 72/74/76% vs 85/81/84%; targeted test 65/61/65%
+  vs 69/68/65%; no test 23/26/19% vs 21/20/27%; known fix (other sources) 17/15/16 vs 16/13/17. E029's runs on
+  the same matcher: 14/6/11. pass@3 by known fix 24 (E019 x3 24, E029 17).
+- Full 3-candidate pools 71 (all three finished without an overflow: 54). Agreement among finished candidates:
+  all 3 agree 9 (solved 7), 2 agree 11 (3), all 3 different 27 (8), 2 different 15 (1), 1 candidate 6 (0), none 3
+  (0), ended early 4 (0). Known fix among the candidates but not picked: 7 (earliest-run tiebreak 4, a wrong pair
+  outvoted a lone fix 1, test filter dropped a known-fix pair 1, a matcher false positive 1). No crashed candidate
+  was a known fix, so the crash rule cost nothing.
+- Budget on measured times: mean 4.07 scorer min per task; cap 10, x1.2, 120 tasks: median 9.76 h, p99 10.60 h,
+  P(>11 h) 0.03%, SAFE.
+- Files: eval/results/E030-x3-nested/pool/analysis (e030-report.txt, e030-gates.txt, e030-budget-check.txt).
+  Decision pending the user.
+
