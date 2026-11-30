@@ -1686,3 +1686,37 @@ scorer-like env differs). Decision: no change to the screening plan; keep public
 - Files: eval/results/E029-x3-parity/pool/analysis (e029-report.txt, e029-checks.txt, e029-length.txt).
   Decision pending the user.
 
+## 2026-11-30 E029 zero-GPU checks before E030 (user: runs as nested tools)
+
+- Nesting (ADK 1.36.1 + harness plugins, model-free mock experiments/E029-x3-parity/checks/nested_mock.py):
+  gate -> run tool -> analyzer tool works. The analyzer's answer does not end the run. An overflow at either
+  level comes back to the caller as a tool error and the task goes on. Tool calls inside nested runs count
+  against the task limit (180) and model calls against turns (210), via the display plugin that nested runners
+  inherit. The skill wrapper walks into agents inside tools. The run gets {problem_description} from the copied
+  state.
+- Per-run limit: not possible as a hard limit (no per-agent field, the scorer passes no callbacks, AgentTool starts
+  the run with ADK's default 500 model calls). Once the task limit is used up, a nested run gets "budget exhausted"
+  errors but keeps calling the model until it stops or the time cap. The run's user message is the gate's
+  `request` text; the harness first message can only sit in the run's instructions (as in E029).
+- Cleanup: the next gate's script always resets the workspace (back to the start commit, new untracked files
+  deleted, every .pytest_cache deleted). But record() first saves a dead run's half change as a normal candidate
+  ("finished" is always true), and it can win (experiments/E029-x3-parity/checks/overflow_sim.py).
+- run_2's low count: no gate_2 or prompt bug (a run's first request is the same in all three runs apart from the
+  name), and not caused by run_3 being skipped on the hard tasks (on the 55 tasks with all three runs: 7 vs 12).
+  Runs that saw a compaction summary: run_2 0 known fixes of 31 (5 left no source change), run_3 4 of 24; runs
+  that never saw one: run_2 7 of 33, run_3 8 of 31. 19 of 32 run_2 first summaries say the fix is done. Example:
+  MongoEngine-2858, where run_2 was still reading, the summary described run_1's submitted fix and run_2 stopped
+  without editing.
+- The 5 wrong "all three agree" tasks: 4 had no compaction at all; E019's own runs made the same change on all 4
+  (1-3 of 3) and it was graded wrong elsewhere. dataclasses-json-426: run_1 and run_2 agreed before any summary;
+  run_3 edited after seeing one.
+- Output tokens (runs, 4,300 requests): max 7,930, p99 2,469, p999 4,154; 1 request >= 6,144, none cut. Estimated
+  share of nested runs that would pass the prompt room (E019's 225 runs replayed without compaction): 15% at 8,192
+  output, 10% at 6,144, 8% at 4,096.
+- auth0-500: not stale. run_1 ran the test file 3 times after its last edit and each time test_all failed because
+  the old test asserts the old request parameters, which the right fix changes. Over all of E029 the test filter
+  changed 10 picks: kept a known fix 2, dropped one 1 (auth0). Candidates with failed tests are known fixes 9% of
+  the time (4/46), without 27% (37/138).
+- Files: eval/results/E029-x3-parity/pool/analysis (e029-anomalies.txt, e029-saw-summary.txt,
+  e029-leak-effect.txt, e029-test-filter.txt, nested-mock.txt).
+
