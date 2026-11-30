@@ -1820,3 +1820,29 @@ scorer-like env differs). Decision: no change to the screening plan; keep public
   0.45: 10, 2, 9). Final graded scores of the staged line 20/16/17 vs E019 22/18/22 in the same sessions.
 - File: eval/results/E030-x3-nested/pool/analysis/temps-report.txt.
 
+
+## 2026-11-30 Step 4 frozen as E031; zero-shot verifier benchmark packaged for Colab (no GPU run)
+
+- E031-step4-freeze (user): E030 with no submit_patch in gate_1..3 (only the finalizer submits; gate step 5 and the
+  gate script's early-finish and locked outputs no longer name submit_patch, SUBMIT -> FINISHED_EARLY) and the
+  user's edit-recovery line verbatim in run.md after the "not found" line. Temperatures 0.2/0.2/0.2; every other
+  bundle file byte-identical to E030. test_skills 128/128, nested_flow_mock normal + early ALL OK, validate GO,
+  official compile OK; budget estimate SAFE (gate-ended tasks raised to the p90 of full tasks: median 10.16 h,
+  P(>11 h) 0.97%). Commit 2f2be4a. No GPU run (no Kaggle GPU quota).
+- Verifier benchmark (kaggle/colab/verifier-zs/build_bench.py, CPU): E030 and 3x E019 on the 75 pool tasks, Stage 1 =
+  the frozen select_best (E031 x3_state.rank). Reproduced: E030 19/75 as run (all 70 FINAL winners re-picked); with
+  crossgl__crosstl-95's gate bug excluded 20/75 (select_best picks run_1, a solve; the other 3 gate-ended tasks had
+  one run). E019 x3 26/75 with or without the crashed rule (13 sandbox-error runs). Splits (tasks; Stage 1 solved ->
+  oracle inside the split): E030 tie2 19 (4 -> 5), tie3 13 (4 -> 8), 2v1 6 (3 -> 4), ceiling ties-only 25, ties+2v1
+  26; E019 x3 tie2 13 (3 -> 4), tie3 24 (6 -> 9), 2v1 11 (4 -> 5), ceiling 30 / 31. Pass@3 solves out of the
+  verifier's reach (Stage 1 drops them): E030 1 (test filter), E019 4 (3 touched a test file, 1 test filter).
+- Prompts: V1 = issue (no pool task has hints), files, diff -U8 from the snapshot (209/209 applied), enclosing
+  function/class after the change (80 lines cap, 6 per candidate); V2 = V1 + the candidate's own pytest/unittest
+  commands, exit codes, last 15 lines (last 4 runs). No thinking, summaries, reads or run names (checked: 0 blocks).
+  Pairwise prompt tokens (Gemma tokenizer, 160 pairs): V1 p50 2,133, p90 3,261, p99 6,877, max 8,313; V2 p50 2,450,
+  p90 3,703, p99 7,321, max 8,738.
+- Scorer (verifier_zs.py): exact QAT E4B on vLLM 0.19.1, image/audio limits 0, both orders per pair, P(A) from the
+  next-token logprobs after a forced "Answer: Candidate", 3-way by summed win probability; thinking off vs a 1,024
+  budget. CPU checks: a perfect fake judge reaches the oracle (25/26, 30/31), an always-A judge gives Stage 1 exactly
+  (orders cancel), full code path against a vLLM stand-in OK. Inputs: private datasets ozdogant/verifier-zs-in and
+  ozdogant/b-r2-colab-cells (verifier-zs.json); runner ozdogant/verifier-zs-colab; output ozdogant/verifier-zs-out.
