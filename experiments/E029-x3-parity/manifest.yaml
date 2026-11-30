@@ -9,8 +9,8 @@ splits: [pool-sample]
 seeds: [0]
 
 environment:
-  git_sha: ""
-  bundle_sha256: ""
+  git_sha: "b78b5dc"
+  bundle_sha256: "cac0a38247dbe903a37d963cfd7c97b5da0dc7ae2d67d13684bb54b418a5523a"
   model: gemma-4-e4b-it-qat-w4a16-ct
   model_revision: ""
   adapter_sha256: ""
@@ -19,7 +19,7 @@ environment:
   scorer_env_sha: ""
   deps_envs: []
   canaries_passed: false
-  vllm_version: ""
+  vllm_version: "0.19.1"
   eval_config: {timeout_seconds: 60, max_tool_calls: 180, max_time_minutes: 10, max_turns: 210}
   sampling: {run_1: 0.2, run_2: 0.2, run_3: 0.2, runs_max_output_tokens: 8192, gates_and_finalizer: 0.0}
   hardware: kaggle-L4x4
@@ -27,5 +27,7 @@ environment:
 results:
   checks: "2026-11-29: test_skills.py 75/75 ALL OK (E028's 54 + 21 E029 checks: sampling_run = E019's sampling with 8192 only, analyzer on 16384, run.md = edited system.md + first message, first message identical to build_agent_prompt except the 3 adapted lines, ending order, no new backticks, only {problem_description}, gates/finalizer/x3_state/select_best/check_patch byte-identical to E028); validate_bundle GO; official compile OK; turn-0 render (check_turn0.py, real compile, recorder instead of the model; the renderer reproduces E019's saved pool request exactly): turn0-diff.txt"
   budget_estimate: "not measured: E019's three saved pool runs summed per task + helpers + layout read, cap 10, x1.2, 120 tasks: median 10.00 h, p99 10.93 h, P(>11 h) 0.66%, SAFE; E028 measured: median 8.81 h, p99 9.96 h"
-verdict: ""
-decision: ""
+  pool: "2026-11-30 ozdogant/e029-pool v1 (75 held-out s1+s2 tasks, Kaggle 4xL4, c4, time x1.6), eval/results/E029-x3-parity/pool: 23/75; 0 context overflows (E028 15); 6 tasks ended at the task time cap (10 min scorer, all lost, E019 solved them 0/3 each, E028 2); full 3-run pool on 55 tasks (48 with three valid source changes); vs E019's saved runs 22/18/22 won 8/15, 12/19, 10/19 (53/63/53%); vs E028 19 won 10/16 (62%); vs E027 23 won 11/22; offline pick on E019 x3 26. run_1 vs E019 r1/r2/r3: tool calls median 17 vs 12/11/13, scorer min median 1.57 vs 1.02/0.99/1.07, non-empty 100% vs 95/96/96%, right file 87% vs 85/81/84%, targeted test 73% vs 69/68/65%, no test 16% vs 21/20/27%, whole folder 12% vs 9/13/9%, check-patch 99% vs 92/89/92%. Known fix: run_1 22 (other sources 14), run_2 7 (6), run_3 12 (11); E019 other-source 16/12/15; pass@3 >= 27. Agreement: 3 agree 7 (solved 2), 2 agree 14 (6), all different 31 (13), 2 different 10 (1), 1 candidate 11 (1), none 2 (0). Missed known fixes 4. Compaction: 272 on 58 tasks (run_1 158, run_2 60, run_3 54), leaked 108 on 46 tasks (run_2 54 of 60, run_3 54 of 54); solved no compaction 8/17, compacted no leak 1/12, leaked 14/46 (E019 on the same groups 7-9/17, 0-2/12, 11-13/46). After every compaction a run sees 2 messages (instructions + summary; E019 8): compacted run_1 calls median 30 vs E019 15-17, not compacted 8 vs 8-9; leaked run_2 found a known fix on 0 of 24 tasks where run_1 found 8"
+  budget_check: "measured (e029-scorer-durations.csv, cap 10, x1.2, 120 tasks): median 12.20 h, p99 13.38 h, P(>11 h) 99.02%, P(>12 h) 65.22%, UNSAFE (largest safe cap 6.5 min); x1.0: median 10.61 h, P(>11 h) 21.8%"
+verdict: "NOISE (no comparison reaches 8 discordant pairs with >= 75% won); budget UNSAFE"
+decision: "pending the user"

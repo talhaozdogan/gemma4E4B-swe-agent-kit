@@ -1670,3 +1670,19 @@ scorer-like env differs). Decision: no change to the screening plan; keep public
   (experiments/E029-x3-parity/turn0-diff.txt; the renderer reproduces E019's saved pool request exactly); remaining
   differences listed in notes.md. Budget estimate median 10.00 h, p99 10.93 h, SAFE.
 - Pool run: kaggle/e029-pool/build.py -> ozdogant/e029-pool, same 75 held-out s1+s2 tasks, c4 x1.6.
+
+## 2026-11-30 E029-x3-parity pool run (ozdogant/e029-pool v1): 23/75, no overflows, 12 h check UNSAFE
+
+- Score 23/75 (bundle cac0a38247db): vs E019's saved runs 22/18/22 won 53/63/53% of discordant pairs; vs E028 (19)
+  10/16; vs E027 (23) 11/22. NOISE. Offline pick on E019's three runs: 26.
+- Context overflows 0 (E028 15); one analyzer overflow came back as a tool error. 6 tasks hit the task time cap
+  and were lost without a pick (E019 solved them 0/3 each). Full 3-run pool on 55 tasks.
+- run_1 now matches E019 on testing: targeted test 73% (E019 65-69%), no test 16% (20-27%), check-patch 99%.
+  Known fix run_1 22, run_2 7, run_3 12 (other sources 14/6/11; E019 runs 16/12/15).
+- Compaction: 272 on 58 tasks; 108 of the 114 run_2/run_3 compactions cover earlier runs. After every compaction a
+  run sees only its instructions and the summary (2 messages; E019 8). Compacted run_1: median 30 calls vs E019's
+  15-17; uncompacted: 8 vs 8-9. Leaked run_2 found a known fix on 0 of 24 tasks where run_1 found 8.
+- Budget on measured times: median 12.20 h, p99 13.38 h, P(>11 h) 99%, UNSAFE (largest safe cap 6.5 min).
+- Files: eval/results/E029-x3-parity/pool/analysis (e029-report.txt, e029-checks.txt, e029-length.txt).
+  Decision pending the user.
+
