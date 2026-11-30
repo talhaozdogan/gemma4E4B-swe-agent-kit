@@ -1847,3 +1847,25 @@ scorer-like env differs). Decision: no change to the screening plan; keep public
   budget. CPU checks: a perfect fake judge reaches the oracle (25/26, 30/31), an always-A judge gives Stage 1 exactly
   (orders cancel), full code path against a vLLM stand-in OK. Inputs: private datasets ozdogant/verifier-zs-in and
   ozdogant/b-r2-colab-cells (verifier-zs.json); runner ozdogant/verifier-zs-colab; output ozdogant/verifier-zs-out.
+
+
+## 2026-11-30 Zero-shot verifier on Colab (1x L4): results
+
+- Run: Colab, output ozdogant/verifier-zs-out (2026-11-30 20:04 UTC), saved to data/verifier/zs-out-1 (report.json,
+  pairs-*.jsonl, run.log; check.txt = independent recompute from the pair files, all 16 task scores match). Inputs
+  byte-identical to commit b3c19ca (bench.jsonl, verifier_zs.py). vLLM up 270 s, template check OK, 0 prompts too
+  long, all four settings finished (thinking off 102 / 122 s, 1,024-token thinking 513 / 562 s for 320 prompts).
+- Pair level (160 pairs, 42 where exactly one candidate solves): right V1 off 25/42 (p 0.28), V2 off 26/42 (p 0.16),
+  V1 thinking 29/42 (p 0.02), V2 thinking 32/42 (p 0.001). Same winner in both orders: off 96 / 95 of 160, thinking
+  125 / 121. Thinking off prefers the first candidate (A chosen 184 / 200 of 320). With thinking, 72 / 102 of 320
+  thoughts ended on their own (median 825 / 860 tokens); the rest were cut at 1,024.
+- Task level vs Stage 1 (E019 x3 26/75, E030 20/75 with the gate bug excluded), wins/losses over both pools:
+  ties-only (headroom 9): V1 off +6 -5, V1 thinking +5 -3, V2 off +5 -4, V2 thinking +5 -4; ties+2v1 (headroom 11):
+  V1 off +7 -7, V1 thinking +6 -4, V2 off +6 -7, V2 thinking +7 -5. Best totals: V1 thinking ties+2v1 E019 27 / E030
+  21; V2 thinking ties+2v1 26 / 22. E030 gains in every setting (+1 to +3); E019 x3 is -3 to +1. Two greedy calls
+  per pair (no probabilities, as a judge inside the bundle would answer) give the same totals within 1 task.
+- Same in all four settings: wins dissect.cstruct-88, jupyterlab_server-388, scrapy-6671 (E030), websocket-client-929
+  (E019); losses dataclasses-json-426 (E030), redis-py-3264, softlayer-python-2188 (E019).
+- Verdict: the judge itself is better than a coin flip only with thinking (76% on decisive pairs with V2), but on
+  tasks it nets +1 to +2 of 9-11 reachable, 12 or fewer discordant tasks at <= 62% won: NOISE by the referee rule.
+  Not measured: in-agent time per tie (6 calls of up to 1,024 thinking tokens for a 3-way tie) and a larger budget.
