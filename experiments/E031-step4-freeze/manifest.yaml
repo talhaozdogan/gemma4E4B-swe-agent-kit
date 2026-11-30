@@ -10,7 +10,7 @@ seeds: [0]
 
 environment:
   git_sha: ""
-  bundle_sha256: ""
+  bundle_sha256: "5526d1f47d5f3c5feb525731eeb7be0a89c53c75576b2831e22812e9b029408f"
   bundle_tree_sha12: "7eeedc60d826"
   model: gemma-4-e4b-it-qat-w4a16-ct
   eval_config: {timeout_seconds: 60, max_tool_calls: 180, max_time_minutes: 10, max_turns: 210}
@@ -21,4 +21,4 @@ results:
   checks: "2026-11-30: test_skills.py 128/128 ALL OK (E030's 112 with the gate outputs renamed, plus E031 checks: run.md = E030's plus the one line after the 'not found' line, the user's text verbatim; gate_k.yaml = E030's minus submit_patch; gate_k.md = E030's except step 5; only finalizer.yaml declares submit_patch; x3_state.py = E030's except the three gate return texts; every other bundle file byte-identical to E030; none of the gate script outputs names submit_patch; early finish -> FINISHED_EARLY, next gate FINAL_LOCKED, select_best FINAL_LOCKED tells the finalizer to submit, winner kept). checks/nested_flow_mock.py ALL OK (28 checks, gates built from their yaml: no gate submitted, the finalizer submitted once) and 'early' mode ALL OK (gate_2 at 44 calls left -> FINISHED_EARLY, gate_3 FINAL_LOCKED, run_2/run_3 never start, one submit by the finalizer, no tool-not-found error). validate_bundle GO; official compile OK (gates: get_status, run_k, skills; finalizer: submit_patch)."
   budget_estimate: "not measured: E030's measured scorer times with the 4 gate-ended tasks raised to the p90 of full tasks (6.17 min): mean 4.20 min, cap 10, x1.2, 120 tasks: median 10.16 h, p99 11.00 h, P(>11 h) 0.97%, SAFE (E030 measured: median 9.76 h, P 0.03%)"
 verdict: ""
-decision: ""
+decision: "submitted as a probe on 2026-11-30 20:19 UTC at the user's request (ref 59173795, kernel ozdogant/e031-step4-freeze-submission v1, zip sha 5526d1f47d5f); no GPU eval of E031; public score pending"
