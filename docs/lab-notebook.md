@@ -1806,3 +1806,17 @@ scorer-like env differs). Decision: no change to the screening plan; keep public
   tok/s, Oct), never a server without LoRA; needs a GPU session to answer.
 - Files: eval/results/E030-x3-nested/pool/analysis (e030-clones.txt, repo_name_probe.py).
 
+## 2026-11-30 Results by temperature from earlier experiments (logs only)
+
+- Only the staged line (E023, E024, E025) ran tries at several temperatures on the 75 pool tasks; every E019-style
+  full run (E019, E027-E030) used 0.2. Tries matched against known fixes (reference + every graded solve incl. the
+  E030 CPU grading). Per try, known-fix rate by temperature (fresh tries): 0.0 26%, 0.25 27%, 0.30 23%, 0.35 21%,
+  0.40 16%, 0.50 19%, 0.55 18%, 0.70 13%, 0.80 22%. Temperature is mixed with view, target and slot order (later
+  slots run on the tasks without an early lock), so no row is a clean temperature test.
+- Closest clean pairs: E023 patcher_5 (0.8) vs patcher_1 (0.0), same Target A, same 37 tasks: 12 vs 17 known fixes,
+  0.8 added 1 task. E024 patcher_5 (0.8, path+tests view) vs patcher_1 (0.0, full packet) on 30 tasks: 7 vs 5, added 5.
+- Higher temperature makes tries less alike: same change in pairs of tries above 0.45 10-14%, at 0.45 or below
+  20-28%. Tasks with a known fix only from tries above 0.45: E023 2, E024 5, E025 3 (only from tries at or below
+  0.45: 10, 2, 9). Final graded scores of the staged line 20/16/17 vs E019 22/18/22 in the same sessions.
+- File: eval/results/E030-x3-nested/pool/analysis/temps-report.txt.
+
