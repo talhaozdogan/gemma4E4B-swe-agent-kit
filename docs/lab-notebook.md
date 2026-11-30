@@ -1785,3 +1785,24 @@ scorer-like env differs). Decision: no change to the screening plan; keep public
 - Files: eval/results/E030-x3-nested/grade (labels.jsonl, e030-grade.tgz), pool/analysis (e030-grade-report.txt,
   e030-rightfile.txt).
 
+## 2026-11-30 E030 zero-GPU audit: are the three runs clones? E031 levers (code checks)
+
+- The 10 tasks E019 solved and no E030 run did: E019 solved 8 of them in only 1 of 3 runs (its other runs missed
+  the same way). E030's 30 runs there: right file but wrong change 17, wrong file 8 (dapr-692 3x global_settings.py,
+  kedro-4570 3x node.py, websocket-929 2x _http.py), every edit failed 3, overflow 2.
+- Run-to-run likeness is the same as E019's: all three runs open the same first code file 54/72 tasks (E019 55/75),
+  pairs 83% vs 80%; same first three files 18 vs 18; same final change 9 vs 7 tasks; the first thinking texts of
+  run_1 and run_2 share a shorter opening (median 40 characters vs 93). The pass@3 gap is in outcomes only (single-
+  run solves 5 vs 15). vLLM: seed=0 (engine default) and prefix caching on in all four runs (E019 x3, E030); no
+  request carries a seed.
+- Levers (code): per-run temperature/top_p/top_k work (no scorer limit on them, swegemma/config.py:59-67; ADK
+  passes top_k, lite_llm.py:1950-1964; LiteLLM 1.82.4 as on Kaggle sends top_k to vLLM, tested against a fake
+  server); a per-request seed cannot be set from the bundle. Distinct START texts per run: plain text, no limit.
+  Repository name: not in session state (only problem_description and hints, agent_runner.py:676-680) and no tool
+  returns it; a gate script could read it from the repo's own files (pool snapshots: exact owner/name 184/192,
+  different 7, none 1). Failed-edit empty runs: 7 of 8 called check-patch after the last edit and got "empty diff"
+  + FIX, then ended with a fix summary; all 35 failed edits were "old_string not found", the same long old_string
+  repeated 4-5 times. LoRA latency: serving_check.py times base vs adapter on one LoRA-enabled server (116 vs 90
+  tok/s, Oct), never a server without LoRA; needs a GPU session to answer.
+- Files: eval/results/E030-x3-nested/pool/analysis (e030-clones.txt, repo_name_probe.py).
+
