@@ -1544,6 +1544,7 @@ scorer-like env differs). Decision: no change to the screening plan; keep public
   measured-durations rule) instead of a pool run first.
 - Submitted 13:55 UTC, sha256 ff9837fb8de7, kernel ozdogant/e026-longer-cap-submission v1 (zip sha matches).
   Public score pending. No pool A/B of E026 yet.
+- 2026-11-30: public score 0.03 (ref 59106606), the stock-E4B level (E001/E002 0.03); E014 0.10 stays best.
 
 ## 2026-11-29 E019 across its three pool runs; selector simulations (no GPU)
 
