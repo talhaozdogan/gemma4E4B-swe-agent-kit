@@ -1720,3 +1720,17 @@ scorer-like env differs). Decision: no change to the screening plan; keep public
 - Files: eval/results/E029-x3-parity/pool/analysis (e029-anomalies.txt, e029-saw-summary.txt,
   e029-leak-effect.txt, e029-test-filter.txt, nested-mock.txt).
 
+## 2026-11-30 E030-x3-nested (user): the three runs nested in the gates; pool run pushed
+
+- User's choices: runs as nested tools (gate -> run -> analyzer); crash flag via crashed_k.py before the reset,
+  crashed candidates out of the groups and used only when no finished run left a valid change; runs' output 6,144;
+  the 60-call allowance stays an instruction; one fixed request text per run in the gate's instructions. Kept from
+  E029: run.md, the ending, the pytest filter, start gates, limits. Added because the nesting needs it: ALREADY_RAN
+  when a gate calls its script again after its run left a change.
+- Checks: test_skills.py 112/112; checks/nested_flow_mock.py ALL OK (real ADK, harness plugins and counters, the
+  bundle's prompts and scripts, scripted model; a flat-chain control does compact); validate GO; official compile
+  OK; turn0-diff.txt: the nested run_1 sees E029's run_1 request apart from the user-message prefix and 6,144.
+- Budget estimate (E019's runs + measured gate time, start gates): median 9.67 h, p99 10.61 h, SAFE; UNSAFE if runs
+  are 10% longer than E019's.
+- Pool run: kaggle/e030-pool/build.py -> ozdogant/e030-pool, same 75 held-out s1+s2 tasks, c4 x1.6.
+

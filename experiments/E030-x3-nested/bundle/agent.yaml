@@ -1,0 +1,8 @@
+agent_class: SequentialAgent
+name: e019x3_runner
+description: Three independent runs of the E019 agent on one issue, then a deterministic pick of the best change.
+sub_agents:
+  - config_path: sub_agents/gate_1.yaml
+  - config_path: sub_agents/gate_2.yaml
+  - config_path: sub_agents/gate_3.yaml
+  - config_path: sub_agents/finalizer.yaml

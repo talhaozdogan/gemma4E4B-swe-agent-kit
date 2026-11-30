@@ -1,0 +1,14 @@
+name: gate_2
+model: gemma-4-e4b-it-qat-w4a16-ct
+description: Records the previous run, resets the workspace and runs run_2 as a tool (or finishes early).
+instruction: !include ../prompts/gate_2.md
+include_contents: none
+tools:
+  - get_status
+  - submit_patch
+  - agent_tool:
+      config_path: run_2.yaml
+      skip_summarization: false
+skills:
+  - skills/x3-runner
+generate_content_config: !include ../configs/greedy.yaml

@@ -1,0 +1,12 @@
+gate time per run G (scorer s): median 5.8 over 79 uncompacted E029 runs; helper time outside the runs 4.8 (before run_1 1.9); rows 450; run factor 1.0; task minutes median 3.55, mean 4.00
+projected total for 120 tasks (inflate x1.2, cap 10.0 min): median 9.67 h, p99 10.61 h
+P(total > 11.0 h) = 0.06%   P(total > 12.0 h) = 0.00%
+SAFE
+gate time per run G (scorer s): median 5.8 over 79 uncompacted E029 runs; helper time outside the runs 4.8 (before run_1 1.9); rows 450; run factor 1.1; task minutes median 3.87, mean 4.34
+projected total for 120 tasks (inflate x1.2, cap 10.0 min): median 10.45 h, p99 11.45 h
+P(total > 11.0 h) = 10.06%   P(total > 12.0 h) = 0.01%
+UNSAFE — largest cap with P(> 11.0 h) < 2%: 8.0 min
+gate time per run G (scorer s): median 5.8 over 79 uncompacted E029 runs; helper time outside the runs 4.8 (before run_1 1.9); rows 450; run factor 1.2; task minutes median 4.19, mean 4.66
+projected total for 120 tasks (inflate x1.2, cap 10.0 min): median 11.18 h, p99 12.21 h
+P(total > 11.0 h) = 66.37%   P(total > 12.0 h) = 3.15%
+UNSAFE — largest cap with P(> 11.0 h) < 2%: 7.0 min
