@@ -117,7 +117,9 @@ def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--bench", type=Path, required=True)
     ap.add_argument("--model", required=True)
-    ap.add_argument("--adapters", type=Path, required=True, help="the trainer's --out folder (adapter-e* inside)")
+    ap.add_argument("--adapters", type=Path, action="append", required=True,
+                    help="the trainer's --out folder (adapter-e* inside); repeatable: tags from the 2nd folder on are "
+                         "<folder name>-adapter-e*")
     ap.add_argument("--out", type=Path, required=True)
     ap.add_argument("--baseline0", type=Path, help="the saved zero-shot pairs-v2-think0.jsonl, to compare the base tag")
     ap.add_argument("--think", type=int, default=0)
@@ -129,18 +131,18 @@ def main() -> int:
     jobs = jobs_for(bench)
     texts = [V.chat_text(V.SYSTEM, V.user_text(t, x, y, "v2"), a.think > 0) for t, x, y in jobs]
     gen_texts = [V.chat_text(V.SYSTEM, V.user_text(t, x, y, "v2"), True) for t, x, y in jobs[:GEN_PROMPTS]]
-    ads = adapters_in(a.adapters)
-    ranks = {p.name: json.loads((p / "adapter_config.json").read_text())["r"] for p in ads}
+    ads = [(p.name if n == 0 else f"{d.name}-{p.name}", p) for n, d in enumerate(a.adapters) for p in adapters_in(d)]
+    ranks = {t: json.loads((p / "adapter_config.json").read_text())["r"] for t, p in ads}
     assert ads, f"no adapter-e* folders in {a.adapters}"
     assert max(ranks.values()) <= 16, f"LoRA rank above 16: {ranks}"
-    print(f"{len(jobs)} calls per tag; adapters {[p.name for p in ads]} (ranks {sorted(set(ranks.values()))}); "
+    print(f"{len(jobs)} calls per tag; adapters {[t for t, _ in ads]} (ranks {sorted(set(ranks.values()))}); "
           f"thinking {a.think}", flush=True)
     judge = LoraJudge(a.model, a.max_len, max(ranks.values()))
     base_calls = None
     if a.resume and (a.out / "calls-base.jsonl").exists():
         base_calls = [json.loads(l) for l in (a.out / "calls-base.jsonl").open()]
     summary = []
-    for k, (tag, path) in enumerate([("base", None)] + [(p.name, p) for p in ads]):
+    for k, (tag, path) in enumerate([("base", None)] + ads):
         if a.resume and (a.out / f"report-{tag}.json").exists():
             r = json.loads((a.out / f"report-{tag}.json").read_text())
             summary += M.summary_lines(r) + [f"    checks: {json.dumps(r['checks'])}"]

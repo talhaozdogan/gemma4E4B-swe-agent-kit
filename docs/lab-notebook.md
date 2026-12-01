@@ -1970,3 +1970,22 @@ scorer-like env differs). Decision: no change to the screening plan; keep public
   pick on 32/32 repeats for every tag, but logprobs moved up to 0.36 (base) / 0.12-0.22 (adapters) and 256-token
   greedy generations matched 3/4 (base), 2/4 (e0.5, e1), 1/4 (e1.5, e2): not bit-exact. vLLM warns that it ignores the
   vision-tower modules for LoRA (the adapter has none). Notebook 3 (teacher winners) not run yet.
+
+
+## 2026-12-01 Rule A isolation and the NB2 -> thinking cascade (CPU, saved outputs; diagnostics on the same 75 tasks)
+
+- kaggle/colab/verifier-zs/diag_ruleA_cascade.py -> data/verifier/diag-ruleA-cascade.txt.
+- Rule A alone (invalid only when every changed file is a test file; failed-test filter still drops): E030 Stage 1
+  20 (= frozen), ceilings 25 / 26 (= frozen), splits tie2 17 tie3 15 2v1 6 (frozen 19 / 13 / 6), pairwise calls ties
+  124 (frozen 116). E019x3 Stage 1 26 (= frozen), ceilings 32 / 34 (frozen 30 / 31), splits 10 / 27 / 13 (frozen
+  13 / 24 / 11), calls ties 182 (frozen 170). A + B tiebreak: E030 21 (+1 python-storage-1275), 26 / 27, calls 192;
+  E019x3 26, 33 / 35, calls 234.
+- Cascade (NB2 e0.5 decides a pair when its two orders name the same candidate; else the saved zero-shot V2 thinking
+  1,024 calls for that pair; strict task rule): NB2 orders agree on 117 of 160 pairs by discrete pick (43 flips: tie2 7,
+  tie3 33, 2v1 3). Decisive 30/42 (NB2 alone 32, thinking alone 32), consistency 144/160. Ties only: E019x3 25 (+1 -2),
+  E030 23 (+4 -1) = net +2 (each alone +2); ties + 2v1: E019x3 24 (+2 -4), E030 23 (+5 -2). Added time (estimate) ties
+  only +23 / +17 min per 120 tasks (E019x3 / E030) vs thinking alone +78 / +52 and NB2 alone +2 / +1.
+- LoRA speed-check cell (kaggle/colab/verifier-zs/lora_speed_build.py -> b-r2-colab-cells lora-speed-check.json):
+  server A = E031 bundle via agent_eval.vllm_server, server B = same + adapters/main_lora (NB2 e0.5) -> --enable-lora
+  --max-lora-rank 16; base-model requests, 4 concurrent, 2,000-token prompts, 512 forced output tokens, 1 warm-up + 5
+  rounds. Projection uses the measured model-call share of E030 task time: 7.57 of 8.05 h = 94.0%.
