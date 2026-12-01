@@ -1947,3 +1947,26 @@ scorer-like env differs). Decision: no change to the screening plan; keep public
   half-epoch + kill/resume equality, the run cell end to end with stand-ins incl. device fallback and resume).
   Published ozdogant/verifier-nb23-in and ozdogant/b-r2-colab-cells (nb23-verifier-lora.json); outputs
   ozdogant/verifier-nb2-out / verifier-nb3-out. Paste cell: kaggle/colab/verifier-zs/nb23-paste.py (same runtime).
+
+
+## 2026-12-01 Notebook 2 results (ozdogant/verifier-nb2-out): LoRA verifier on E4B winner/loser pairs
+
+- Run (Colab 1x L4, same runtime as Notebook 1): train_lora --device single, 66 steps, 38 min, peak 15.7 GiB; loss
+  1.04 (steps 0-5) -> 0.49 (12-17) -> 0.39 (30-35) -> 0.24 (60-65). Scoring in vLLM 0.19.1 on the QAT weights with
+  enable_lora (max rank 16): 121 s per 320 calls base, 143 s with an adapter. Outputs data/verifier/nb2-out-1/.
+- Four numbers (thinking off; (3) ties-only and ties+2v1, E019x3 / E030 vs Stage 1 26 / 20; (4) +2 / +1 min per 120
+  tasks for every tag, estimate without LoRA overhead):
+  base 26/42, 95/160; 25 (+1 -2) / 21 (+2 -1); 24 (+1 -3) / 21 (+2 -1). Same pick as the saved zero-shot run 320/320.
+  e0.5 32/42, 119/160; 26 (+1 -1) / 22 (+3 -1); 25 (+2 -3) / 21 (+3 -2).
+  e1   31/42, 119/160; 25 (+0 -1) / 22 (+3 -1); 24 (+1 -3) / 22 (+4 -2).
+  e1.5 30/42, 119/160; 25 (+0 -1) / 22 (+3 -1); 24 (+1 -3) / 21 (+3 -2).
+  e2   30/42, 118/160; 25 (+0 -1) / 21 (+2 -1); 24 (+1 -3) / 20 (+2 -2).
+  Decisive pairs, paired: e0.5 vs base 6-0 (sign test p 0.031); e0.5 vs zero-shot thinking 1,024 4-4 (32 = 32), right
+  on different pairs (both 28, either 36 of 42). Ties-only e0.5 = thinking 1,024 on (3) (E019x3 +1 -1, E030 +3 -1).
+  Most adapter losses are 2v1 overrides (e0.5: E019x3 2v1 +1 -2, E030 2v1 +0 -1). Mean P(A) 0.61 base -> 0.51 e0.5
+  (position preference gone; consistency 95 -> 119). Held-out accuracy peaks at half an epoch while training loss keeps
+  falling. Checkpoint chosen after seeing these 75 tasks: optimistic.
+- Checks: adapter applied (73-90 of 320 picks changed vs base, mean |logprob(A) change| 1.1). Temperature 0: same
+  pick on 32/32 repeats for every tag, but logprobs moved up to 0.36 (base) / 0.12-0.22 (adapters) and 256-token
+  greedy generations matched 3/4 (base), 2/4 (e0.5, e1), 1/4 (e1.5, e2): not bit-exact. vLLM warns that it ignores the
+  vision-tower modules for LoRA (the adapter has none). Notebook 3 (teacher winners) not run yet.
