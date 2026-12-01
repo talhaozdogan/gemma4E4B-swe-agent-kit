@@ -1989,3 +1989,20 @@ scorer-like env differs). Decision: no change to the screening plan; keep public
   server A = E031 bundle via agent_eval.vllm_server, server B = same + adapters/main_lora (NB2 e0.5) -> --enable-lora
   --max-lora-rank 16; base-model requests, 4 concurrent, 2,000-token prompts, 512 forced output tokens, 1 warm-up + 5
   rounds. Projection uses the measured model-call share of E030 task time: 7.57 of 8.05 h = 94.0%.
+- Notebook 4 built (user spec 2026-12-01): nb4_rows.py on nebius/SWE-rebench-openhands-trajectories (67,074 runs,
+  Qwen3-Coder-480B / OpenHands, cc-by-4.0; data/nebius/, plus nebius/SWE-rebench task records for issue text and base
+  commits). Filters: not submit 6,335, holdout id or repository 4,067 (pool 72 repos + dev/eval 4, by name), no
+  non-test .py change after removing test files 677, empty 42 -> 55,953 runs on 5,802 issues; 1,363 issues with a
+  winner and a loser; cap 3 pairs per issue ranked same-source-file first, then a loser passing its own generated
+  tests -> 4,000 pairs; rendered on GitHub shallow checkouts at base_commit (1,355/1,363 issues, 5,706/5,707 patches
+  applied; 8 fetch failures); test evidence from the runs' execute_bash pytest/unittest calls (OpenHands workspace
+  path shown as /workspace). Rows > 16,000 tokens dropped (490 pairs): 3,487 pairs / 6,974 rows, 1,268 issues, 711
+  repos, holdout 0. Rows are long: median 9,483 tokens (Notebook 2 2,700; benchmark p99 7.3k); per candidate test
+  output ~1,470, diff ~950, code ~1,020 tokens; 46% of candidates carry a root-level .py script the agent left.
+  Training time at Notebook 2's measured speed with the smoke length curve: ~244 pairs per 3 h epoch (all 3,487: ~39 h);
+  pairs with both rows <= 8,000 tokens: 1,195 (6.9 h per epoch, ~490 per 3 h).
+  Cell (nb4_build.py -> b-r2-colab-cells nb4-lora-nebius.json; inputs ozdogant/verifier-nb4-in; output
+  verifier-nb4-out): NB4_PAIRS (default 240), NB4_MAX_ROW_TOKENS (16,000; 8,000 = benchmark range), 1 epoch, adapters
+  at 0.25 / 0.5 / 1, NB4_MAX_TRAIN_HOURS 3.2 (deadline), optional NB4_PHASE2 (0.5 epoch = 17 steps on the 262 NB2 rows
+  from the last adapter), then nb23_eval on every adapter. Mock nb4_mock_check.py 24/24 ALL OK (incl. Kaggle unpacking
+  the .gz on upload: found after publishing, cell fixed and republished).
